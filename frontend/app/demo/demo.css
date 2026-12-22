@@ -1,0 +1,36 @@
+:where(.demo) {
+  .rule {
+    display: grid;
+    gap: 16px;
+  }
+  .nk-75 h2,
+  .last .top {
+    margin-bottom: 16px;
+  }
+  .last .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 24px;
+  }
+  .say > div,
+  .off {
+    display: grid;
+    gap: 16px;
+    justify-items: start;
+  }
+  /* It keeps its place while the page asks whether this server can start releases */
+  .off.is-asked {
+    visibility: hidden;
+  }
+  .none {
+    padding: 24px;
+    border: 2px solid rgb(255 255 255 / 0.35);
+  }
+  @media (min-width: 640px) {
+    .nk-say > .none {
+      max-width: 690px;
+    }
+  }
+}

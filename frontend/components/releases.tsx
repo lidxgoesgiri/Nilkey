@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { Answer, Release, ReleaseList } from '@/lib/api';
+import type { Problem, Release, ReleaseList } from '@/lib/api';
 import { date, time } from '@/lib/format';
 import { vars } from '@/lib/vars';
 import { Icon } from './icon';
@@ -95,12 +95,14 @@ const Placeholders = ({ rows, late }: { rows: number; late?: boolean }) => (
 /** The size of the first page. What `Load more` adds is there at once. */
 export const FIRST = 20;
 
-type Props = Partial<Answer<ReleaseList>> & {
+type Props = {
+  data?: ReleaseList;
+  problem?: Problem;
   late?: boolean;
   again: () => void;
   recorded: Release;
-  /** The recording ran on contracts that are not in use anymore. */
-  earlier: boolean;
+  /** Says that the recording ran on contracts that are not in use anymore. */
+  earlier: string;
   /** The number of placeholders. */
   rows: number;
   /** What to do when there is no release yet. */
@@ -108,15 +110,19 @@ type Props = Partial<Answer<ReleaseList>> & {
 };
 
 /** The releases of the demo contract. A server without a database shows the one that we recorded. */
-export function Releases(props: Props) {
+export const Releases = (props: Props) => (
+  <div className="nk-list">
+    <State {...props} />
+  </div>
+);
+
+function State(props: Props) {
   const { data, problem, late, again, recorded, earlier, rows, action } = props;
   if (problem?.kind === 'database-unavailable')
     return (
       <>
         <Notice title="This server has no database, so it cannot list releases." className="nk-in">
-          This one is a recording from {date(recorded.closed_at)}.
-          {earlier &&
-            ' It ran on an earlier deployment of our contracts. The Lab uses the current one.'}
+          This one is a recording from {date(recorded.closed_at)}. {earlier}
         </Notice>
         <Table>
           <Row release={recorded} recorded arrived={1} />

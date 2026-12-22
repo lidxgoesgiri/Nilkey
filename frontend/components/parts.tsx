@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { type ComponentProps, Fragment, type ReactNode } from 'react';
 import { short } from '@/lib/format';
+import { canOpen } from '@/lib/site';
 import { vars } from '@/lib/vars';
 import { Copy } from './copy';
 import { Icon } from './icon';
@@ -41,6 +42,26 @@ export const ExternalLink = ({ href, className = '', children }: LinkProps) => (
     <Icon name="external-link" size={18} />
   </a>
 );
+
+/** Something on GitHub. It is a link when a visitor can open it. */
+export const OnGitHub = ({
+  repository,
+  href,
+  children,
+}: {
+  repository: string;
+  href: string;
+  children: string;
+}) =>
+  canOpen(repository) ? (
+    <ExternalLink href={href}>
+      <Data>{children}</Data>
+    </ExternalLink>
+  ) : (
+    <>
+      <Data>{children}</Data>, in a private repository
+    </>
+  );
 
 export const Tag = ({ children }: { children: ReactNode }) => (
   <span className="nk-tag">{children}</span>

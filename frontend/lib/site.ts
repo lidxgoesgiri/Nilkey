@@ -9,6 +9,9 @@ export const REPO_URL = 'https://github.com/lidxgoesgiri/Nilkey';
 export const inExplorer = (contract: string) =>
   `https://stellar.expert/explorer/testnet/contract/${contract}`;
 
+/** Pages of our repository on GitHub stay closed to visitors as long as it is private. */
+export const canOpen = (repository: string) => REPO_PUBLIC || !REPO_URL.endsWith(`/${repository}`);
+
 export const PAGES = [
   ['Demo contract', '/demo'],
   ['Lab', '/lab'],

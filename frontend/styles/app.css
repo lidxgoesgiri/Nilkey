@@ -138,6 +138,13 @@
 }
 
 /* ---------- Release: the whole row is one link. Below 900 px it is a card. ---------- */
+.nk-list {
+  display: grid;
+  gap: 24px;
+}
+.nk-end {
+  margin-top: 24px;
+}
 .nk-rels {
   border-top: 1px solid var(--rule);
 }
@@ -224,6 +231,9 @@ body:has(> .nk-app) {
 .nk-app .head + .nk-lead {
   max-width: 46em;
   margin: 8px 0 20px;
+}
+.nk-app .head + :not(.nk-lead) {
+  margin-top: 20px;
 }
 .nk-part {
   margin-top: 48px;
@@ -339,5 +349,35 @@ body:has(> .nk-app) {
     font-size: 0.875rem;
     font-weight: 500;
     color: var(--fg2);
+  }
+}
+
+/* ---------- An address without a page, and a page that failed ---------- */
+.lost {
+  display: grid;
+  padding: 0;
+}
+.lost .nk-wrap {
+  display: grid;
+  gap: 40px;
+  align-content: center;
+  padding-block: 48px 64px;
+}
+.lost .say {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.lost .nk-btn {
+  margin-top: 20px;
+}
+.lost dl > div {
+  width: 100%;
+}
+@media (min-width: 900px) {
+  .lost .nk-wrap {
+    grid-template-columns: minmax(0, 1fr) 335px;
+    align-items: center;
+    gap: 48px;
   }
 }

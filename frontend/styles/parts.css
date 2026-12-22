@@ -371,12 +371,6 @@
 .nk-chip.is-bad {
   box-shadow: inset 0 0 0 1px var(--nk-refused);
 }
-.nk-sentence.is-app {
-  font-size: 1.25rem;
-  line-height: 1.6;
-  letter-spacing: 0;
-  text-wrap: pretty;
-}
 .nk-slot {
   display: inline-block;
   min-width: 5em;

@@ -7,7 +7,7 @@ import { rowsOf, Ticket } from '@/components/ticket';
 import { Wake } from '@/components/wake';
 import MEASURED from '@/data/measured.json';
 import { checkOf, nameOf } from '@/lib/checks';
-import { ATTACKS, attack, EARLIER, EARLIER_TEXT, NETWORK, RECORDED } from '@/lib/data';
+import { ATTACKS, attack, EARLIER, NETWORK, RECORDED } from '@/lib/data';
 import { date, short } from '@/lib/format';
 import { factsOf } from '@/lib/token';
 import { vars } from '@/lib/vars';
@@ -404,7 +404,7 @@ export default function Home() {
             </CountUp>
           </ul>
           <p className="nk-small nk-muted">
-            From run {release.source.run_id} on {DAY}.{EARLIER && ` ${EARLIER_TEXT}`}
+            From run {release.source.run_id} on {DAY}. {EARLIER}
           </p>
         </div>
       </section>
