@@ -4,6 +4,7 @@ import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import manifest from '../package.json' with { type: 'json' };
+import { keyRoutes } from './keys/routes.ts';
 import { answerWithProblem, Problem, ProblemSchema } from './platform/problems.ts';
 import { formats } from './platform/schemas.ts';
 import type { Services } from './platform/services.ts';
@@ -66,6 +67,7 @@ export function createServer(services: Services, options: FastifyServerOptions =
   app.register(
     async (api) => {
       api.register(statusRoutes, services);
+      api.register(keyRoutes, services);
       api.register(releaseRoutes, { ...services, catchUp });
       api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
     },
