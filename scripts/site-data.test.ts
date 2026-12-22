@@ -5,6 +5,7 @@ import { startDatabase } from '../backend/src/testkit/database.ts';
 import { stubNetwork } from '../backend/src/testkit/network.ts';
 import { event, nodeWith } from '../backend/src/testkit/releases.ts';
 import { testServer } from '../backend/src/testkit/server.ts';
+import { FIELDS } from '../frontend/app/install/fields.ts';
 import measured from '../frontend/data/measured.json' with { type: 'json' };
 import release from '../testdata/releases/github.json' with { type: 'json' };
 
@@ -61,3 +62,22 @@ test('the numbers that somebody typed are those of the README', () => {
     `used ${instructions_million} million instructions, ${percent}% of what a transaction may use`,
   );
 });
+
+test('the form asks for what the API asks for, in the same form', async () => {
+  const { paths } = await get('/openapi.json');
+  const body = paths['/api/v1/setup-plans'].post.requestBody.content['application/json'].schema;
+  const { ref, ...others } = body.properties;
+  const wanted = { ...others, branch: ref.anyOf[0].properties.name };
+  expect(FIELDS.map(({ id }) => id).sort()).toEqual(Object.keys(wanted).sort());
+  for (const { id, ok } of FIELDS) {
+    const { pattern, format } = wanted[id];
+    if (pattern) expect(ok.source.replaceAll('\\/', '/'), id).toBe(pattern);
+    else expect(`${id} ${format} ${ok.source}`).toBe(ADDRESSES[id]);
+  }
+});
+/** An address has a checksum too, which only the API checks. */
+const ADDRESSES: Record<string, string> = {
+  target: 'target stellar-contract ^C[A-Z2-7]{55}$',
+  owner: 'owner stellar-address ^[GC][A-Z2-7]{55}$',
+  deployer: 'deployer stellar-account ^G[A-Z2-7]{55}$',
+};

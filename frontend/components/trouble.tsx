@@ -29,6 +29,7 @@ const TEXTS: Record<string, [cause: string, next: string]> = {
   offline: ['You are offline.', 'This page continues when the connection is back.'],
 };
 const UNKNOWN = TEXTS['upstream-failed'] as [string, string];
+export const textOf = (kind: string) => TEXTS[kind] ?? UNKNOWN;
 
 const secondsTo = (until: number) => Math.max(1, Math.ceil((until - Date.now()) / 1000));
 
@@ -51,7 +52,7 @@ type Props = {
 };
 
 export function Trouble({ problem, action, form, className }: Props) {
-  const [title, next] = TEXTS[problem.kind] ?? UNKNOWN;
+  const [title, next] = textOf(problem.kind);
   const ours = problem.kind === 'internal' || next === UNKNOWN[1];
   return (
     <Notice kind="fail" title={title} action={action} requestId={problem.id} className={className}>

@@ -22,7 +22,7 @@
   }
   /* What takes the place of a placeholder fades in */
   .nk-in {
-    animation: nk-fade var(--nk-t-fast) var(--nk-ease-out) both;
+    animation: nk-fade var(--nk-t-fast) var(--nk-ease-out) backwards;
   }
   .nk-rel.nk-in {
     animation-delay: calc(var(--in) * 30ms);

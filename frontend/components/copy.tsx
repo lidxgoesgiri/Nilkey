@@ -30,14 +30,17 @@ export const CopyIcons = () => (
   </>
 );
 
-export function Copy({ value, what }: { value: string; what: string }) {
+type Props = { value: string; what: string; off?: boolean };
+
+export function Copy({ value, what, off }: Props) {
   const { copy, said, copied } = useCopy(value);
   return (
     <>
       <button
         type="button"
         className={`nk-icon-btn${copied ? ' is-copied' : ''}`}
-        onClick={copy}
+        aria-disabled={off}
+        onClick={() => off || copy()}
         aria-label={`Copy the ${what}`}
       >
         <CopyIcons />

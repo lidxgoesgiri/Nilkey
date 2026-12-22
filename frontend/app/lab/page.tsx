@@ -27,6 +27,9 @@ export default function LabPage() {
           Pick an attack. We send its token to the contract on testnet and show the answer. The node
           only simulates the call, so nothing is written to the chain.
         </p>
+        <noscript>
+          <p className="nk-small">Running an attack needs JavaScript.</p>
+        </noscript>
         <Lab
           attacks={ATTACKS}
           rule={NETWORK.demo_rule.workflow}

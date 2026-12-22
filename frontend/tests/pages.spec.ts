@@ -1,7 +1,10 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { covered, expect, fakeApi, test } from './kit';
 
-const PAGES = ['/', '/lab', '/demo', '/releases', '/releases/recorded', '/releases/12', '/nothing'];
+const PAGES = [
+  ...['/', '/lab', '/demo', '/releases', '/releases/recorded', '/releases/12', '/install'],
+  '/nothing',
+];
 const SIZES = { wide: [1440, 900], narrow: [1024, 768], phone: [375, 812] } as const;
 
 for (const path of PAGES) {

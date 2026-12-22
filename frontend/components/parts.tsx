@@ -15,6 +15,19 @@ export const Button = ({ className = '', children, ...props }: ComponentProps<'b
   </button>
 );
 
+type Labels = { labels: string[]; now: number };
+
+/** One label at a time. All of them are in the button, so it keeps its width. */
+export const LabelButton = ({ labels, now, ...props }: Labels & ComponentProps<'button'>) => (
+  <button type="button" className="nk-btn" {...props}>
+    {labels.map((label, i) => (
+      <span key={label} aria-hidden={i === now ? undefined : true}>
+        {label}
+      </span>
+    ))}
+  </button>
+);
+
 type LinkProps = { href: string; className?: string; children: ReactNode };
 
 /** A link that looks like a button. An address outside the site opens in a new tab. */
@@ -86,16 +99,18 @@ export const Value = ({
   children,
   what,
   url,
+  off,
 }: {
   children: string;
   what: string;
   url?: string;
+  off?: boolean;
 }) => (
   <span className="nk-value">
     <span className="nk-data" title={children}>
       {short(children)}
     </span>
-    <Copy value={children} what={what} />
+    <Copy value={children} what={what} off={off} />
     {url && (
       <a
         className="nk-icon-btn"
@@ -163,9 +178,7 @@ export const Chip = ({ children, after }: { children: ReactNode; after?: string 
 
 /** Grey, and as big as the value that comes. It stays away for 300 ms, so a quick answer shows none. */
 export const Wait = ({ w, h = '1em' }: { w: string; h?: string }) => (
-  <span className="nk-soon">
-    <span className="nk-wait" style={vars({ '--w': w, '--h': h })} />
-  </span>
+  <span className="nk-wait" style={vars({ '--w': w, '--h': h })} />
 );
 
 const DIGITS = ['010110010010111', '111001111100111', '111001111001111', '101101111001001'];

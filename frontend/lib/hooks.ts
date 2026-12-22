@@ -16,6 +16,20 @@ export function useMedia(query: string, first: boolean) {
   );
 }
 
+/** True when somebody has waited for five seconds, until the end of the wait. */
+export function useLate(waiting: boolean) {
+  const [late, set] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => set(true), 5000);
+    return () => {
+      clearTimeout(timer);
+      set(false);
+    };
+  }, [waiting]);
+  return waiting && late;
+}
+
 /** Calls `then` when the server listens again or the connection is back. */
 export function useRetry(problem: Answer<unknown>['problem'], then: () => void) {
   useEffect(() => {

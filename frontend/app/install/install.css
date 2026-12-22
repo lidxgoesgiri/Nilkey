@@ -1,0 +1,211 @@
+:where(.install) {
+  .nk-75 {
+    margin-top: 32px;
+  }
+  form {
+    display: grid;
+    gap: 24px;
+    align-content: start;
+  }
+  form .nk-btn {
+    justify-self: start;
+  }
+  form .nk-notice {
+    max-width: 588px;
+  }
+  .nk-field .opts {
+    margin-block: -6px -2px;
+  }
+
+  .side {
+    display: grid;
+    gap: 32px;
+    align-content: start;
+  }
+  .rule {
+    display: grid;
+    gap: 12px;
+    padding: 24px;
+  }
+  .rule .nk-chip {
+    background: #fff;
+  }
+  .before {
+    display: grid;
+    gap: 12px;
+  }
+  .before li {
+    display: grid;
+    grid-template-columns: 20px 1fr;
+    gap: 8px;
+  }
+  .before li + li {
+    margin-top: 8px;
+  }
+  .before li::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin: 8px 6px;
+    border-radius: 50%;
+    background: var(--nk-blue);
+  }
+
+  #plan {
+    scroll-margin-top: 0;
+  }
+  #plan > * + * {
+    margin-top: 24px;
+  }
+  #plan h2 {
+    outline-offset: 6px;
+  }
+  #plan .head {
+    justify-content: start;
+  }
+  #plan .nk-facts {
+    margin-top: 16px;
+  }
+  .empty {
+    display: grid;
+    place-items: center;
+    min-height: 160px;
+    padding: 24px;
+    border: 2px dashed var(--nk-line-strong);
+    color: var(--nk-muted);
+  }
+  .warn {
+    display: grid;
+    gap: 12px;
+  }
+  .trust p + p {
+    margin-top: 4px;
+  }
+  .steps {
+    display: grid;
+    gap: 16px;
+  }
+  /* Not faded: every word stays readable */
+  .is-old {
+    filter: grayscale(1);
+  }
+  .nk-soon .nk-late {
+    margin-bottom: 12px;
+  }
+
+  /* A block of code with words on its buttons */
+  .cmd {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cmd pre {
+    max-height: 240px;
+    padding: 14px 16px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .cmd.is-file pre {
+    white-space: pre;
+    overflow-wrap: normal;
+  }
+  .cmd .flag {
+    white-space: nowrap;
+  }
+  .cmd .acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px 16px;
+    border-top: 1px solid rgb(255 255 255 / 0.25);
+  }
+  .nk-code.cmd .said {
+    position: static;
+    padding: 0;
+    background: none;
+  }
+  .cmd .nk-btn {
+    --btn2-line: #fff;
+    --fg: #fff;
+    --btn2-p: rgb(255 255 255 / 0.28);
+  }
+  @media (max-width: 639.98px) {
+    .cmd .nk-btn {
+      min-height: 44px;
+    }
+  }
+
+  @media (min-width: 640px) {
+    #plan .nk-facts {
+      grid-template-columns: repeat(3, auto);
+      justify-content: start;
+      gap: 16px 64px;
+    }
+  }
+  @media (min-width: 900px) {
+    /* When the column is taller than the window, its lower end stays in view */
+    .side {
+      position: sticky;
+      top: min(92px, 100svh - var(--side, 0px) - 24px);
+      align-self: start;
+    }
+  }
+  @media (min-width: 1100px) {
+    .cmd {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .cmd pre {
+      max-height: none;
+    }
+    .cmd.is-file pre {
+      max-height: 420px;
+    }
+    .cmd .acts {
+      display: grid;
+      align-content: start;
+      justify-items: stretch;
+      padding: 12px 12px 12px 0;
+      border: 0;
+    }
+    .cmd .said {
+      text-align: center;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .why,
+    .is-more {
+      animation: nk-fade var(--nk-t-fast) var(--nk-ease-out);
+    }
+    /* A value comes into the rule from the side of the form */
+    .is-new .nk-chip {
+      animation: nk-chip var(--nk-t-base) var(--nk-ease-out);
+    }
+    .is-come > * {
+      animation: nk-come var(--nk-t-base) var(--nk-ease-out) backwards;
+    }
+    .is-come > .is-2nd {
+      animation-delay: 100ms;
+    }
+    .is-come > .is-3rd {
+      animation-delay: 200ms;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .is-come > * {
+      animation: nk-fade var(--nk-t-fast) backwards;
+    }
+  }
+}
+@keyframes nk-come {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@keyframes nk-chip {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
+}

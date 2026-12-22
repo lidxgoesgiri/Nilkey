@@ -624,13 +624,16 @@
   height: var(--h, 1em);
   vertical-align: -0.12em;
   background: var(--nk-line);
+  animation: nk-fade 1ms 300ms backwards; /* a quick answer shows none */
 }
 .nk-f-blue .nk-wait {
   background: rgb(255 255 255 / 0.35);
 }
 @media (prefers-reduced-motion: no-preference) {
   .nk-wait {
-    animation: nk-wait var(--nk-t-slow) var(--nk-ease-loop) 300ms 5;
+    animation:
+      nk-fade 1ms 300ms backwards,
+      nk-wait var(--nk-t-slow) var(--nk-ease-loop) 300ms 5;
   }
 }
 @keyframes nk-wait {

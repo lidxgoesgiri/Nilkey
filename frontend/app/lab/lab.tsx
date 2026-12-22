@@ -1,22 +1,15 @@
 'use client';
 
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { type ReactNode, useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { CheckList } from '@/components/checks';
 import { Icon } from '@/components/icon';
-import { FactTable, Value } from '@/components/parts';
+import { FactTable, LabelButton, Value } from '@/components/parts';
 import { type Row, rowsOf, Ticket } from '@/components/ticket';
 import { LATE, Trouble } from '@/components/trouble';
 import { type Attack, type AttackRun, ask, type Problem } from '@/lib/api';
 import { checkOf, type State } from '@/lib/checks';
 import { time } from '@/lib/format';
-import { calm, useMedia, useRetry } from '@/lib/hooks';
+import { calm, useLate, useMedia, useRetry } from '@/lib/hooks';
 import { inExplorer } from '@/lib/site';
 import { factsOf } from '@/lib/token';
 import { vars } from '@/lib/vars';
@@ -26,33 +19,22 @@ import { differenceOf, type Rule, Verdict } from './verdict';
 type Phase =
   /** `left`: what the ticket showed when another attack was picked. */
   | { is: 'idle'; left?: { rows: Row[]; refused: boolean } }
-  | { is: 'busy'; late?: boolean }
+  | { is: 'busy' }
   | { is: 'done'; run: AttackRun; reused: boolean }
   | { is: 'failed'; problem: Problem };
 
 const WIDE = '(min-width: 1100px)';
-const LABELS: Record<Phase['is'], string> = {
-  idle: 'Run attack',
-  busy: 'Asking the contract…',
-  done: 'Run again',
-  failed: 'Try again',
-};
+const PHASES: Phase['is'][] = ['idle', 'busy', 'done', 'failed'];
+const LABELS = ['Run attack', 'Asking the contract…', 'Run again', 'Try again'];
 
-/** Every label is in the button, so it keeps its width. */
 const Go = ({ phase, onClick }: { phase: Phase; onClick: () => void }) => (
-  <button
-    type="button"
-    className="nk-btn"
+  <LabelButton
+    labels={LABELS}
+    now={PHASES.indexOf(phase.is)}
     aria-disabled={phase.is === 'busy' || (phase.is === 'failed' && !!phase.problem.until)}
     aria-busy={phase.is === 'busy'}
     onClick={onClick}
-  >
-    {Object.entries(LABELS).map(([is, label]) => (
-      <span key={is} aria-hidden={is === phase.is ? undefined : true}>
-        {label}
-      </span>
-    ))}
-  </button>
+  />
 );
 
 const never = () => () => {};
@@ -89,12 +71,8 @@ export function Lab({ attacks, rule, recordedRun, children }: Props) {
   const stage = useRef<HTMLElement>(null);
   const seen = useRef<Record<string, string>>({});
 
-  const asking = phase.is === 'busy' && !phase.late;
-  useEffect(() => {
-    if (!asking) return;
-    const timer = setTimeout(() => go({ is: 'busy', late: true }), 5000);
-    return () => clearTimeout(timer);
-  }, [asking]);
+  const busy = phase.is === 'busy';
+  const late = useLate(busy);
 
   // After the countdown the button works again. Without a connection there is nothing to press.
   useRetry(
@@ -111,7 +89,7 @@ export function Lab({ attacks, rule, recordedRun, children }: Props) {
   );
 
   const send = async () => {
-    if (phase.is === 'busy' || (phase.is === 'failed' && phase.problem.until)) return;
+    if (busy || (phase.is === 'failed' && phase.problem.until)) return;
     const { id } = attack;
     pick(id);
     go({ is: 'busy' });
@@ -123,7 +101,6 @@ export function Lab({ attacks, rule, recordedRun, children }: Props) {
     seen.current[id] = run.ran_at;
   };
 
-  const busy = phase.is === 'busy';
   const run = phase.is === 'done' ? phase.run : undefined;
   const { token } = run?.input ?? attack.input;
   const rows = rowsOf(factsOf(token.claims));
@@ -211,7 +188,7 @@ export function Lab({ attacks, rule, recordedRun, children }: Props) {
             rows={rows}
             state={state}
             marks={marks}
-            className={`is-auto ${judging} ${asking ? 'is-asking' : ''} ${
+            className={`is-auto ${judging} ${busy && !late ? 'is-asking' : ''} ${
               run?.outcome === 'rejected' ? 'is-back' : ''
             } ${left?.refused ? 'is-home' : ''}`}
           />
@@ -225,7 +202,7 @@ export function Lab({ attacks, rule, recordedRun, children }: Props) {
               {phase.is === 'idle' && (
                 <p>Not checked yet. Run the attack to see where the contract stops.</p>
               )}
-              {phase.is === 'busy' && phase.late && <p className="late">{LATE}</p>}
+              {late && <p className="late">{LATE}</p>}
               {phase.is === 'failed' && <Trouble problem={phase.problem} />}
               {run && <Verdict run={run} expected={attack.expected} difference={difference} />}
             </div>

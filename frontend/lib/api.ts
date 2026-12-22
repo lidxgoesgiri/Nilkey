@@ -42,7 +42,8 @@ export type SetupPlan = {
   rule_id: number;
   upgrade_style: string;
   identity: string;
-  steps: { title: string; details: string; command: string }[];
+  /** A step without a command is done by hand. */
+  steps: { title: string; details: string; command: string | null }[];
   workflow: { path: string; yaml: string };
   warnings: { code: string; message: string }[];
 };
