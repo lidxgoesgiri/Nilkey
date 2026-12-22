@@ -1,0 +1,43 @@
+# Releases the arena contract on testnet, then attacks it with real tokens of the same kind.
+name: e2e
+on: { workflow_dispatch: }
+permissions: {}
+concurrency: { group: e2e, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      # The jobs below run the result with the right to sign, so no package may touch it.
+      - run: npm ci --ignore-scripts
+      - run: npx esbuild scripts/e2e.ts --bundle --platform=node --format=esm --outfile=e2e.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: e2e, path: e2e.mjs, if-no-files-found: error }
+  arena:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: testnet-e2e
+    permissions: { id-token: write }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: e2e }
+      - run: node e2e.mjs arena
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: evidence-arena, path: evidence }
+  # The environment is the one that the demo contract trusts, but this is not its workflow.
+  wrong-workflow:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: testnet-release
+    permissions: { id-token: write }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: e2e }
+      - run: node e2e.mjs wrong-workflow
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: evidence-wrong-workflow, path: evidence }
