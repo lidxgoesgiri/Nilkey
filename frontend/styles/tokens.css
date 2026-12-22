@@ -1,0 +1,86 @@
+/* Colours, times and typefaces. Every other stylesheet takes them from here. */
+:root {
+  --nk-blue: #1433d6;
+  --nk-blue-hover: #0f27a8;
+  --nk-blue-press: #0b1e85;
+  --nk-blue-soft: #e7ebfb;
+  --nk-on-blue: #fff;
+  --nk-on-blue-muted: #d6ddfb;
+  --nk-paper: #fff;
+  --nk-grey: #edf0f5;
+  --nk-ink: #0b0d12;
+  --nk-muted: #4b5363;
+  --nk-line: #d5dae3;
+  --nk-line-strong: #7c869a;
+  /* Red only ever means that something was refused or failed. */
+  --nk-refused: #d92d20;
+  --nk-refused-text: #b42318;
+  --nk-refused-soft: #fdecea;
+  --nk-warn-text: #8a5a00;
+  --nk-warn-soft: #fff4db;
+
+  --nk-t-fast: 150ms;
+  --nk-t-base: 300ms;
+  --nk-t-slow: 900ms;
+  --nk-ease-out: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --nk-ease-loop: cubic-bezier(0.4, 0, 0.6, 1);
+
+  --nk-sans: var(--font-archivo), Arial, sans-serif;
+  --nk-mono: var(--font-martian-mono), Consolas, monospace;
+}
+
+/* A field is an area of one flat colour. It sets the colours that its content uses. */
+body,
+.nk-f-white,
+.nk-f-grey,
+.nk-notice {
+  --fg: var(--nk-ink);
+  --fg2: var(--nk-muted);
+  --rule: var(--nk-line);
+  --ring: var(--nk-blue);
+  --mark: var(--nk-blue);
+  --bad: var(--nk-refused-text);
+  --link: var(--nk-blue);
+  --btn: var(--nk-blue);
+  --btn-fg: #fff;
+  --btn-h: var(--nk-blue-hover);
+  --btn-p: var(--nk-blue-press);
+  --btn2-line: var(--nk-ink);
+  --btn2-h: var(--nk-blue-soft);
+  --btn2-p: var(--nk-on-blue-muted);
+}
+
+.nk-f-blue,
+.nk-f-ink {
+  --fg: var(--nk-on-blue);
+  --fg2: var(--nk-on-blue-muted);
+  --rule: rgb(255 255 255 / 0.35);
+  --ring: #fff;
+  --mark: #fff;
+  --bad: #fff;
+  --link: var(--fg);
+  --btn: #fff;
+  --btn-fg: var(--nk-blue);
+  --btn-h: var(--nk-blue-soft);
+  --btn-p: var(--nk-on-blue-muted);
+  --btn2-line: #fff;
+  --btn2-h: var(--nk-blue-hover);
+  --btn2-p: var(--nk-blue-press);
+}
+
+.nk-f-white {
+  background: var(--nk-paper);
+  color: var(--fg);
+}
+.nk-f-grey {
+  background: var(--nk-grey);
+  color: var(--fg);
+}
+.nk-f-blue {
+  background: var(--nk-blue);
+  color: var(--fg);
+}
+.nk-f-ink {
+  background: var(--nk-ink);
+  color: var(--fg);
+}

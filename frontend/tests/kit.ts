@@ -1,0 +1,105 @@
+import { test as base, expect, type Page } from '@playwright/test';
+
+export type Reply = {
+  status?: number;
+  body: unknown;
+  headers?: Record<string, string>;
+  wait?: number;
+};
+type Replies = Record<string, Reply | ((call: number) => Reply)>;
+
+/** What the server answers when a test says nothing about a path: it is there, without a database. */
+const HEALTH = {
+  status: 'ok',
+  version: '0.1.0',
+  commit: null,
+  database: 'not_configured',
+  live_releases_enabled: false,
+  sync: null,
+};
+
+/** An error in the form of the API. */
+export const problem = (kind: string, status: number, headers = {}): Reply => ({
+  status,
+  headers,
+  body: {
+    type: `/problems/${kind}`,
+    title: kind,
+    status,
+    detail: kind,
+    request_id: 'req-test-1',
+    errors: [],
+  },
+});
+
+/** Answers for the API, by method and path, and the calls that the page made. */
+export async function fakeApi(page: Page, replies: Replies = {}) {
+  const calls: { key: string; body: unknown }[] = [];
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
+    const key = `${request.method()} ${path}`;
+    calls.push({ key, body: request.postDataJSON() });
+    const known = replies[key] ?? (path === '/health' ? { body: HEALTH } : undefined);
+    if (!known) return route.fulfill(asJson(problem('not-found', 404)));
+    const reply =
+      typeof known === 'function' ? known(calls.filter((c) => c.key === key).length) : known;
+    if (reply.wait) await new Promise((done) => setTimeout(done, reply.wait));
+    await route.fulfill(asJson(reply)).catch(() => {}); // the page may be gone
+  });
+  return calls;
+}
+const asJson = ({ status = 200, body, headers }: Reply) => ({
+  status,
+  contentType: 'application/json',
+  // The page reads this header from another origin
+  headers: {
+    'access-control-allow-origin': '*',
+    'access-control-expose-headers': 'retry-after',
+    ...headers,
+  },
+  body: typeof body === 'string' ? body : JSON.stringify(body),
+});
+
+/** Every test also fails on an error in the page. */
+export const test = base.extend<{ errors: undefined }>({
+  errors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await use(undefined);
+      expect(errors, 'errors in the page').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };
+
+/** Scrolls until this part of a tall section has passed, from 0 to 1. */
+export const scrollInto = (page: Page, selector: string, part: number) =>
+  page.evaluate(
+    ([target, share]) => {
+      const box = document.querySelector(target)?.getBoundingClientRect();
+      if (!box) throw new Error(`no ${target}`);
+      scrollTo({
+        top: scrollY + box.top + (box.height - innerHeight) * share,
+        behavior: 'instant',
+      });
+      return new Promise<void>((done) => {
+        let frames = 4;
+        const next = () => (frames-- ? requestAnimationFrame(next) : done());
+        next();
+      });
+    },
+    [selector, part] as const,
+  );
+
+/** The number of holes that a visitor sees punched. */
+export const punched = (page: Page, selector: string) =>
+  page.evaluate(
+    (target) =>
+      [...document.querySelectorAll(`${target} .nk-hole`)].filter(
+        (hole) => Number(getComputedStyle(hole, '::after').opacity) > 0.5,
+      ).length,
+    selector,
+  );

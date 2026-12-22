@@ -1,0 +1,690 @@
+:where(.home) {
+  /* Hero: the ticket is drawn, its facts arrive, and the 21 holes are punched in order.
+     Should the script not come within four seconds, the finished ticket appears by itself. */
+  @media (prefers-reduced-motion: reduce), (scripting: none) {
+    .replay {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .hero:has(.is-waiting, .is-ready, .is-drawing) h1 {
+      animation: rise var(--nk-t-slow) var(--nk-ease-out) both;
+    }
+    .hero:has(.is-waiting, .is-ready, .is-drawing) .nk-lead {
+      --rise: 12px;
+      animation: rise var(--nk-t-slow) var(--nk-ease-out) 140ms both;
+    } /* 24 px would touch the buttons */
+    .panel.is-waiting :is(.nk-ticket, .now) {
+      animation: nk-fade var(--nk-t-base) 4s both;
+    }
+    .panel.is-waiting .was {
+      animation: was var(--nk-t-base) 4s both;
+    }
+    .panel.is-ready :is(.nk-ticket, .now) {
+      opacity: 0;
+    }
+    .panel.is-ready .was {
+      opacity: 1;
+    }
+    .panel.is-playing dl > div {
+      animation: slide var(--nk-t-base) var(--nk-ease-out) calc(var(--t0) + var(--i) * 200ms) both;
+    }
+    .panel.is-playing .nk-hole::after {
+      animation: nk-punch-pop var(--nk-t-fast) var(--nk-ease-out)
+        calc(var(--t0) + 900ms + var(--i) * 100ms) both;
+    }
+    .panel.is-playing .was {
+      animation: was var(--nk-t-base) var(--nk-ease-out) calc(var(--t0) + 3100ms) both;
+    }
+    .panel.is-playing .now {
+      animation: nk-fade var(--nk-t-base) var(--nk-ease-out) calc(var(--t0) + 3100ms) both;
+    }
+  }
+  /* The scenes that follow the scroll. Without them the page in home.css is complete. */
+  @supports (animation-timeline: view()) and (animation-range: 0% 100%) {
+    @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+      /* The 21 checks: pinned where it fits */
+      @media (min-width: 900px) and (min-height: 640px),
+        (max-width: 899.98px) and (min-height: 580px) {
+        .run {
+          padding-block: 0;
+        }
+        .track {
+          height: 200vh;
+          view-timeline: --run block;
+          view-timeline-inset: 0px;
+        } /* auto would take the 88 px of scroll-padding-top and start the scene too early */
+        .pin {
+          position: sticky;
+          top: 0;
+          height: 100svh;
+          overflow: clip;
+          display: grid;
+          align-content: start;
+          padding-top: 68px;
+        }
+        .scene {
+          gap: 0;
+          grid-template: "t" auto "s" auto "k" auto "l" auto / minmax(0, 1fr);
+        }
+        .run .block,
+        .run .end {
+          display: contents;
+        }
+        .run .hd,
+        .run .block > .hd {
+          grid-area: t;
+          margin: 0;
+          font-size: clamp(1.75rem, 4.2vw, 2.25rem);
+          font-weight: 700;
+          font-stretch: 108%;
+          line-height: 1.04;
+          letter-spacing: -0.02em;
+        }
+        .run .sub,
+        .run .block > .sub {
+          grid-area: s;
+          margin: 6px 0 12px;
+        }
+        .run .tk {
+          grid-area: k;
+        }
+        .run .ln,
+        .run .cl {
+          grid-area: l;
+          margin-top: 12px;
+          align-self: start;
+        }
+        .run .try.after {
+          display: inline-flex;
+          margin: 24px 0 64px;
+        }
+
+        /* What is on screen, and from where to where */
+        .run .hd,
+        .run .sub,
+        .run .cl {
+          opacity: 0;
+          animation: nk-shown linear;
+          animation-timeline: --run;
+          animation-range: var(--from) var(--to);
+        }
+        .hd1,
+        .sub1,
+        .cl1 {
+          --from: cover 0%;
+        }
+        .hd4,
+        .sub3,
+        .cl2 {
+          --to: cover 100%;
+        }
+        .hd1 {
+          --to: contain 52%;
+        }
+        .hd2 {
+          --from: contain 52%;
+          --to: contain 60%;
+        }
+        .hd3 {
+          --from: contain 60%;
+          --to: contain 86%;
+        }
+        .hd4 {
+          --from: contain 86%;
+        }
+        .sub1 {
+          --to: contain 60%;
+        }
+        .sub3 {
+          --from: contain 60%;
+        }
+        .cl1 {
+          --to: contain 64%;
+        }
+        .cl2 {
+          --from: contain 64%;
+        }
+
+        .tk1,
+        .ln1 {
+          animation: leave linear both;
+          animation-timeline: --run;
+          animation-range: contain 60% contain 64%;
+        }
+        .tk2 {
+          animation: come linear both;
+          animation-timeline: --run;
+          animation-range: contain 64% contain 68%;
+        }
+        .ln1 .was {
+          animation: was linear both;
+          animation-timeline: --run;
+          animation-range: contain 52% contain 53%;
+        }
+        .ln1 .now {
+          animation: nk-fade linear both;
+          animation-timeline: --run;
+          animation-range: contain 53% contain 55%;
+        }
+
+        /* Hole, name and status of one check open together */
+        .b1 {
+          --a: 6%;
+          --d: 2.19%;
+          --w: 1.6%;
+        }
+        .b2 {
+          --a: 68%;
+          --d: 1.4%;
+          --w: 1.2%;
+        }
+        .run .w {
+          display: inline-flex;
+        }
+        .run li.is-refused {
+          font-weight: 500;
+        }
+        .run li.is-refused .s:not(.w) {
+          font-weight: 700;
+        } /* a bold name would give the end away */
+        .run .nk-checks :is(.s, .w) {
+          grid-area: 1 / 3;
+          justify-self: end;
+          margin: 0;
+        }
+        .run .is-passed::after,
+        .run li.is-passed,
+        .run .is-passed :is(.s, .w) {
+          animation: nk-punch var(--nk-ease-out) both;
+          animation-timeline: --run;
+          animation-range: contain calc(var(--a) + var(--i) * var(--d)) contain
+            calc(var(--a) + var(--i) * var(--d) + var(--w));
+        }
+        .run .is-refused::before,
+        .run .is-refused::after,
+        .run li.is-refused,
+        .run .is-refused :is(.s, .w),
+        .run .is-wrong dd,
+        .ln2 {
+          animation: nk-ring var(--nk-ease-out) both;
+          animation-timeline: --run;
+          animation-range: contain 86% contain 90%;
+        }
+        .run li.is-passed,
+        .run li.is-refused {
+          animation-name: name;
+        }
+        .run li:not(.is-none) .s,
+        .run .ln2 {
+          animation-name: nk-fade;
+        }
+        .run li:not(.is-none) .w {
+          animation-name: nk-gone;
+        }
+        .run .is-refused::before {
+          animation-name: dot;
+        }
+        .run .is-wrong dd {
+          animation-name: under;
+        }
+      }
+      /* One column: short ticket, and one line that names the check that runs now */
+      @media (max-width: 899.98px) and (min-height: 580px) {
+        .pin {
+          align-content: center;
+          padding-top: 56px;
+        }
+        .run .nk-checks {
+          display: grid;
+          margin-top: 12px;
+        }
+        .run .nk-checks li {
+          position: relative;
+          grid-area: 1 / 1;
+          align-self: start;
+          margin: 0;
+          grid-template-columns: 0 1fr auto;
+          gap: 0;
+          font-size: clamp(0.875rem, 4.3vw, 1rem);
+          line-height: 24px;
+          opacity: 0;
+        }
+        .run .nk-checks li:nth-child(n) {
+          margin: 0;
+        }
+        .run .nk-checks .n {
+          visibility: hidden;
+        }
+        .run .nk-checks .w {
+          grid-area: auto;
+          position: absolute;
+          top: 0;
+          right: 0;
+          white-space: nowrap;
+        }
+        .run li:not(:first-child, .is-refused) .w {
+          display: none;
+        }
+        .run .nk-checks .t {
+          all: unset;
+        }
+        .run .nk-checks .t::before {
+          content: "Check " attr(data-n) " of 21: ";
+        }
+        .run .nk-checks li {
+          animation: nk-shown linear;
+          animation-timeline: --run;
+          animation-range: contain calc(var(--a) + var(--i) * var(--d)) contain
+            calc(var(--a) + var(--i) * var(--d) + var(--d));
+        }
+        .run .b1 li:first-child,
+        .run .b2 li:first-child {
+          animation-range-start: cover 0%;
+        }
+        .run .b1 li:last-child {
+          animation-range-end: contain 52%;
+        }
+        .run .b2 li.is-refused {
+          animation-range: contain 84.8% cover 100%;
+        }
+        .run .b2 li.is-none {
+          animation: none;
+        }
+        .run .ln1 > :not(.state) {
+          display: none;
+        }
+        .run .ln1 .was {
+          display: none;
+        }
+        .run .ln2 {
+          grid-area: s;
+          margin: 6px 0 12px;
+        }
+        .sub3 {
+          --to: contain 86%;
+        }
+      }
+      /* The visible part of most phones: only two of the four rows fit */
+      @media (max-width: 639.98px) and (min-height: 580px) and (max-height: 699.98px) {
+        .run .nk-ticket.is-auto {
+          --h: 314px;
+        }
+        .run dl > div:nth-child(even) {
+          display: none;
+        }
+      }
+      @media (min-width: 900px) and (min-height: 640px) {
+        .track {
+          height: 240vh;
+        }
+        .pin {
+          align-content: center;
+        }
+        .scene {
+          grid-template: "t t" auto "s s" auto "k c" auto "l c" 1fr / minmax(0, 880px) 280px;
+          justify-content: space-between;
+          column-gap: 40px;
+        }
+        .run .hd,
+        .run .block > .hd {
+          font-size: clamp(2.5rem, 6.25svh, 3.5rem);
+          font-stretch: 112%;
+          line-height: 1.02;
+          letter-spacing: -0.025em;
+        }
+        .run .sub,
+        .run .block > .sub {
+          margin: 10px 0 clamp(12px, 3svh, 28px);
+        }
+        .run .cl {
+          grid-area: c;
+          margin: 0;
+        }
+        .run .ln {
+          margin-top: 14px;
+        }
+        .run .try.in {
+          grid-area: l;
+          display: inline-flex;
+          justify-self: end;
+          align-self: start;
+          margin-top: 14px;
+          min-height: 26px;
+        }
+        .run .try.after {
+          display: none;
+        }
+      }
+      /* The ticket is narrower than 756 px here: the contract would push the link away */
+      @media (min-width: 900px) and (max-width: 1099.98px) and (min-height: 640px) {
+        .run .ln1 > :not(.state) {
+          display: none;
+        }
+      }
+      /* The close: the paper goes, and the key with it */
+      .close .nk-sheet {
+        opacity: 1;
+        animation: nk-gone linear both;
+        animation-timeline: view(block 0px);
+        animation-range: entry 100% entry calc(100% + 280px);
+      } /* a length: what is left to scroll below the ticket is the same in every window */
+      /* The four steps: each card covers the one before */
+      @media (min-height: 640px) {
+        .steps .cards {
+          --h: 340px;
+          --top: 68px;
+          --step: 14px;
+          --small: 0.96;
+          gap: 18vh;
+          view-timeline: --cards block;
+        }
+        .card {
+          position: sticky;
+          top: calc(var(--top) + var(--i) * var(--step));
+          --at: calc((var(--i) + 1) * (var(--h) + 18vh));
+        }
+        .card:not(:last-child) {
+          transform-origin: top;
+          animation: smaller linear both;
+          animation-timeline: --cards;
+          animation-range: cover var(--at) cover
+            calc(var(--at) + 100vh - var(--top) - (var(--i) + 1) * var(--step));
+        }
+      }
+      @media (min-height: 640px) and (min-width: 900px) {
+        .steps .cards {
+          --h: 440px;
+          --top: 88px;
+          --step: 26px;
+          --small: 0.92;
+        }
+      }
+      /* The keys are counted. A sheet of paper that lets 16% through leaves each row of 11 one key at a time, so nothing is ever empty.
+       Eight animations, not 88: one on every key made each frame of the whole page a third heavier. */
+      .keys {
+        view-timeline: --keys block;
+      }
+      .keys span::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: color-mix(in srgb, var(--nk-paper) 84%, transparent);
+        animation: count steps(11) both;
+        animation-timeline: --keys;
+        animation-range: cover calc(12% + var(--r) * 5%) cover calc(17% + var(--r) * 5%);
+      }
+
+      /* The rule: words get their ink, values slide into their place */
+      .rule .nk-sentence {
+        view-timeline: --line block;
+      }
+      .rule .w {
+        animation: ink linear both;
+        animation-timeline: --line;
+        animation-range: cover 8vh cover 41vh;
+      }
+      .rule .nk-chip {
+        animation: chip linear both;
+        animation-timeline: --line;
+        animation-range: cover calc(8vh + var(--k) * 5vh) cover calc(36vh + var(--k) * 5vh);
+      }
+      /* The number of a step is punched while its card arrives. One animation for each number: it counts 0 to 30 vh, and every hole takes its own 5 of them. */
+      @media (min-height: 640px) {
+        .card .nk-digit {
+          animation: punch linear both;
+          animation-timeline: --cards;
+          animation-range: cover calc(var(--i) * (var(--h) + 18vh) + 30vh) cover
+            calc(var(--i) * (var(--h) + 18vh) + 60vh);
+        }
+        .card .is-passed::after {
+          --open: clamp(0, (var(--punched) - var(--o) * 2.4) / 5, 1);
+          opacity: calc(var(--open) * 100);
+          scale: calc(0.28 + 0.72 * var(--open));
+        }
+      }
+      /* The token on a phone: the claims are above the ticket, and its rows fill one by one */
+      @media (max-width: 899.98px), (max-height: 639.98px) {
+        .split .nk-ticket {
+          view-timeline: --form block;
+        }
+        .split .fly {
+          display: inline-block;
+          animation: drop var(--nk-ease-out) both;
+          animation-timeline: --form;
+          animation-range: cover calc(20% + var(--i) * 6%) cover calc(32% + var(--i) * 6%);
+        }
+      }
+      /* The token comes apart, and four values cross to the ticket. token.tsx measures the ways. */
+      @media (min-width: 900px) and (min-height: 640px) {
+        .split-track {
+          height: 200vh;
+          view-timeline: --split block;
+          view-timeline-inset: 0px;
+        }
+        .split {
+          position: sticky;
+          top: 0;
+          height: 100svh;
+          overflow: clip;
+          grid-template: minmax(0, 1fr) / 1fr 1fr;
+        }
+        .split > div,
+        .split > .side {
+          grid-row: 1;
+          grid-template-rows: auto minmax(0, 1fr);
+          align-content: stretch;
+          padding-block: calc(68px + clamp(20px, 5svh, 72px)) clamp(16px, 3svh, 48px);
+        }
+        .split > .side {
+          position: relative;
+          z-index: 1;
+          grid-template-rows: 1fr;
+          align-items: center;
+        }
+        .split .side > div {
+          grid-row: 1;
+        }
+        .split h2 {
+          font-size: clamp(1.75rem, min(3.3vw, 5.4svh), 3.5rem);
+        }
+        .split .nk-lead {
+          margin: clamp(10px, 2svh, 20px) 0 clamp(16px, 3.4svh, 48px);
+        }
+        .split .in {
+          display: grid;
+          grid-template-rows: auto minmax(0, 1fr);
+        }
+        .split .stack {
+          display: grid;
+          grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+          overflow: clip;
+        }
+        .split .stack > * {
+          grid-area: 1 / 1;
+          align-self: start;
+        }
+        .split .raw {
+          display: block;
+          white-space: pre;
+          line-height: 1.75;
+          color: var(--fg);
+        }
+        /* One reading line goes down (--y is measured): the token leaves above it, and a row comes when the line has passed it */
+        .split .raw span {
+          display: block;
+          animation: nk-gone linear both;
+          animation-timeline: --split;
+          animation-range: contain calc(10% + var(--y) * 16%) contain calc(13% + var(--y) * 16%);
+        }
+        .split table {
+          border-collapse: separate;
+          border-spacing: 0;
+        } /* collapsed lines belong to the table and would not fade with their row */
+        .split tr {
+          animation: nk-fade linear both;
+          animation-timeline: --split;
+          animation-range: contain calc(12% + var(--y) * 16%) contain calc(15% + var(--y) * 16%);
+        }
+        .split tr.is-out {
+          display: none;
+        } /* no room for this row in a low window */
+        .split .fly {
+          display: inline-block;
+          margin: -3px -7px;
+          padding: 3px 7px;
+          background: var(--nk-paper);
+          animation: cross var(--nk-ease-loop) both;
+          animation-timeline: --split;
+          animation-range: contain calc(34% + var(--i) * 10%) contain calc(46% + var(--i) * 10%);
+        }
+        .split .part {
+          animation: used linear both;
+          animation-timeline: --split;
+          animation-range: contain calc(34% + var(--i) * 10%) contain calc(36% + var(--i) * 10%);
+        }
+      }
+    }
+  }
+  /* The numbers count up once, when they are on screen. The last bar takes the four seconds that the release took. */
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .numbers .is-armed .nk-hole::after {
+      opacity: 0;
+    }
+    .numbers .is-armed .is-refused::before {
+      opacity: 0.5;
+    }
+    .numbers .is-armed b i::after {
+      scale: 0 1;
+    }
+    .numbers .is-counting .is-passed::after {
+      animation: nk-punch-pop var(--nk-t-fast) var(--nk-ease-out) calc(var(--i) * 36ms) both;
+    }
+    .numbers .is-counting .is-refused::after {
+      animation: nk-ring var(--nk-t-base) var(--nk-ease-out) calc(var(--i) * 75ms) both;
+    }
+    .numbers .is-counting b i::after {
+      animation: grow var(--nk-t-slow) var(--nk-ease-out) both;
+    }
+    .numbers .is-counting .is-real i::after {
+      animation: grow 1s linear calc(var(--i) * 1s) both;
+    }
+  }
+}
+@keyframes rise {
+  from {
+    translate: 0 var(--rise, 24px);
+  }
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+@keyframes was {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@property --punched {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@keyframes punch {
+  from {
+    --punched: 0;
+  }
+  to {
+    --punched: 30;
+  }
+}
+@keyframes count {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 100% 0;
+  }
+}
+@keyframes ink {
+  from {
+    opacity: 0.6;
+  }
+}
+@keyframes chip {
+  from {
+    translate: calc(100vw + 24px) 0;
+    rotate: calc(2deg - var(--k) * 4deg);
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
+}
+@keyframes cross {
+  from {
+    opacity: 0;
+    translate: var(--dx, 0) var(--dy, 0);
+  }
+  6% {
+    opacity: 1;
+  }
+}
+@keyframes used {
+  to {
+    opacity: 0.6;
+  }
+}
+@keyframes grow {
+  from {
+    scale: 0 1;
+  }
+}
+@media (max-width: 639.98px) {
+  @keyframes chip {
+    from {
+      opacity: 0;
+      translate: 40px 0;
+    }
+  }
+}
+@keyframes smaller {
+  to {
+    scale: var(--small);
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    translate: 0 -24px;
+  }
+}
+@keyframes come {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+/* White at 82% on the blue is the muted text colour */
+@keyframes name {
+  from {
+    opacity: 0.82;
+  }
+}
+@keyframes dot {
+  from {
+    opacity: 0.5;
+  }
+}
+@keyframes under {
+  from {
+    border-color: transparent;
+  }
+}

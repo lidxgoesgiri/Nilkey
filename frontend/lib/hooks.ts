@@ -1,0 +1,53 @@
+import { useEffect, useReducer, useState, useSyncExternalStore } from 'react';
+import { type Answer, ask } from './api';
+
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** The server and the first render use `first`. */
+export function useMedia(query: string, first: boolean) {
+  return useSyncExternalStore(
+    (changed) => {
+      const media = matchMedia(query);
+      media.addEventListener('change', changed);
+      return () => media.removeEventListener('change', changed);
+    },
+    () => matchMedia(query).matches,
+    () => first,
+  );
+}
+
+/** Calls `then` when the server listens again or the connection is back. */
+export function useRetry(problem: Answer<unknown>['problem'], then: () => void) {
+  useEffect(() => {
+    if (problem?.kind === 'offline') {
+      addEventListener('online', then, { once: true });
+      return () => removeEventListener('online', then);
+    }
+    if (!problem?.until) return;
+    const timer = setTimeout(then, problem.until - Date.now());
+    return () => clearTimeout(timer);
+  }, [problem, then]);
+}
+
+/** Reads one path of the API. No path: nothing to read. `late` after five seconds without an answer. */
+export function useRead<T>(path: string | null) {
+  const [answer, set] = useState<Partial<Answer<T>> & { late?: boolean }>({});
+  const [turn, again] = useReducer((n: number) => n + 1, 0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new turn reads again
+  useEffect(() => {
+    if (!path) return;
+    let current = true;
+    const late = setTimeout(() => set((was) => ({ ...was, late: true })), 5000);
+    set({});
+    ask<T>(path).then((now) => {
+      clearTimeout(late);
+      if (current) set(now);
+    });
+    return () => {
+      current = false;
+      clearTimeout(late);
+    };
+  }, [path, turn]);
+  useRetry(answer.problem, again);
+  return { ...answer, again };
+}
