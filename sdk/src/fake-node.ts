@@ -25,14 +25,18 @@ export const address = (id: string) => new Address(id).toScVal();
 export const rule = (...signers: xdr.ScVal[]) =>
   scvMap([new xdr.ScMapEntry({ key: scvSymbol('signers'), val: scvVec(signers) })]);
 
-export const simulated = (retval: xdr.ScVal, auth: xdr.SorobanAuthorizationEntry[] = []) => ({
+export const simulated = (
+  retval: xdr.ScVal,
+  auth: xdr.SorobanAuthorizationEntry[] = [],
+  resourceFee = RESOURCE_FEE,
+) => ({
   latestLedger: 0,
   transactionData: new SorobanDataBuilder()
     .setResources(INSTRUCTIONS, 0, 0)
-    .setResourceFee(RESOURCE_FEE)
+    .setResourceFee(resourceFee)
     .build()
     .toXdr('base64'),
-  minResourceFee: `${RESOURCE_FEE}`,
+  minResourceFee: `${resourceFee}`,
   results: [{ auth: auth.map((entry) => entry.toXdr('base64')), xdr: retval.toXdr('base64') }],
 });
 

@@ -79,10 +79,12 @@ pub fn find(e: &Env, kid_hash: &[u8; 32]) -> Result<[u8; 256], VerifierError> {
     let key = DataKey::Key(BytesN::from_array(e, kid_hash));
     let storage = e.storage().persistent();
     let modulus: BytesN<256> = storage.get(&key).ok_or(UnknownKey)?;
-    storage.extend_ttl(&key, LIFETIME - DAY_IN_LEDGERS, LIFETIME);
-    e.storage()
-        .instance()
-        .extend_ttl(LIFETIME - DAY_IN_LEDGERS, LIFETIME);
+    let threshold = LIFETIME - DAY_IN_LEDGERS;
+    storage.extend_ttl(&key, threshold, LIFETIME);
+    // Not the code: its rent can exceed what a transaction may pay. Anyone can pay it separately.
+    let this = e.current_contract_address();
+    e.deployer()
+        .extend_ttl_for_contract_instance(this, threshold, LIFETIME);
     Ok(modulus.to_array())
 }
 

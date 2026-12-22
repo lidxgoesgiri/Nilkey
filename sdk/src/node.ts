@@ -1,9 +1,11 @@
 import {
   Account,
+  type FeeBumpTransaction,
   type Keypair,
   rpc,
+  SorobanDataBuilder,
   StrKey,
-  type Transaction,
+  Transaction,
   TransactionBuilder,
   xdr,
 } from '@stellar/stellar-sdk';
@@ -15,6 +17,8 @@ export const SIGNATURE_LEDGERS = 60;
 const TRANSACTION_SECONDS = 120;
 /** Stroops. The network takes less than this when it is not busy. */
 const MAX_INCLUSION_FEE = '100000';
+/** Stroops. This is all that a transaction can pay, but a fee bump can pay more. */
+const MAX_FEE = 2n ** 32n - 1n;
 const POLL_MS = 2_000;
 /** How long after its expiry a transaction may still show up. */
 const GRACE_SECONDS = 30;
@@ -58,12 +62,48 @@ export async function payWith(
     async send(operation, attempt) {
       const unchecked = build(operation);
       const checked = await simulate(node, unchecked, 'authorize', attempt);
-      const transaction = rpc.assembleTransaction(unchecked, checked).build();
-      transaction.sign(feePayer);
+      const transaction = assemble(unchecked, checked, feePayer);
       const { instructions } = checked.transactionData.build().resources;
       return { ...(await submit(node, transaction, attempt)), instructions };
     },
   };
+}
+
+/** Adds what the simulation found to a transaction with one operation, and signs it. */
+export function assemble(
+  unchecked: Transaction,
+  checked: rpc.Api.SimulateTransactionSuccessResponse,
+  feePayer: Keypair,
+): Transaction | FeeBumpTransaction {
+  const { networkPassphrase } = unchecked;
+  const data = checked.transactionData.build();
+  if (data.resourceFee + BigInt(unchecked.fee) <= MAX_FEE) {
+    const transaction = rpc.assembleTransaction(unchecked, checked).build();
+    transaction.sign(feePayer);
+    return transaction;
+  }
+  // Rent costs this much while a network holds too much data. The fee bump then pays for all of
+  // it, and the network does not look at the fee of the transaction inside.
+  const transactionData = new SorobanDataBuilder(data).setResourceFee(0);
+  const unpaid = rpc.assembleTransaction(unchecked, { ...checked, transactionData }).build();
+  const { tx } = unpaid.toEnvelope().value as xdr.TransactionV1Envelope;
+  const envelope = new xdr.TransactionV1Envelope({
+    tx: new xdr.Transaction({ ...tx, ext: xdr.TransactionExt.sorobanData(data) }),
+    signatures: [],
+  });
+  const inner = new Transaction(
+    xdr.TransactionEnvelope.envelopeTypeTx(envelope),
+    networkPassphrase,
+  );
+  inner.sign(feePayer);
+  const bump = TransactionBuilder.buildFeeBumpTransaction(
+    feePayer,
+    MAX_INCLUSION_FEE,
+    inner,
+    networkPassphrase,
+  );
+  bump.sign(feePayer);
+  return bump;
 }
 
 const buildTransaction = (source: Account, passphrase: string, operation: xdr.Operation) =>
@@ -116,9 +156,15 @@ export function dryRun(node: rpc.Server, passphrase: string, operation: xdr.Oper
 }
 
 /** Sends a signed transaction and waits until it is certain what became of it. */
-export async function submit(node: rpc.Server, transaction: Transaction, attempt?: ReleaseAttempt) {
+export async function submit(
+  node: rpc.Server,
+  transaction: Transaction | FeeBumpTransaction,
+  attempt?: ReleaseAttempt,
+) {
   const txHash = Buffer.from(transaction.hash()).toString('hex');
-  const expiry = Number(transaction.timeBounds?.maxTime);
+  const { timeBounds } =
+    'innerTransaction' in transaction ? transaction.innerTransaction : transaction;
+  const expiry = Number(timeBounds?.maxTime);
   const failed = (message: string, contractError?: number) =>
     new NilkeyError('submit_failed', 'submit', message, { txHash, contractError, attempt });
 

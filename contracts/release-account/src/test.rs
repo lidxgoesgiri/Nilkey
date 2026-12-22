@@ -20,7 +20,7 @@ use soroban_sdk::{
     contract, contractimpl,
     crypto::Hash,
     map,
-    testutils::{storage::Instance as _, Address as _, EnvTestConfig, Ledger as _},
+    testutils::{Address as _, Deployer as _, EnvTestConfig, Ledger as _},
     xdr::{
         self, ContractEventBody, HashIdPreimage, HashIdPreimageSorobanAuthorization,
         InvokeContractArgs, Limits, ReadXdr, ScError, ScErrorCode, ScVal,
@@ -369,15 +369,19 @@ fn upgrades_a_contract_with_the_token_of_a_run() {
     }
 }
 
-/// The library extends the lifetime of the rules only.
+/// The rent of code can exceed what a transaction may pay. A release must work even then.
 #[test]
-fn keeps_the_account_alive_for_30_days() {
+fn a_release_keeps_the_contracts_alive_but_pays_no_rent_for_code() {
     let world = World::new();
     assert!(world.upgrades_with(&[world.signed(1)]));
-    let ledgers = world
-        .env
-        .as_contract(&world.account, || world.env.storage().instance().get_ttl());
-    assert_eq!(ledgers, 30 * 17_280);
+
+    let deployer = world.env.deployer();
+    let contracts = [&world.verifier, &world.policy, &world.account];
+    let instances = contracts.map(|contract| deployer.get_contract_instance_ttl(contract));
+    assert_eq!(instances, [30 * 17_280; 3]);
+    let code = contracts.map(|contract| deployer.get_contract_code_ttl(contract));
+    let since_upload = world.env.ledger().get().min_persistent_entry_ttl - 1;
+    assert_eq!(code, [since_upload; 3]);
 }
 
 #[test]

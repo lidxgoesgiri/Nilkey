@@ -54389,6 +54389,7 @@ var Networks = /* @__PURE__ */ ((Networks2) => {
 init_xdr();
 init_hashing();
 init_keypair();
+init_transaction2();
 init_transaction_builder();
 init_operation2();
 init_account();
@@ -54396,6 +54397,7 @@ init_strkey();
 init_contract();
 init_address();
 init_scval();
+init_sorobandata_builder();
 init_auth2();
 
 // ../sdk/src/errors.ts
@@ -54491,6 +54493,7 @@ var authPayload = (ruleId, key, proof) => nativeToScVal(
 var SIGNATURE_LEDGERS = 60;
 var TRANSACTION_SECONDS = 120;
 var MAX_INCLUSION_FEE = "100000";
+var MAX_FEE = 2n ** 32n - 1n;
 var POLL_MS = 2e3;
 var GRACE_SECONDS = 30;
 var MAX_TRIES = 3;
@@ -54509,12 +54512,40 @@ async function payWith(node, passphrase, feePayer) {
     async send(operation, attempt) {
       const unchecked = build(operation);
       const checked = await simulate(node, unchecked, "authorize", attempt);
-      const transaction = rpc_exports.assembleTransaction(unchecked, checked).build();
-      transaction.sign(feePayer);
+      const transaction = assemble(unchecked, checked, feePayer);
       const { instructions } = checked.transactionData.build().resources;
       return { ...await submit(node, transaction, attempt), instructions };
     }
   };
+}
+function assemble(unchecked, checked, feePayer) {
+  const { networkPassphrase } = unchecked;
+  const data = checked.transactionData.build();
+  if (data.resourceFee + BigInt(unchecked.fee) <= MAX_FEE) {
+    const transaction = rpc_exports.assembleTransaction(unchecked, checked).build();
+    transaction.sign(feePayer);
+    return transaction;
+  }
+  const transactionData = new SorobanDataBuilder(data).setResourceFee(0);
+  const unpaid = rpc_exports.assembleTransaction(unchecked, { ...checked, transactionData }).build();
+  const { tx } = unpaid.toEnvelope().value;
+  const envelope = new xdr_exports.TransactionV1Envelope({
+    tx: new xdr_exports.Transaction({ ...tx, ext: xdr_exports.TransactionExt.sorobanData(data) }),
+    signatures: []
+  });
+  const inner = new Transaction2(
+    xdr_exports.TransactionEnvelope.envelopeTypeTx(envelope),
+    networkPassphrase
+  );
+  inner.sign(feePayer);
+  const bump = TransactionBuilder.buildFeeBumpTransaction(
+    feePayer,
+    MAX_INCLUSION_FEE,
+    inner,
+    networkPassphrase
+  );
+  bump.sign(feePayer);
+  return bump;
 }
 var buildTransaction = (source, passphrase, operation) => new TransactionBuilder(source, { fee: MAX_INCLUSION_FEE, networkPassphrase: passphrase }).addOperation(operation).setTimeout(TRANSACTION_SECONDS).build();
 async function accountOf(node, owner) {
@@ -54538,7 +54569,8 @@ function refusal({ error, events: events2 }, stage, attempt) {
 }
 async function submit(node, transaction, attempt) {
   const txHash = Buffer.from(transaction.hash()).toString("hex");
-  const expiry = Number(transaction.timeBounds?.maxTime);
+  const { timeBounds } = "innerTransaction" in transaction ? transaction.innerTransaction : transaction;
+  const expiry = Number(timeBounds?.maxTime);
   const failed = (message2, contractError) => new NilkeyError("submit_failed", "submit", message2, { txHash, contractError, attempt });
   let accepted = false;
   let cause;
