@@ -54530,8 +54530,10 @@ async function simulate(node, transaction, stage, attempt) {
   return result;
 }
 function refusal({ error, events: events2 }, stage, attempt) {
-  const [message = ""] = error.split("\n");
+  const [summary = ""] = error.split("\n");
   const contractError = contractErrorIn(events2);
+  const reason = contractError === void 0 ? firstErrorIn(events2) : void 0;
+  const message = reason ? `${summary}: ${reason}` : summary;
   return new NilkeyError("refused", stage, message, { contractError, attempt });
 }
 async function submit(node, transaction, attempt) {
@@ -54587,6 +54589,15 @@ function contractErrorIn(events2) {
     (topic) => topic.type === "scvError" && topic.value.type === "sceContract" ? [topic.value.value] : []
   );
   return codes.at(-1);
+}
+function firstErrorIn(events2) {
+  for (const { event } of events2) {
+    const { topics, data } = event.body.value;
+    const [note] = data.type === "scvVec" ? data.value ?? [] : [data];
+    const isError = topics.some(({ type }) => type === "scvError");
+    if (isError && note?.type === "scvString") return `${note.value}`;
+  }
+  return void 0;
 }
 var sleep = (ms) => new Promise((resolve2) => setTimeout(resolve2, ms));
 var messageOf = (cause) => cause?.message ?? String(cause);

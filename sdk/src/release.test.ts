@@ -6,6 +6,7 @@ import {
   against,
   allAnswers,
   count,
+  diagnostic,
   type FakeNode,
   feePayer,
   INSTRUCTIONS,
@@ -179,6 +180,27 @@ test('shows the message of the host when no contract gave a code', async () => {
   const { error } = await run({ enforce: () => refused() });
   expect(error).toMatchObject({ code: 'refused', contractError: undefined });
   expect(error.message).toBe('HostError: Error(Auth, InvalidAction)');
+});
+
+test('adds the first thing that went wrong to the message of the host', async () => {
+  const { scvString, scvAddress } = xdr.ScVal;
+  const { scecExistingValue, scecInvalidAction } = xdr.ScErrorCode;
+  // As testnet reports an authorization that was used before.
+  const used = scvVec([
+    scvString('nonce already exists for address'),
+    scvAddress(new Address(vector.account).toScAddress()),
+  ]);
+  const events = [
+    diagnostic(xdr.ScError.sceAuth(scecExistingValue), used),
+    diagnostic(
+      xdr.ScError.sceAuth(scecInvalidAction),
+      scvString('escalating error to VM trap from failed host function call: require_auth'),
+    ),
+  ];
+  const { error } = await run({ enforce: () => ({ ...refused(), events }) });
+  expect(error.message).toBe(
+    'HostError: Error(Auth, InvalidAction): nonce already exists for address',
+  );
 });
 
 test('waits for a transaction that enters a late ledger', async () => {

@@ -39,17 +39,20 @@ export const simulated = (retval: xdr.ScVal, auth: xdr.SorobanAuthorizationEntry
 export const refused = (...errors: xdr.ScError[]) => ({
   latestLedger: 0,
   error: 'HostError: Error(Auth, InvalidAction)\n\nEvent log (newest first):\n   0: ...',
-  events: errors.map((error) => {
-    const topics = [scvSymbol('error'), scvError(error)];
-    const event = new xdr.ContractEvent({
-      ext: xdr.ExtensionPoint.v0(),
-      contractId: null,
-      type: xdr.ContractEventType.diagnostic,
-      body: xdr.ContractEventBody.v0(new xdr.ContractEventV0({ topics, data: scvVoid() })),
-    });
-    return new xdr.DiagnosticEvent({ inSuccessfulContractCall: false, event }).toXdr('base64');
-  }),
+  events: errors.map((error) => diagnostic(error)),
 });
+
+/** What the host notes about an error. */
+export function diagnostic(error: xdr.ScError, data: xdr.ScVal = scvVoid()) {
+  const topics = [scvSymbol('error'), scvError(error)];
+  const event = new xdr.ContractEvent({
+    ext: xdr.ExtensionPoint.v0(),
+    contractId: null,
+    type: xdr.ContractEventType.diagnostic,
+    body: xdr.ContractEventBody.v0(new xdr.ContractEventV0({ topics, data })),
+  });
+  return new xdr.DiagnosticEvent({ inSuccessfulContractCall: false, event }).toXdr('base64');
+}
 
 export const seconds = () => Math.floor(Date.now() / 1000);
 export const ledgerTime = () => ({ latestLedger: 0, latestLedgerCloseTime: `${seconds()}` });

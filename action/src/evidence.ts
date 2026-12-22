@@ -9,8 +9,14 @@ export interface Outcome {
 
 export type Evidence = ReturnType<typeof evidenceOf>;
 
+/** What a run was asked to do. */
+interface Request extends Pick<Inputs, 'network' | 'account' | 'ruleId' | 'contract'> {
+  call: string;
+  wasmHash?: Uint8Array;
+}
+
 /** Everything that someone needs to check the run, whether it released anything or not. */
-export function evidenceOf(inputs: Inputs | undefined, { release, error }: Outcome) {
+export function evidenceOf(inputs: Request | undefined, { release, error }: Outcome) {
   const failure = error as Partial<NilkeyError> | ActionError | undefined;
   const { txHash, attempt } = (failure ?? {}) as Partial<NilkeyError>;
   const { digest, identity, token } = release ?? attempt ?? {};
