@@ -4,7 +4,7 @@
  *
  *   npm run demo
  */
-import { inspectRelease } from '@nilkey/sdk';
+import { fetchIssuerKeys, inspectRelease } from '@nilkey/sdk';
 import { xdr } from '@stellar/stellar-sdk';
 import { runScenario } from '../backend/src/attacks/run.ts';
 import { scenarios } from '../backend/src/attacks/scenarios.ts';
@@ -29,20 +29,23 @@ for (const [index, { outcome, error, matches_expected }] of runs.entries()) {
 
 const scVal = (part: string) => xdr.ScVal.fromXdr(part, 'base64');
 const bytes = (part: string) => Buffer.from(part, 'hex');
-// This contract never changes its keys, so it still has the one that signed the release.
+const published = await fetchIssuerKeys();
+// GitHub replaces its keys now and then. This contract never does, so it keeps a copy of the old one.
 const { keys } = (await read(lab_verifier.id, 'key_set')) as KeySet;
-const { claims, checks } = await inspectRelease({
+const copies = keys.map((key) => ({ kidHash: bytes(key.kid_hash), modulus: bytes(key.modulus) }));
+const { claims, keyId, checks } = await inspectRelease({
   passphrase,
   envelope: release.envelope,
   event: { topic: release.event.topic.map(scVal), value: scVal(release.event.value) },
   closedAt: release.closed_at,
-  issuerKeys: keys.map((key) => ({ kidHash: bytes(key.kid_hash), modulus: bytes(key.modulus) })),
+  issuerKeys: [...published, ...copies],
 });
 
 const run = `https://github.com/${claims.repository}/actions/runs/${claims.run_id}`;
 console.log(`\nThe release of ${run}, checked without the contracts\n`);
+const isCurrent = published.some((key) => key.keyId === keyId);
 const meaning: Record<keyof typeof checks, string> = {
-  signature: 'GitHub signed the token of the run',
+  signature: `GitHub signed the token of the run${isCurrent ? '' : ', with a key that it has replaced'}`,
   audience: 'The token is for this call and no other',
   identity: 'The run is of the workflow that may release',
   time: 'The token was valid when the ledger closed',
