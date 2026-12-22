@@ -1,0 +1,62 @@
+import { Address, inspectAuthEntry, type rpc, xdr } from '@stellar/stellar-sdk';
+import { NilkeyError } from './errors.ts';
+
+/** One call of a contract. */
+export interface ContractCall {
+  contract: string;
+  function: string;
+  args: xdr.ScVal[];
+}
+
+/** An approval of this call, and of no call that it makes in turn. */
+export const invocationOf = (call: ContractCall) =>
+  new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new xdr.InvokeContractArgs({
+        contractAddress: new Address(call.contract).toScAddress(),
+        functionName: call.function,
+        args: call.args,
+      }),
+    ),
+    subInvocations: [],
+  });
+
+/**
+ * The authorizations that a call needs, one of them from the account. The node lists them, so it
+ * could slip in something else to sign. None of them may cover more than the call.
+ */
+export function authorizationsFor(
+  { result }: rpc.Api.SimulateTransactionSuccessResponse,
+  account: string,
+  call: ContractCall,
+): { ofAccount: xdr.SorobanAuthorizationEntry; ofOthers: xdr.SorobanAuthorizationEntry[] } {
+  const expected = invocationOf(call);
+  const entries = result?.auth ?? [];
+  const isOfAccount = (entry: xdr.SorobanAuthorizationEntry) =>
+    inspectAuthEntry(entry).address === account;
+  const [ofAccount, ...repeated] = entries.filter(isOfAccount);
+  const isExact = entries.every((entry) => entry.rootInvocation.equals(expected));
+  if (!ofAccount || repeated.length > 0 || !isExact) {
+    throw unexpectedAuthorization(`${call.function} must need ${account} to approve this call`);
+  }
+  return { ofAccount, ofOthers: entries.filter((entry) => !isOfAccount(entry)) };
+}
+
+export const unexpectedAuthorization = (expectation: string) =>
+  new NilkeyError('unexpected_authorization', 'prepare', `${expectation}, and nothing else`);
+
+/** The calls that release a contract. */
+export const calls = {
+  /** `upgrade(new_wasm_hash, operator)`, as in OpenZeppelin's `Upgradeable`. */
+  upgrade: (target: string, wasmHash: Uint8Array, account: string): ContractCall => ({
+    contract: target,
+    function: 'upgrade',
+    args: [xdr.ScVal.scvBytes(wasmHash), new Address(account).toScVal()],
+  }),
+  /** `upgrade(new_wasm_hash)`. */
+  upgradeHashOnly: (target: string, wasmHash: Uint8Array): ContractCall => ({
+    contract: target,
+    function: 'upgrade',
+    args: [xdr.ScVal.scvBytes(wasmHash)],
+  }),
+};

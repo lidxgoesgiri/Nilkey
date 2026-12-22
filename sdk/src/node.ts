@@ -1,0 +1,182 @@
+import {
+  Account,
+  type Keypair,
+  rpc,
+  StrKey,
+  type Transaction,
+  TransactionBuilder,
+  xdr,
+} from '@stellar/stellar-sdk';
+import type { ReleaseAttempt } from './authorize.ts';
+import { NilkeyError, type ReleaseStage } from './errors.ts';
+
+/** About five minutes, which is also how long a token lives. */
+export const SIGNATURE_LEDGERS = 60;
+const TRANSACTION_SECONDS = 120;
+/** Stroops. The network takes less than this when it is not busy. */
+const MAX_INCLUSION_FEE = '100000';
+const POLL_MS = 2_000;
+/** How long after its expiry a transaction may still show up. */
+const GRACE_SECONDS = 30;
+const MAX_TRIES = 3;
+
+export interface TransactionReceipt {
+  txHash: string;
+  ledger: number;
+  /** Stroops. */
+  fee: bigint;
+  instructions: number;
+}
+
+export interface Network {
+  simulate(
+    operation: xdr.Operation,
+    stage: ReleaseStage,
+  ): Promise<rpc.Api.SimulateTransactionSuccessResponse>;
+  /** The node checks the operation before it is sent, so a refusal costs nothing. */
+  send(operation: xdr.Operation, attempt?: ReleaseAttempt): Promise<TransactionReceipt>;
+}
+
+/** Runs operations on the network. `feePayer` pays for them, and approves nothing else. */
+export async function payWith(
+  node: rpc.Server,
+  passphrase: string,
+  feePayer: Keypair,
+): Promise<Network> {
+  const sequence = await sequenceOf(node, feePayer);
+  const build = (operation: xdr.Operation) =>
+    buildTransaction(new Account(feePayer.publicKey(), sequence), passphrase, operation);
+
+  return {
+    simulate: (operation, stage) => simulate(node, build(operation), stage),
+    async send(operation, attempt) {
+      const unchecked = build(operation);
+      const checked = await simulate(node, unchecked, 'authorize', attempt);
+      const transaction = rpc.assembleTransaction(unchecked, checked).build();
+      transaction.sign(feePayer);
+      const { instructions } = checked.transactionData.build().resources;
+      return { ...(await submit(node, transaction, attempt)), instructions };
+    },
+  };
+}
+
+const buildTransaction = (source: Account, passphrase: string, operation: xdr.Operation) =>
+  new TransactionBuilder(source, { fee: MAX_INCLUSION_FEE, networkPassphrase: passphrase })
+    .addOperation(operation)
+    .setTimeout(TRANSACTION_SECONDS)
+    .build();
+
+async function sequenceOf(node: rpc.Server, feePayer: Keypair): Promise<string> {
+  const accountId = feePayer.xdrPublicKey();
+  const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId }));
+  // Unlike this, `getAccount` reports a node that is down as a missing account.
+  const { entries } = await ask(() => node.getLedgerEntries(key), 'prepare');
+  const data = entries[0]?.val;
+  if (data?.type !== 'account') {
+    const message = `The fee payer ${feePayer.publicKey()} has no account on this network`;
+    throw new NilkeyError('fee_payer_unfunded', 'prepare', message);
+  }
+  return `${data.value.seqNum}`;
+}
+
+/** Simulates a transaction. When it carries an authorization, the node checks that too. */
+async function simulate(
+  node: rpc.Server,
+  transaction: Transaction,
+  stage: ReleaseStage,
+  attempt?: ReleaseAttempt,
+): Promise<rpc.Api.SimulateTransactionSuccessResponse> {
+  const result = await ask(() => node.simulateTransaction(transaction), stage, attempt);
+  if (rpc.Api.isSimulationError(result)) throw refusal(result, stage, attempt);
+  return result;
+}
+
+export function refusal(
+  { error, events }: rpc.Api.SimulateTransactionErrorResponse,
+  stage: ReleaseStage,
+  attempt?: ReleaseAttempt,
+) {
+  const [message = ''] = error.split('\n');
+  const contractError = contractErrorIn(events);
+  return new NilkeyError('refused_onchain', stage, message, { contractError, attempt });
+}
+
+/** Simulates an operation from an account that need not exist, because nothing is sent. */
+export function dryRun(node: rpc.Server, passphrase: string, operation: xdr.Operation) {
+  const nobody = new Account(StrKey.encodeEd25519PublicKey(new Uint8Array(32)), '0');
+  const transaction = buildTransaction(nobody, passphrase, operation);
+  return ask(() => node.simulateTransaction(transaction), 'prepare');
+}
+
+/** Sends a transaction and waits until it is certain what became of it. */
+async function submit(node: rpc.Server, transaction: Transaction, attempt?: ReleaseAttempt) {
+  const txHash = Buffer.from(transaction.hash()).toString('hex');
+  const expiry = Number(transaction.timeBounds?.maxTime);
+  const failed = (message: string, contractError?: number) =>
+    new NilkeyError('submit_failed', 'submit', message, { txHash, contractError, attempt });
+
+  let accepted = false;
+  let cause: unknown;
+  while (Date.now() / 1000 < expiry + GRACE_SECONDS) {
+    try {
+      const sent: rpc.Api.SendTransactionResponse | undefined = accepted
+        ? undefined
+        : await node.sendTransaction(transaction);
+      accepted ||= sent?.status === 'PENDING' || sent?.status === 'DUPLICATE';
+
+      // Look before believing a rejection: the answer to an earlier attempt may have been lost.
+      const found = await node.getTransaction(txHash);
+      if (found.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+        return { txHash, ledger: found.ledger, fee: found.resultXdr.feeCharged };
+      }
+      if (found.status === rpc.Api.GetTransactionStatus.FAILED) {
+        const contractError = contractErrorIn(found.diagnosticEventsXdr ?? []);
+        throw failed(`The transaction failed in ledger ${found.ledger}`, contractError);
+      }
+      if (sent?.status === 'ERROR') {
+        throw failed(`The network rejected the transaction: ${sent.errorResult?.result.type}`);
+      }
+      if (Number(found.latestLedgerCloseTime) > expiry) {
+        throw failed('The transaction expired before a ledger included it');
+      }
+    } catch (error) {
+      if (error instanceof NilkeyError) throw error;
+      cause = error;
+    }
+    await sleep(POLL_MS);
+  }
+  const message = `The RPC node stopped answering, so the result is unknown: ${messageOf(cause)}`;
+  throw new NilkeyError('confirm_timeout', 'submit', message, { txHash, attempt, cause });
+}
+
+/** Repeats a request that fails, because the contract refuses a second attempt of the same run. */
+async function ask<T>(
+  request: () => Promise<T>,
+  stage: ReleaseStage,
+  attempt?: ReleaseAttempt,
+): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await request();
+    } catch (cause) {
+      if (tries === MAX_TRIES) {
+        const message = `The RPC node does not answer: ${messageOf(cause)}`;
+        throw new NilkeyError('rpc_unavailable', stage, message, { attempt, cause });
+      }
+      await sleep(tries * 1_000);
+    }
+  }
+}
+
+/** The host itself only reports that an authorization failed. The reason is in the events. */
+function contractErrorIn(events: xdr.DiagnosticEvent[]): number | undefined {
+  const topics = events.flatMap(({ event }) => event.body.value.topics);
+  const codes = topics.flatMap((topic) =>
+    topic.type === 'scvError' && topic.value.type === 'sceContract' ? [topic.value.value] : [],
+  );
+  return codes.at(-1);
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const messageOf = (cause: unknown) => (cause as Error | undefined)?.message ?? String(cause);

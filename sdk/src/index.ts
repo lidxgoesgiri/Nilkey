@@ -4,6 +4,8 @@ export {
   type ReleaseSigner,
   type TokenSource,
 } from './authorize.ts';
+export { type ContractCall, calls } from './call.ts';
+export { checkToken, type TokenCheck, type TokenVerdict } from './check-token.ts';
 export { authDigest, releaseAudience } from './digest.ts';
 export {
   NilkeyError,
@@ -11,5 +13,8 @@ export {
   type NilkeyErrorDetails,
   type ReleaseStage,
 } from './errors.ts';
+export { type ErrorExplanation, explainError } from './explain.ts';
 export { encodeIdentity, type IdentitySource } from './identity.ts';
-export { type ReleaseCall, type ReleaseInput, type ReleaseReceipt, release } from './release.ts';
+export type { TransactionReceipt } from './node.ts';
+export { type EntrySigner, keypairSigner, type OwnerCallInput, ownerCall } from './owner.ts';
+export { type ReleaseInput, type ReleaseReceipt, release } from './release.ts';
