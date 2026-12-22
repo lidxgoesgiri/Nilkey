@@ -1,0 +1,27 @@
+[package]
+name = "oidc-verifier"
+description = "Accepts GitHub Actions OIDC tokens as signatures for Stellar smart accounts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.stellar]
+cargo_inherit = true
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+serde = { workspace = true }
+serde-json-core = { workspace = true }
+soroban-sdk = { workspace = true }
+stellar-accounts = { workspace = true }
+
+[dev-dependencies]
+hex = "0.4"
+num-bigint = "0.4"
+serde_json = "1"
+soroban-sdk = { workspace = true, features = ["testutils"] }
