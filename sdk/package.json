@@ -1,0 +1,11 @@
+{
+  "name": "@nilkey/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}
