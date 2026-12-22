@@ -13,6 +13,7 @@ Nilkey puts a release account between a workflow and your contract. The account 
 | SDK | [`sdk`](../sdk) | Builds identities, sends releases, signs for the owner, checks a release again |
 | Action | [`action`](../action) | Runs the SDK in the job that signs |
 | API | [`backend`](../backend) | Lists releases, replays attacks, starts the demo workflow, plans an installation |
+| Website | [`frontend`](../frontend) | Runs the attacks, shows releases and plans an installation, all through the API |
 | Scripts | [`scripts`](../scripts) | Deployment, demo, end-to-end test, new signing keys |
 
 Everybody on a network shares one verifier and one policy. Each project deploys its own release account. None of the three can be upgraded, and the verifier and the policy have no admin.
