@@ -54870,7 +54870,7 @@ async function testnetFeePayer(node) {
   const feePayer = Keypair.random();
   const url = `${FRIENDBOT}?addr=${feePayer.publicKey()}`;
   for (let tries = 1; ; tries++) {
-    await fetch(url).catch(() => void 0);
+    await fetch(url, { signal: AbortSignal.timeout(1e4) }).catch(() => void 0);
     if (await accountOf(node, feePayer)) return feePayer;
     if (tries === MAX_TRIES2) {
       const message = "Friendbot did not fund a fee payer. Testnet may be busy, so try again later";
@@ -55054,7 +55054,11 @@ function readInputs(env) {
     ),
     contract: input("contract", "the address of a contract (C\u2026)", contractId),
     call: input("call", CALLS.join(" or "), (text) => CALLS.find((call) => call === text) ?? false),
-    node: input("rpc-url", "the https address of a node", (url) => new rpc_exports.Server(url || rpcUrl)),
+    node: input(
+      "rpc-url",
+      "the https address of a node",
+      (url) => new rpc_exports.Server(url || rpcUrl, { timeout: 1e4 })
+    ),
     feePayer: input(
       "fee-secret",
       "the secret key of an account (S\u2026)",
@@ -55073,7 +55077,8 @@ function tokenSource(env) {
   }
   return async (audience) => {
     const answer = await fetch(`${url}&audience=${encodeURIComponent(audience)}`, {
-      headers: { authorization: `Bearer ${secret}` }
+      headers: { authorization: `Bearer ${secret}` },
+      signal: AbortSignal.timeout(1e4)
     });
     if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
     const { value } = await answer.json();

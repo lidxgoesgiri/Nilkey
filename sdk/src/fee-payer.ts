@@ -11,7 +11,7 @@ export async function testnetFeePayer(node: rpc.Server): Promise<Keypair> {
   const url = `${FRIENDBOT}?addr=${feePayer.publicKey()}`;
   for (let tries = 1; ; tries++) {
     // The ledger tells whether this worked. Friendbot also refuses an account that exists already.
-    await fetch(url).catch(() => undefined);
+    await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
     if (await accountOf(node, feePayer)) return feePayer;
     if (tries === MAX_TRIES) {
       const message = 'Friendbot did not fund a fee payer. Testnet may be busy, so try again later';
