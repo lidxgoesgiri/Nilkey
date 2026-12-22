@@ -1,4 +1,11 @@
-import { Address, authorizeEntry, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import {
+  Address,
+  authorizeEntry,
+  buildAuthorizationEntryPreimage,
+  hash,
+  nativeToScVal,
+  xdr,
+} from '@stellar/stellar-sdk';
 import { authDigest, releaseAudience } from './digest.ts';
 
 /** Fetches a token from GitHub for an audience. */
@@ -13,19 +20,28 @@ export interface ReleaseSigner {
   getToken: TokenSource;
 }
 
+/** A token, and what it approves. */
+export interface ReleaseAttempt {
+  digest: Uint8Array;
+  audience: string;
+  identity: Uint8Array;
+  token: string;
+}
+
 /** Signs an authorization of the release account with the token of the run. */
-export function authorizeRelease(
-  entry: xdr.SorobanAuthorizationEntry,
+export async function authorizeRelease(
+  unsigned: xdr.SorobanAuthorizationEntry,
   signer: ReleaseSigner,
   validUntilLedger: number,
   networkPassphrase: string,
-): Promise<xdr.SorobanAuthorizationEntry> {
-  const sign = async (_preimage: unknown, signaturePayload: Uint8Array) => {
-    const digest = authDigest(signer.account, signer.ruleId, signaturePayload);
-    const token = await signer.getToken(releaseAudience(digest));
-    return { signatureScVal: authPayload(signer, token) };
-  };
-  return authorizeEntry(entry, sign, validUntilLedger, networkPassphrase);
+): Promise<ReleaseAttempt & { entry: xdr.SorobanAuthorizationEntry }> {
+  const preimage = buildAuthorizationEntryPreimage(unsigned, validUntilLedger, networkPassphrase);
+  const digest = authDigest(signer.account, signer.ruleId, hash(preimage.toXdr()));
+  const audience = releaseAudience(digest);
+  const token = await signer.getToken(audience);
+  const sign = async () => ({ signatureScVal: authPayload(signer, token) });
+  const entry = await authorizeEntry(unsigned, sign, validUntilLedger, networkPassphrase);
+  return { entry, digest, audience, identity: signer.identity, token };
 }
 
 /** The signature that `__check_auth` reads: the rule to use, and a token for its signer. */

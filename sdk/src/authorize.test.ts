@@ -13,7 +13,7 @@ test.each<{ credentials: string; unsigned: string; token: string[]; signed: stri
 )('signs $credentials credentials with the token of a run', async ({ unsigned, token, signed }) => {
   const getToken = vi.fn(async () => token.join('.'));
 
-  const entry = await authorizeRelease(
+  const { entry } = await authorizeRelease(
     xdr.SorobanAuthorizationEntry.fromXdr(unsigned, 'hex'),
     {
       account: release.account,
