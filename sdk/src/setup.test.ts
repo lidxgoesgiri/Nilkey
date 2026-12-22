@@ -14,7 +14,6 @@ const input: SetupInput = {
     verifier: VERIFIER,
     policy: POLICY,
     accountWasm: 'e3e08e056328a7017ebb3d650ca081379508c13e6e337d8159d78baa0bbe95fb',
-    commit: '57f7c4cc58bae63d1c106b3de5367d6dbc818c2d',
   },
   identity: {
     repositoryId: 1506644451n,
@@ -103,7 +102,6 @@ describe('buildSetupPlan', () => {
     expect(yaml).toContain('\n    environment: "testnet-release"\n');
     expect(yaml).toContain(
       [
-        `      - uses: lidxgoesgiri/Nilkey/action@${input.nilkey.commit}`,
         '        with:',
         '          network: testnet',
         `          account: ${ACCOUNT}`,

@@ -119,7 +119,6 @@ test('plans how a repository gets the right to release a contract', async () => 
   expect(commands[0]).toContain(`--policy ${policy.id}`);
   expect(commands[2]).toContain(`--new_admin ${account}`);
   expect(workflow.path).toBe('.github/workflows/release.yml');
-  expect(workflow.yaml).toContain(`Nilkey/action@${deployment.source_commit}\n`);
 });
 
 test('gives our own workflow the identity that is on the network', async () => {

@@ -4,11 +4,11 @@ import { expect, test } from 'vitest';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
 import { passphrase } from './testnet.ts';
 
-const { contracts, owner, source_commit: commit } = deployment;
+const { contracts, owner } = deployment;
 /** The workflow that others get. */
 const planned = buildSetupPlan({
   nilkey: {
-    ...{ network: 'testnet', passphrase, commit, accountWasm: contracts.demo_account.wasm_hash },
+    ...{ network: 'testnet', passphrase, accountWasm: contracts.demo_account.wasm_hash },
     ...{ verifier: contracts.verifier.id, policy: contracts.policy.id },
   },
   identity: {
