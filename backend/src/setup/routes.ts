@@ -92,7 +92,6 @@ export const setupRoutes: FastifyPluginAsyncTypebox<Services> = async (app, serv
     verifier: verifier.id,
     policy: policy.id,
     accountWasm: demo_account.wasm_hash,
-    commit: deployment.source_commit,
   };
 
   const response = {

@@ -10,8 +10,6 @@ export interface SetupInput {
     policy: string;
     /** The hash of the wasm of a release account. */
     accountWasm: string;
-    /** The commit whose action releases. */
-    commit: string;
   };
   /** The workflow that gets the right to release. */
   identity: IdentitySource;
@@ -160,7 +158,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: wasm }
-      - uses: lidxgoesgiri/Nilkey/action@${input.nilkey.commit}
+      - uses: lidxgoesgiri/Nilkey/action@0a2f309b48083a4ad37bc470c2289515e3d8d444
         with:
           network: ${input.nilkey.network}
           account: ${account}
