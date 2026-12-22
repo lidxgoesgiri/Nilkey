@@ -1,4 +1,5 @@
 import {
+  Address,
   authorizeEntry,
   type Keypair,
   nativeToScVal,
@@ -26,7 +27,7 @@ export interface OwnerCallInput {
   account: string;
   /** For example `remove_context_rule` of the account, which stops a workflow. */
   call: ContractCall;
-  /** Signs for the owner, and for anyone else who has to approve the call. */
+  /** Signs for the owner, for a new owner, and for anyone else who has to approve the call. */
   signEntry: EntrySigner;
   feePayer: Keypair;
 }
@@ -38,13 +39,22 @@ export async function ownerCall(input: OwnerCallInput): Promise<TransactionRecei
 
   const [owner] = await onlySigner(network, account, OWNER_RULE, 'Delegated');
   const recorded = await network.simulate(Operation.invokeContractFunction(call), 'prepare');
-  const { ofAccount, ofOthers } = authorizationsFor(recorded, account, call);
+  // A handover needs a second approval, which already goes through the new owner.
+  const isHandover = call.contract === account && call.function === 'set_owner';
+  const [newOwner] = isHandover ? call.args : [];
+  const { ofAccount, ofOthers } = authorizationsFor(recorded, account, call, newOwner ? 2 : 1);
+  const [first, second] = ofAccount;
 
   const until = recorded.latestLedger + SIGNATURE_LEDGERS;
-  const rights = { account, ruleId: OWNER_RULE, owner };
-  const [delegated, ofOwner] = await delegateToOwner(ofAccount, rights, until, passphrase);
-  const auth = [delegated];
-  for (const entry of [ofOwner, ...ofOthers]) {
+  const auth: xdr.SorobanAuthorizationEntry[] = [];
+  const approve = async (unsigned: xdr.SorobanAuthorizationEntry, owner: string) => {
+    const rights = { account, ruleId: OWNER_RULE, owner };
+    const [delegated, ofOwner] = await delegateToOwner(unsigned, rights, until, passphrase);
+    auth.push(delegated, await signEntry(ofOwner, until));
+  };
+  await approve(first, owner);
+  if (second && newOwner) await approve(second, Address.fromScVal(newOwner).toString());
+  for (const entry of ofOthers) {
     // The fee payer approves with the signature of the transaction.
     const isCovered = entry.credentials.type === 'sorobanCredentialsSourceAccount';
     auth.push(isCovered ? entry : await signEntry(entry, until));

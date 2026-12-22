@@ -35,7 +35,7 @@ pub enum AccountError {
     OwnerRuleLocked = 4203,
     /// A workflow signs for one call at a time.
     SingleCallOnly = 4204,
-    /// Without its last policy, a rule would allow every function of its target.
+    /// Without a policy, a rule would allow every function of its target.
     PolicyRequired = 4205,
 }
 
@@ -89,13 +89,16 @@ impl ReleaseAccount {
         }
     }
 
-    /// Hands the account over. The new owner signs too, so a wrong address cannot lock the account.
+    /// Hands the account over. The account has to approve this twice: first through its old owner,
+    /// then through the new one, so an owner that cannot sign for it cannot lock the account.
     pub fn set_owner(e: &Env, new_owner: Address) {
         e.current_contract_address().require_auth();
-        new_owner.require_auth();
         let owner = smart_account::get_context_rule(e, OWNER_RULE).signer_ids;
         smart_account::add_signer(e, OWNER_RULE, &Signer::Delegated(new_owner));
         smart_account::remove_signer(e, OWNER_RULE, owner.get_unchecked(0));
+        // Asking `new_owner` itself would prove less: a contract counts as signed for its own
+        // calls. The simulation lists the second approval only for a new address object.
+        e.current_contract_address().require_auth();
     }
 }
 
@@ -121,6 +124,21 @@ impl CustomAccountInterface for ReleaseAccount {
 
 #[contractimpl(contracttrait)]
 impl SmartAccount for ReleaseAccount {
+    fn add_context_rule(
+        e: &Env,
+        context_type: ContextRuleType,
+        name: String,
+        valid_until: Option<u32>,
+        signers: Vec<Signer>,
+        policies: Map<Address, Val>,
+    ) -> ContextRule {
+        e.current_contract_address().require_auth();
+        if policies.is_empty() {
+            panic_with_error!(e, AccountError::PolicyRequired);
+        }
+        smart_account::add_context_rule(e, &context_type, &name, valid_until, &signers, &policies)
+    }
+
     fn update_context_rule_valid_until(
         e: &Env,
         context_rule_id: u32,

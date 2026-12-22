@@ -6,6 +6,7 @@ export type NilkeyErrorCode =
   | 'token_unavailable'
   | 'refused'
   | 'rpc_unavailable'
+  /** Whoever saw the transaction can still send its approval, which stays valid for minutes. */
   | 'submit_failed'
   | 'confirm_timeout'
   | 'fee_payer_unfunded';
