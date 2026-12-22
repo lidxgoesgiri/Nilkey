@@ -124,9 +124,13 @@ impl CustomAccountInterface for ReleaseAccount {
         if auth_contexts.len() != 1 && rules.any(|rule| rule != OWNER_RULE) {
             panic_with_error!(&e, AccountError::SingleCallOnly);
         }
-        // The library only keeps the rules alive.
-        let instance = e.storage().instance();
-        instance.extend_ttl(SMART_ACCOUNT_TTL_THRESHOLD, SMART_ACCOUNT_EXTEND_AMOUNT);
+        // The library only keeps the rules alive. This leaves out the code: its rent can exceed
+        // what a transaction may pay. Anyone can pay it separately.
+        e.deployer().extend_ttl_for_contract_instance(
+            e.current_contract_address(),
+            SMART_ACCOUNT_TTL_THRESHOLD,
+            SMART_ACCOUNT_EXTEND_AMOUNT,
+        );
         smart_account::do_check_auth(&e, &signature_payload, &signatures, &auth_contexts)
     }
 }

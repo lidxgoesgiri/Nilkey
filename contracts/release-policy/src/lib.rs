@@ -209,5 +209,8 @@ fn keep_alive(e: &Env, key: &DataKey) {
     e.storage()
         .persistent()
         .extend_ttl(key, threshold, LIFETIME);
-    e.storage().instance().extend_ttl(threshold, LIFETIME);
+    // Not the code: its rent can exceed what a transaction may pay. Anyone can pay it separately.
+    let this = e.current_contract_address();
+    e.deployer()
+        .extend_ttl_for_contract_instance(this, threshold, LIFETIME);
 }
