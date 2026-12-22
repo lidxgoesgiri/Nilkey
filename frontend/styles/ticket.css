@@ -43,6 +43,7 @@
   position: absolute;
   left: var(--pad);
   top: var(--pad);
+  max-width: calc(var(--x0) - var(--r) - var(--pad) - 6px); /* up to the key */
   height: calc(100% - 2 * var(--pad));
   display: flex;
   flex-direction: column;
@@ -56,6 +57,9 @@
 }
 .nk-ticket dd {
   width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font: 400 0.8125rem / 1.45 var(--nk-mono);
   font-stretch: 75%;
   white-space: nowrap;
@@ -123,6 +127,7 @@
   height: var(--h);
 }
 .nk-ticket.is-tall dl {
+  max-width: calc(100% - 2 * var(--pad));
   height: auto;
   gap: 8px;
 }
@@ -144,6 +149,7 @@
     height: var(--h);
   }
   .nk-ticket.is-auto dl {
+    max-width: calc(100% - 2 * var(--pad));
     height: auto;
     gap: 8px;
   }

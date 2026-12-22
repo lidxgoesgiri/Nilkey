@@ -18,7 +18,7 @@ const prose = (text: string) =>
     found.startsWith('`') ? (
       <Data key={key}>{found.slice(1, -1)}</Data>
     ) : (
-      <span key={key} className="nk-data" title={found}>
+      <span key={key} className="nk-data" title={found} translate="no">
         {short(found)}
       </span>
     ),
@@ -49,6 +49,7 @@ function Block({ text, n, file, off }: { text: string; n: number; file?: string;
         // biome-ignore lint/a11y/noNoninteractiveTabindex: long code scrolls with the arrow keys
         tabIndex={0}
         role="group"
+        translate="no"
         aria-label={file ? `The file ${file}` : `Command of step ${n}`}
       >
         {file ? text : command(text)}

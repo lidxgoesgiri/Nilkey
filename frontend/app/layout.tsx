@@ -18,7 +18,11 @@ const mono = Martian_Mono({
   preload: false,
 });
 
+const { VERCEL_PROJECT_PRODUCTION_URL: domain } = process.env;
+
 export const metadata: Metadata = {
+  // The picture of a shared link needs its whole address.
+  metadataBase: new URL(domain ? `https://${domain}` : 'http://localhost:3001'),
   title: {
     default: 'Nilkey: upgrade Stellar contracts without a stored key',
     template: '%s · Nilkey',

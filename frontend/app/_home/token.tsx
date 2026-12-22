@@ -67,5 +67,5 @@ export function RawToken({ token }: { token: string }) {
     document.fonts.ready.then(measure);
     return () => watch.disconnect();
   }, [token]);
-  return <p ref={ref} className="raw nk-data" aria-hidden="true" />;
+  return <p ref={ref} className="raw nk-data" aria-hidden="true" translate="no" />;
 }

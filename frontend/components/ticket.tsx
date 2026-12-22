@@ -62,7 +62,7 @@ export function Ticket({ rows, state = 0, className = '', edge, marks, hidden, r
             {rows.map(([name, value], i) => (
               <div key={name} className={marks?.[name]} style={vars({ '--i': i })}>
                 <dt>{name}</dt>
-                <dd>{value}</dd>
+                <dd translate="no">{value}</dd>
               </div>
             ))}
           </dl>

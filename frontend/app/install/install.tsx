@@ -59,7 +59,10 @@ const keep = (values: Values) => {
 function whysOf({ kind, detail, errors = [] }: Problem): Whys {
   const [cause, next] = textOf(kind);
   if (kind === 'repository-unavailable') return { repository: `${cause} ${next}` };
-  if (kind === 'target-unsupported') return { target: `${cause} ${detail}. ${next}` };
+  if (kind === 'target-unsupported') {
+    const why = detail?.replace(/\b[GC][A-Z2-7]{55}\b/, short);
+    return { target: `${cause} ${why}. ${next}` };
+  }
   return Object.fromEntries(
     errors.flatMap(({ field, problem }) => {
       const id = field.startsWith('body.ref') ? 'branch' : field.replace('body.', '');
@@ -332,17 +335,12 @@ function Rule({ values, fresh }: { values: Values; fresh: FieldId | undefined })
   const at = (id: FieldId, after?: string) => {
     const anyTag = id === 'branch' && values.kind === 'any_tag';
     const text = anyTag ? 'any tag' : cut(values[id].trim());
-    return text ? (
+    return (
       <span className={id === fresh ? 'is-new' : undefined}>
-        <Chip after={after}>{text}</Chip>
+        <Chip after={after} empty={!text}>
+          {text || <span className="nk-sr">not filled in yet</span>}
+        </Chip>
       </span>
-    ) : (
-      <>
-        <span className="nk-slot">
-          <span className="nk-sr">not filled in yet</span>
-        </span>
-        {after}
-      </>
     );
   };
   return (

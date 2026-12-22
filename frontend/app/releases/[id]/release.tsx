@@ -22,6 +22,7 @@ export function ReleaseView({ release, recorded, earlier }: Props) {
   const { call, source, links, record, ledger, closed_at, tx_hash } = release;
   const wasm = call.args.find((arg) => arg.type === 'bytes');
   const text = JSON.stringify(record, null, 2);
+  const failed = release.checks.filter((check) => !check.passed).length;
   return (
     <>
       <div className="head">
@@ -56,9 +57,12 @@ export function ReleaseView({ release, recorded, earlier }: Props) {
         </div>
         <PassedTicket rows={rowsOf(factsOf(tokenIn(record.envelope).claims))} />
       </section>
-      {!release.verified && (
+      {failed > 0 && (
         <div className="nk-part">
-          <Notice kind="fail" title="One check failed.">
+          <Notice
+            kind="fail"
+            title={failed === 1 ? 'One check failed.' : `${failed} checks failed.`}
+          >
             Do not trust this release before you know why.
           </Notice>
         </div>

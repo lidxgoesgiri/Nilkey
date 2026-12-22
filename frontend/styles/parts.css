@@ -383,6 +383,10 @@
 .nk-keep {
   white-space: nowrap;
 }
+.nk-keep > .nk-chip {
+  max-width: calc(100% - 0.5em); /* room for the sign after it */
+  white-space: normal;
+}
 
 /* ---------- Picker: a list of radios, and a select where there is no room ---------- */
 .nk-pick {
@@ -593,6 +597,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.45;
+  overflow-wrap: anywhere;
   color: var(--nk-refused-text);
 }
 .nk-field.is-bad input:not([type="radio"]) {

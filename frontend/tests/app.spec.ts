@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import network from '../data/network.json' with { type: 'json' };
 import recorded from '../data/recorded.json' with { type: 'json' };
 import { REPO_PUBLIC } from '../lib/site';
-import { expect, fakeApi, problem, punched, test } from './kit';
+import { expect, fakeApi, problem, punched, sideways, test } from './kit';
 
 const NO_DATABASE = problem('database-unavailable', 503);
 const TICKET = '.nk-say .nk-ticket';
@@ -234,6 +234,15 @@ test.describe('releases', () => {
     await expect(rows(page)).toHaveCount(2);
   });
 
+  test('a server that has read nothing does not say that there is no release', async ({ page }) => {
+    const nothing = { items: [], next_cursor: null, sync: { last_ledger: null, stale: true } };
+    await fakeApi(page, { 'GET /releases': { body: nothing } });
+    await page.goto('/releases');
+    await expect(page.locator('main')).toContainText('This server has not read any release yet.');
+    await expect(page.getByRole('link', { name: 'See the recorded release' })).toBeVisible();
+    await expect(page.getByText('No release yet.')).toHaveCount(0);
+  });
+
   test('a quick answer shows no placeholder, a slow one does', async ({ page }) => {
     await fakeApi(page, { 'GET /releases': { ...list(releases(10, 2)), wait: 1500 } });
     await page.goto('/releases');
@@ -325,11 +334,59 @@ test.describe('one release', () => {
     await expect(page.locator('.nk-lead')).toHaveText('Reading from testnet…');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Release from run 520010');
     await expect(page).toHaveTitle('Release from run 520010 · Nilkey');
-    await expect(alert(page)).toContainText('Do not trust this release');
+    await expect(alert(page)).toContainText('One check failed.Do not trust this release');
     await expect(page.locator('.proofs .is-failed')).toHaveText(
       'The token was valid when the ledger closedFailed',
     );
     await expect(page.locator('main')).not.toContainText('A recording from');
+  });
+
+  test('all checks failed, and the names are long', async ({ page }) => {
+    const [one] = releases(10, 1);
+    const repository = 'stellar/stellar-disbursement-platform-backend';
+    const workflow = `${repository}/.github/workflows/release-contracts-to-testnet.yml`;
+    const environment = 'testnet-release-approval';
+    const claims = {
+      repository,
+      job_workflow_ref: `${workflow}@refs/heads/main`,
+      environment,
+      aud: 'x',
+    };
+    const token = Buffer.from(JSON.stringify(claims)).toString('base64url');
+    const source = { ...one?.source, repository, workflow, environment };
+    const envelope = Buffer.from(`eyJh.${token}.x`).toString('base64');
+    await fakeApi(page, {
+      'GET /releases/0010-01': {
+        body: {
+          ...one,
+          source,
+          record: { ...recorded.record, envelope },
+          checks: failed.map((check) => ({ ...check, passed: false })),
+          verified: false,
+        },
+      },
+    });
+    await page.goto('/releases/0010-01');
+    await expect(alert(page)).toContainText('5 checks failed.');
+    await expect(fact(page, 'Repository')).toHaveText(repository);
+    for (const width of [320, 640, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await sideways(page), `${width} px wide`).toBe(0);
+      const onKey = await page.locator(TICKET).evaluate((ticket) => {
+        const holes = [...ticket.querySelectorAll('.nk-hole')].map((h) =>
+          h.getBoundingClientRect(),
+        );
+        return [...ticket.querySelectorAll('dd')]
+          .filter((dd) => {
+            const text = dd.getBoundingClientRect();
+            return holes.some(
+              (hole) => text.right > hole.left && text.top < hole.bottom && text.bottom > hole.top,
+            );
+          })
+          .map((dd) => dd.textContent);
+      });
+      expect(onKey, `${width} px wide: names on the key`).toEqual([]);
+    }
   });
 
   for (const [kind, status] of [

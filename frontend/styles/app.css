@@ -307,6 +307,7 @@ body:has(> .nk-app) {
     height: var(--h);
   }
   :is(.nk-say, .split) .nk-ticket.is-auto dl {
+    max-width: calc(100% - 2 * var(--pad));
     height: auto;
     gap: 8px;
   }

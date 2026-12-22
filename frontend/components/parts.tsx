@@ -90,8 +90,11 @@ export const Tag = ({ children }: { children: ReactNode }) => (
   <span className="nk-tag">{children}</span>
 );
 
+/** Names, hashes and commands stay as they are when a browser translates the page. */
 export const Data = ({ children }: { children: ReactNode }) => (
-  <span className="nk-data">{children}</span>
+  <span className="nk-data" translate="no">
+    {children}
+  </span>
 );
 
 /** A long value may break after a sign, not inside a word. */
@@ -117,7 +120,7 @@ export const Value = ({
   off?: boolean;
 }) => (
   <span className="nk-value">
-    <span className="nk-data" title={children}>
+    <span className="nk-data" title={children} translate="no">
       {short(children)}
     </span>
     <Copy value={children} what={what} off={off} />
@@ -178,10 +181,18 @@ export const Notice = ({
   </div>
 );
 
-/** A value inside a sentence. What comes `after` it stays on the same line. */
-export const Chip = ({ children, after }: { children: ReactNode; after?: string }) => (
+type ChipProps = { children: ReactNode; after?: string; empty?: boolean };
+
+/**
+ * A value inside a sentence, or the `empty` place of one. What comes `after` it stays on the same line.
+ * Both are the same elements: a browser that translates the page replaces the texts around them,
+ * and React then cannot put another element in between.
+ */
+export const Chip = ({ children, after, empty }: ChipProps) => (
   <span className={after ? 'nk-keep' : undefined}>
-    <span className="nk-chip">{children}</span>
+    <span className={empty ? 'nk-slot' : 'nk-chip'} translate={empty ? undefined : 'no'}>
+      {children}
+    </span>
     {after}
   </span>
 );

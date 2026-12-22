@@ -56,7 +56,9 @@ export function Copy({ value, what, off }: Props) {
 export const Code = ({ children, what = 'command' }: { children: string; what?: string }) => (
   <div className="nk-code">
     {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a long line scrolls with the arrow keys */}
-    <pre tabIndex={0}>{children}</pre>
+    <pre tabIndex={0} translate="no">
+      {children}
+    </pre>
     <Copy value={children} what={what} />
   </div>
 );

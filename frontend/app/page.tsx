@@ -33,7 +33,7 @@ const Actions = () => (
 const Contract = () => (
   <span>
     Contract{' '}
-    <span className="nk-data" title={release.call.contract}>
+    <span className="nk-data" title={release.call.contract} translate="no">
       {short(release.call.contract)}
     </span>
   </span>
@@ -97,7 +97,7 @@ const Says = ({ parts }: { parts: (string | [value: string, after: string])[] })
         ) : (
           <span className="nk-keep">
             <span className="spot">
-              <span className="nk-chip" style={vars({ '--k': (i - 1) / 2 })}>
+              <span className="nk-chip" translate="no" style={vars({ '--k': (i - 1) / 2 })}>
                 {part[0]}
               </span>
             </span>
@@ -226,7 +226,9 @@ export default function Home() {
                         style={vars({ '--i': i })}
                       >
                         <th scope="row">{name}</th>
-                        <td className="nk-data">{value}</td>
+                        <td className="nk-data" translate="no">
+                          {value}
+                        </td>
                         <td className="go">{used && <Icon name="arrow-right" size={18} />}</td>
                       </tr>
                     ))}

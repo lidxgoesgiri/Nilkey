@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { expect, fakeApi, problem, type Reply, test } from './kit';
+import { expect, fakeApi, problem, type Reply, sideways, test } from './kit';
 
 const PLAN = 'POST /setup-plans';
 const TARGET = 'CCE2UYBYBM55TGEUNFTQIZCUHMM42X6JE7BK3VABCA5JNCONEZ3XILKT';
@@ -82,6 +82,8 @@ test.describe('the form', () => {
     );
     await expect(field(page, 'Repository')).toHaveValue(long);
     await expect(sentences.last()).toHaveText('It may call only upgrade on CCE2UYBY…3XILKT.');
+    await page.setViewportSize({ width: 320, height: 700 });
+    expect(await sideways(page), 'a long name on a narrow phone').toBe(0);
 
     await page.getByRole('radio', { name: 'Any tag' }).check();
     await expect(sentences.first()).toContainText('on any tag.');
@@ -89,6 +91,35 @@ test.describe('the form', () => {
     await expect(field(page, 'Name of the branch')).toBeHidden();
     await field(page, 'Repository').fill('');
     await expect(sentences.first()).toContainText('from not filled in yet,');
+  });
+
+  test('the form goes on while the browser translates the page', async ({ page }) => {
+    await fakeApi(page);
+    await page.goto('/install');
+    // What a translator does: each text becomes an element of its own
+    await rule(page).evaluate((box) => {
+      const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      const found: Text[] = [];
+      while (texts.nextNode()) found.push(texts.currentNode as Text);
+      for (const text of found.filter((one) => !one.parentElement?.closest('[translate=no]'))) {
+        const font = document.createElement('font');
+        font.textContent = text.data.toUpperCase();
+        text.replaceWith(font);
+      }
+    });
+    await expect(rule(page)).toContainText('ACCEPT A RELEASE ONLY FROM');
+    await fill(page);
+    await expect(rule(page)).toContainText('octo/token');
+    await expect(rule(page).locator('.nk-chip')).toHaveText([
+      'octo/token',
+      'main',
+      'release.yml',
+      'production',
+      'upgrade',
+      'CCE2UYBY…3XILKT',
+    ]);
+    await field(page, 'Repository').fill('');
+    await expect(rule(page).locator('.nk-slot')).toHaveCount(1);
   });
 
   test('an owner that is a contract needs somebody who sends', async ({ page }) => {
@@ -373,6 +404,16 @@ test.describe('the server says no', () => {
           'Nilkey cannot release this contract. The contract has no upgrade(BytesN). Check the address, or give the contract one of these two functions.',
       },
     ],
+    [
+      'a contract that is not there',
+      refusal('target-unsupported', 422, {
+        detail: `Testnet has no contract ${TARGET} with an interface`,
+      }),
+      {
+        'Contract to upgrade':
+          'Nilkey cannot release this contract. Testnet has no contract CCE2UYBY…3XILKT with an interface. Check the address, or give the contract one of these two functions.',
+      },
+    ],
   ];
   for (const [name, reply, expected] of cases)
     test(`at the field: ${name}`, async ({ page }) => {
@@ -385,6 +426,8 @@ test.describe('the server says no', () => {
       await expect(page.locator('[aria-invalid]')).toBeFocused();
       await expect(page.locator('form [role=alert]')).toHaveCount(0);
       await expect(page.getByText('Your plan appears here.')).toBeVisible();
+      await page.setViewportSize({ width: 320, height: 700 });
+      expect(await sideways(page)).toBe(0);
     });
 
   test('above the button: a failure of the server or the node', async ({ page }) => {

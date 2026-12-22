@@ -4,7 +4,7 @@ import { Soft } from '@/components/parts';
 import type { Attack, AttackRun } from '@/lib/api';
 
 const Table = ({ rows }: { rows: Record<string, string | number> }) => (
-  <table className="nk-claims">
+  <table className="nk-claims" translate="no">
     <tbody>
       {Object.entries(rows).map(([name, value]) => (
         <tr key={name}>
@@ -32,7 +32,11 @@ export function TokenView({ token }: Props) {
           <Table rows={token.claims} />
           <div>
             <Table rows={token.header} />
-            {'signature' in token && <p className="nk-data">{token.signature || 'No signature'}</p>}
+            {'signature' in token && (
+              <p className="nk-data" translate="no">
+                {token.signature || 'No signature'}
+              </p>
+            )}
           </div>
         </div>
       </details>

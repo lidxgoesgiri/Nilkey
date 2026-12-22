@@ -136,6 +136,23 @@ test('the token comes apart, and its four values reach the ticket', async ({ pag
   }
 });
 
+test('no value of the rule breaks in two', async ({ page }) => {
+  await page.goto('/');
+  const chips = page.locator('main .nk-chip');
+  await expect(chips).toHaveCount(6);
+  for (const width of [320, 375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const broken = await chips.evaluateAll((all) =>
+      all
+        .filter(
+          (chip) => chip.clientHeight > 2 * Number.parseFloat(getComputedStyle(chip).fontSize),
+        )
+        .map((chip) => chip.textContent),
+    );
+    expect(broken, `${width} px wide`).toEqual([]);
+  }
+});
+
 test('the numbers are those of the recording, and count up once', async ({ page }) => {
   await page.goto('/');
   const numbers = page.locator('.numbers .n');

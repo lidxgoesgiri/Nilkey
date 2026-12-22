@@ -142,21 +142,34 @@ function State(props: Props) {
       />
     );
   if (!data) return <Placeholders rows={rows} late={late} />;
+  const { last_ledger, stale } = data.sync;
+  const old = stale && (
+    <Notice kind="warn" title="Out of date" className="nk-in">
+      Testnet did not answer.{' '}
+      {last_ledger
+        ? `This list ends at ledger ${last_ledger}.`
+        : 'This server has not read any release yet.'}
+    </Notice>
+  );
   if (!data.items.length)
     return (
-      <div className="nk-none nk-in">
-        <h3 className="nk-heading">No release yet.</h3>
-        <p className="nk-muted">The first one appears here when a run succeeds.</p>
-        {action}
-      </div>
+      <>
+        {old}
+        <div className="nk-none nk-in">
+          {/* A list that is out of date cannot say that there is none. */}
+          {!old && (
+            <>
+              <h3 className="nk-heading">No release yet.</h3>
+              <p className="nk-muted">The first one appears here when a run succeeds.</p>
+            </>
+          )}
+          {action}
+        </div>
+      </>
     );
   return (
     <>
-      {data.sync.stale && (
-        <Notice kind="warn" title="Out of date" className="nk-in">
-          Testnet did not answer. This list ends at ledger {data.sync.last_ledger}.
-        </Notice>
-      )}
+      {old}
       <Table>
         {data.items.map((release, i) => (
           <Row key={release.id} release={release} arrived={i < FIRST ? i : undefined} />

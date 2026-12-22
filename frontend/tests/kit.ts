@@ -94,6 +94,10 @@ export const scrollInto = (page: Page, selector: string, part: number) =>
     [selector, part] as const,
   );
 
+/** How far a page can be scrolled to the side. It should not. */
+export const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
 /** Until React has this element. A link before that loads the whole page. */
 export const running = (page: Page, selector: string) =>
   page.waitForFunction(
