@@ -1,0 +1,180 @@
+import { Address, hash, StrKey, xdr } from '@stellar/stellar-sdk';
+import { encodeIdentity, type IdentitySource } from './identity.ts';
+
+export interface SetupInput {
+  /** What is on the network already. */
+  nilkey: {
+    network: string;
+    passphrase: string;
+    verifier: string;
+    policy: string;
+    /** The hash of the wasm of a release account. */
+    accountWasm: string;
+    /** The commit whose action releases. */
+    commit: string;
+  };
+  /** The workflow that gets the right to release. */
+  identity: IdentitySource;
+  /** The package that the workflow builds. */
+  cargoPackage: string;
+  /** The contract that it upgrades. */
+  target: string;
+  /** Whether `upgrade` takes the hash and an operator, or only the hash. */
+  upgradeStyle: 'with_operator' | 'hash_only';
+  /** The name of the argument of `set_admin`. `null` when the contract has no such function. */
+  adminArgument: string | null;
+  /** Who can change the rules later. */
+  owner: string;
+  /** Who sends the first transaction. The address of the release account depends on it. */
+  deployer: string;
+}
+
+export interface SetupPlan {
+  /** The address that the release account will have. */
+  account: string;
+  ruleId: number;
+  identity: Uint8Array;
+  /** In this order. The commands are for bash. A step without a command is done by hand. */
+  steps: { title: string; details: string; command: string | null }[];
+  workflow: { path: string; yaml: string };
+}
+
+/** The rules of a new account have the numbers after 0, which is the rule of the owner. */
+const RULE_ID = 1;
+
+/**
+ * Plans how a contract gets a workflow as its only releaser. The commands and the workflow contain
+ * the input as it is, so names must not have characters with a meaning in bash or YAML.
+ */
+export function buildSetupPlan(input: SetupInput): SetupPlan {
+  const { nilkey, target, owner, deployer, adminArgument } = input;
+  const identity = encodeIdentity(input.identity);
+  const salt = hash(`nilkey:setup:v1:${target}:${owner}:${hex(identity)}`);
+  const account = contractAddress(nilkey.passphrase, deployer, salt);
+  const path = input.identity.workflowPath.split('/').slice(2).join('/');
+  const { ref } = input.identity;
+
+  const operator = hash(new Address(account).toScVal().toXdr());
+  const pinned = input.upgradeStyle === 'with_operator' ? { 1: hex(operator) } : {};
+  const calls = [{ function: 'upgrade', pinned }];
+  const rules = [{ name: 'upgrade', target, identity: hex(identity), calls }];
+
+  return {
+    account,
+    ruleId: RULE_ID,
+    identity,
+    steps: [
+      {
+        title: 'Create the release account',
+        details: `Here \`deployer\` is the name of your key for ${deployer} in the Stellar CLI. The command ends with the address ${account}.`,
+        command: lines(
+          `stellar contract deploy --network ${nilkey.network} --source deployer`,
+          `--wasm-hash ${nilkey.accountWasm}`,
+          `--salt ${hex(salt)}`,
+          `-- --owner ${owner}`,
+          `--verifier ${nilkey.verifier}`,
+          `--policy ${nilkey.policy}`,
+          `--rules '${JSON.stringify(rules)}'`,
+        ),
+      },
+      {
+        title: 'Test the key of the owner',
+        details: StrKey.isValidContract(owner)
+          ? 'Let the owner call `update_context_rule_name` of the release account through `ownerCall()` of the SDK. An owner that cannot do this can never change the rules.'
+          : 'Run this in a clone of Nilkey that has the secret key of the owner as OWNER_KEYS in the file .env. It changes nothing. An owner that cannot do this can never change the rules.',
+        command: StrKey.isValidContract(owner)
+          ? null
+          : `npm run owner -- test --account ${account} --rule ${RULE_ID}`,
+      },
+      {
+        title: 'Hand the contract over to the release account',
+        details: adminArgument
+          ? 'Here `admin` is the name of the key that is the admin of the contract now. From then on, only the workflow and the owner can upgrade the contract.'
+          : `Make ${account} the admin of the contract in the way that the contract offers. When the new admin has to accept, its owner can do that through \`ownerCall()\` of the SDK.`,
+        command:
+          adminArgument &&
+          lines(
+            `stellar contract invoke --network ${nilkey.network} --source admin --id ${target}`,
+            `-- set_admin --${adminArgument} ${account}`,
+          ),
+      },
+      {
+        title: 'Commit the workflow and start a release',
+        details: ref
+          ? `Save it as ${path} on ${ref.replace('refs/heads/', 'the branch ')}, then start it in the Actions tab of the repository.`
+          : `Save it as ${path}, then push a tag such as v1.0.0.`,
+        command: null,
+      },
+    ],
+    workflow: { path, yaml: workflow(input, account) },
+  };
+}
+
+/** The address of a contract follows from who deploys it and a salt, so it is known in advance. */
+export function contractAddress(passphrase: string, deployer: string, salt: Uint8Array): string {
+  const address = new Address(deployer).toScAddress();
+  const from = new xdr.ContractIdPreimageFromAddress({ address, salt });
+  const preimage = new xdr.HashIdPreimageContractId({
+    networkId: hash(passphrase),
+    contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(from),
+  });
+  return StrKey.encodeContract(hash(xdr.HashIdPreimage.envelopeTypeContractId(preimage).toXdr()));
+}
+
+const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
+const lines = (...parts: string[]) => parts.join(' \\\n  ');
+
+const workflow = (input: SetupInput, account: string) => `\
+# Builds the contract and upgrades it on ${input.nilkey.network}. The run itself signs the upgrade, so there is no key
+# to store, neither here nor in the settings of the repository.
+name: release
+on: ${input.identity.ref ? '{ workflow_dispatch: }' : "{ push: { tags: ['v*'] } }"}
+permissions: {}
+concurrency: { group: release, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    outputs:
+      sha256: \${{ steps.wasm.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: stellar/stellar-cli@91ab0ef30cfe5c01264433970f496d54fac70b7a # v30.1.0
+        with: { version: 30.1.0 }
+      - run: rustup target add wasm32v1-none
+      - run: >-
+          stellar contract build --locked --package ${input.cargoPackage} --out-dir out
+          --meta "source_repo=github:$GITHUB_REPOSITORY"
+      - id: wasm
+        run: |
+          mv out/*.wasm contract.wasm
+          echo "sha256=$(sha256sum contract.wasm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: wasm, path: contract.wasm, if-no-files-found: error }
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: "${input.identity.environment}"
+    # Whatever runs in this job can sign, so it installs nothing and runs only pinned actions.
+    permissions: { id-token: write, attestations: write }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: wasm }
+      - uses: lidxgoesgiri/Nilkey/action@${input.nilkey.commit}
+        with:
+          network: ${input.nilkey.network}
+          account: ${account}
+          rule-id: ${RULE_ID}
+          contract: ${input.target}
+          wasm: contract.wasm
+          wasm-sha256: \${{ needs.build.outputs.sha256 }}
+${input.upgradeStyle === 'hash_only' ? '          call: upgrade-hash-only\n' : ''}\
+      # The chain shows which run released this wasm. This shows that the same run built it.
+      - if: \${{ !github.event.repository.private }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with: { subject-path: contract.wasm }
+      # Also after a refusal: the file has everything that someone needs to check the run.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: evidence, path: nilkey-evidence.json, if-no-files-found: ignore }
+`;

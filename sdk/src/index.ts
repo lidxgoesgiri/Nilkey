@@ -27,4 +27,5 @@ export { type Network, payWith, submit, type TransactionReceipt } from './node.t
 export { type EntrySigner, keypairSigner, type OwnerCallInput, ownerCall } from './owner.ts';
 export { type ReadInput, readContract } from './read.ts';
 export { type ReleaseInput, type ReleaseReceipt, release } from './release.ts';
+export { buildSetupPlan, contractAddress, type SetupInput, type SetupPlan } from './setup.ts';
 export { installedWasm, type UploadInput, uploadWasm } from './wasm.ts';
