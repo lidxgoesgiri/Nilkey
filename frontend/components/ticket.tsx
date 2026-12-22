@@ -27,15 +27,15 @@ type Props = {
   className?: string;
   /** An outline that can be drawn. */
   edge?: boolean;
-  /** The fact that the contract refused. */
-  wrong?: string;
+  /** Classes for single facts, by name. is-wrong: the contract refused it. is-new: it comes in again. */
+  marks?: Record<string, string | undefined>;
   /** For the tickets that only decorate. */
   hidden?: boolean;
   ref?: Ref<HTMLDivElement>;
 };
 
 /** A token as a ticket: four facts, and a hole for each of the 21 checks. The holes form a key. */
-export function Ticket({ rows, state = 0, className = '', edge, wrong, hidden, ref }: Props) {
+export function Ticket({ rows, state = 0, className = '', edge, marks, hidden, ref }: Props) {
   const refused = typeof state === 'object' ? state.refused : 0;
   const passed = typeof state === 'object' ? state.refused - 1 : state;
   return (
@@ -60,11 +60,7 @@ export function Ticket({ rows, state = 0, className = '', edge, wrong, hidden, r
         {rows && (
           <dl>
             {rows.map(([name, value], i) => (
-              <div
-                key={name}
-                className={name === wrong ? 'is-wrong' : undefined}
-                style={vars({ '--i': i })}
-              >
+              <div key={name} className={marks?.[name]} style={vars({ '--i': i })}>
                 <dt>{name}</dt>
                 <dd>{value}</dd>
               </div>

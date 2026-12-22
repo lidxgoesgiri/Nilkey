@@ -5,6 +5,10 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://nilkey-api.ve
 export const REPO_PUBLIC = process.env.NEXT_PUBLIC_REPO_PUBLIC === '1';
 export const REPO_URL = 'https://github.com/lidxgoesgiri/Nilkey';
 
+/** A contract in the explorer. */
+export const inExplorer = (contract: string) =>
+  `https://stellar.expert/explorer/testnet/contract/${contract}`;
+
 export const PAGES = [
   ['Demo contract', '/demo'],
   ['Lab', '/lab'],

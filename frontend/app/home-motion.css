@@ -346,6 +346,7 @@
         }
         .run .try.in {
           grid-area: l;
+          position: relative; /* above the line of text in the same row, which would take the click */
           display: inline-flex;
           justify-self: end;
           align-self: start;

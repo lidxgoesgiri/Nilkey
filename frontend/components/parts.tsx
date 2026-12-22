@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ComponentProps, ReactNode } from 'react';
+import { type ComponentProps, Fragment, type ReactNode } from 'react';
 import { short } from '@/lib/format';
 import { vars } from '@/lib/vars';
 import { Copy } from './copy';
@@ -49,6 +49,16 @@ export const Tag = ({ children }: { children: ReactNode }) => (
 export const Data = ({ children }: { children: ReactNode }) => (
   <span className="nk-data">{children}</span>
 );
+
+/** A long value may break after a sign, not inside a word. */
+export const Soft = ({ children }: { children: string }) =>
+  children.split(/(?<=[/:.@])(?=.)/).map((part, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text
+    <Fragment key={i}>
+      {part}
+      <wbr />
+    </Fragment>
+  ));
 
 /** A hash or an address: short on screen, whole when copied. */
 export const Value = ({

@@ -2,6 +2,7 @@ import type attacks from '@/data/attacks.json';
 import type network from '@/data/network.json';
 import type recorded from '@/data/recorded.json';
 import { API_URL } from './site';
+import type { Claims } from './token';
 
 /** The files in data/ are answers of the API, and a test keeps them so. They give the types too. */
 export type Network = typeof network;
@@ -23,7 +24,7 @@ export type DemoContract = {
 };
 export type AttackRun = {
   attack_id: string;
-  outcome: string;
+  outcome: 'rejected' | 'accepted';
   error: { code: number; name: string; message: string } | null;
   matches_expected: boolean;
   verifier: string;
@@ -32,7 +33,7 @@ export type AttackRun = {
   input: {
     hash: string;
     identity: string;
-    token: { header: string; claims: string; signature: string };
+    token: { header: Record<string, string>; claims: Claims; signature: string };
   };
 };
 export type SetupPlan = {

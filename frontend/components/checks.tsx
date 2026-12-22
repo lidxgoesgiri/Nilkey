@@ -17,16 +17,27 @@ type Props = {
   className?: string;
   /** Adds the word that a check had before, for a scene in which it changes. */
   before?: boolean;
+  /** Only these checks. */
+  from?: number;
+  to?: number;
 };
 
-export function CheckList({ state = 0, running, className = '', before }: Props) {
+export function CheckList({
+  state = 0,
+  running,
+  className = '',
+  before,
+  from = 1,
+  to = CHECKS.length,
+}: Props) {
   const refused = typeof state === 'object' ? state.refused : 0;
   const passed = typeof state === 'object' ? state.refused - 1 : state;
   const kindOf = (n: number): Kind =>
     running && n === 1 ? 'running' : n === refused ? 'refused' : n <= passed ? 'passed' : 'none';
   return (
-    <ol className={`nk-checks ${className}`}>
-      {CHECKS.map(([, , name], i) => {
+    <ol className={`nk-checks ${className}`} start={from}>
+      {CHECKS.slice(from - 1, to).map(([, , name], at) => {
+        const i = from - 1 + at;
         const kind = kindOf(i + 1);
         // Groups of lines: before check 13 and check 19
         const first = i === 12 || i === 18 ? ' is-first' : '';

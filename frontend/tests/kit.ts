@@ -103,3 +103,23 @@ export const punched = (page: Page, selector: string) =>
       ).length,
     selector,
   );
+
+/** Links and buttons that are on the page, but under something else: a click does not reach them. */
+export const covered = (page: Page) =>
+  page.evaluate(async () => {
+    const found: string[] = [];
+    for (const one of document.querySelectorAll<HTMLElement>(
+      'main :is(a, button, summary, label, select), footer a',
+    )) {
+      one.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const { x, y, width, height } = one.getBoundingClientRect();
+      if (!width || !one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        continue;
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      if (!hit || !one.contains(hit))
+        found.push(`${one.textContent?.trim()} is under ${hit?.className}`);
+    }
+    return found;
+  });

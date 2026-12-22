@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import { CheckList } from '@/components/checks';
 import { Icon } from '@/components/icon';
 import { Page } from '@/components/page';
-import { ButtonLink, Digit, Tag, TextLink } from '@/components/parts';
+import { ButtonLink, Digit, Soft, Tag, TextLink } from '@/components/parts';
 import { rowsOf, Ticket } from '@/components/ticket';
 import { Wake } from '@/components/wake';
 import MEASURED from '@/data/measured.json';
@@ -51,16 +51,6 @@ const Outcome = () => (
     </span>
   </>
 );
-
-/** A long value may break after a sign, not inside a word. */
-const Soft = ({ children }: { children: string }) =>
-  children.split(/(?<=[/:.@])(?=.)/).map((part, i) => (
-    // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one constant text
-    <span key={i}>
-      {part}
-      <wbr />
-    </span>
-  ));
 
 /** The piece of a claim that the ticket shows. The scene lets it travel there. */
 const Part = ({ children }: { children: string }) => <span className="part">{children}</span>;
@@ -293,7 +283,7 @@ export default function Home() {
                     className="is-auto is-xl"
                     rows={rowsOf(factsOf(OTHER.input.token.claims))}
                     state={{ refused: STOP }}
-                    wrong={nameOf(STOP)}
+                    marks={{ [nameOf(STOP)]: 'is-wrong' }}
                   />
                 </div>
                 <div className="end">
