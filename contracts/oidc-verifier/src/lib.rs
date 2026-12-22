@@ -40,7 +40,8 @@ pub struct OidcVerifier;
 #[contractimpl]
 impl OidcVerifier {
     /// Starts with these signing keys, sorted by `kid_hash`. Only runs with the identity
-    /// `rotation` can propose other keys, and those wait `activation_delay` seconds.
+    /// `rotation` can propose other keys, and those wait `activation_delay` seconds,
+    /// which is between ten minutes and thirty days.
     pub fn __constructor(
         e: &Env,
         keys: Vec<IssuerKey>,

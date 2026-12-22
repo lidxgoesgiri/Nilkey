@@ -4,6 +4,8 @@
 //! for their hash. The active keys verify that token, so every set vouches for the next one. The
 //! next set then waits in public, so that whoever distrusts it has time to stop using the contract.
 
+use core::ops::RangeInclusive;
+
 use soroban_sdk::{contractevent, contracttype, Bytes, Env, Vec};
 
 use crate::{
@@ -12,6 +14,9 @@ use crate::{
     keys::{self, DataKey, IssuerKey},
     token,
 };
+
+/// Users need time to leave, and the next keys must arrive before the issuer signs with them.
+const ACTIVATION_DELAYS: RangeInclusive<u64> = 10 * 60..=30 * 24 * 60 * 60;
 
 /// Everything that decides which tokens are accepted.
 #[contracttype]
@@ -69,6 +74,9 @@ pub fn configure(
         let WorkflowRule::Commit(_) = Identity::decode(&identity)?.workflow else {
             return Err(InvalidIdentity);
         };
+        if !ACTIVATION_DELAYS.contains(&activation_delay) {
+            return Err(InvalidActivationDelay);
+        }
         storage.set(&DataKey::Rotation, &identity);
     }
     storage.set(&DataKey::ActivationDelay, &activation_delay);

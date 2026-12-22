@@ -54746,6 +54746,11 @@ var EXPLANATIONS = {
     "The keys of this verifier never change.",
     "Use a verifier that was deployed with a rotation workflow."
   ],
+  4036: [
+    "InvalidActivationDelay",
+    "New keys have to wait between ten minutes and thirty days.",
+    "Deploy the verifier with an activation_delay between 600 and 2592000 seconds."
+  ],
   4101: [
     "NotInstalled",
     "The policy is not installed for this rule.",
@@ -54788,7 +54793,7 @@ var EXPLANATIONS = {
   ],
   4202: [
     "InvalidTarget",
-    "A workflow cannot get power over the account itself, its verifier or its policy.",
+    "A workflow cannot get power over the account itself, its owner, its verifier or its policy.",
     "Choose the contract to release as the target."
   ],
   4203: [

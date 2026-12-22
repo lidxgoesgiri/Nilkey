@@ -17,7 +17,7 @@ use soroban_sdk::{
 };
 use stellar_accounts::smart_account::{
     self, AuthDigestPreimage, AuthPayload, ContextRule, ContextRuleType, Signer, SmartAccount,
-    SmartAccountError,
+    SmartAccountError, SMART_ACCOUNT_EXTEND_AMOUNT, SMART_ACCOUNT_TTL_THRESHOLD,
 };
 
 const OWNER_RULE: u32 = 0;
@@ -29,7 +29,7 @@ const MAX_RELEASE_RULES: u32 = 4;
 pub enum AccountError {
     /// An account starts with one to four release rules.
     InvalidRules = 4201,
-    /// A workflow cannot get power over the account itself, its verifier or its policy.
+    /// A workflow cannot get power over the account itself, its owner, its verifier or its policy.
     InvalidTarget = 4202,
     /// The rule of the owner only changes through `set_owner`.
     OwnerRuleLocked = 4203,
@@ -71,11 +71,17 @@ impl ReleaseAccount {
             &ContextRuleType::Default,
             &String::from_str(e, "owner"),
             None,
-            &vec![e, Signer::Delegated(owner)],
+            &vec![e, Signer::Delegated(owner.clone())],
             &Map::new(e),
         );
+        let protected = [
+            e.current_contract_address(),
+            owner,
+            verifier.clone(),
+            policy.clone(),
+        ];
         for rule in rules.iter() {
-            if [&e.current_contract_address(), &verifier, &policy].contains(&&rule.target) {
+            if protected.contains(&rule.target) {
                 panic_with_error!(e, AccountError::InvalidTarget);
             }
             smart_account::add_context_rule(
@@ -118,6 +124,9 @@ impl CustomAccountInterface for ReleaseAccount {
         if auth_contexts.len() != 1 && rules.any(|rule| rule != OWNER_RULE) {
             panic_with_error!(&e, AccountError::SingleCallOnly);
         }
+        // The library only keeps the rules alive.
+        let instance = e.storage().instance();
+        instance.extend_ttl(SMART_ACCOUNT_TTL_THRESHOLD, SMART_ACCOUNT_EXTEND_AMOUNT);
         smart_account::do_check_auth(&e, &signature_payload, &signatures, &auth_contexts)
     }
 }
