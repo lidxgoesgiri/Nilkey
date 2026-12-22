@@ -1,0 +1,66 @@
+# Architecture
+
+Nilkey puts a release account between a workflow and your contract. The account is the admin of the contract. It accepts a token that GitHub signed for one workflow run as the signature for one call.
+
+## Parts
+
+| Part | Folder | Job |
+|---|---|---|
+| Release account | [`contracts/release-account`](../contracts/release-account) | Is the admin of your contract. Has one rule for its owner and one for each workflow. |
+| Verifier | [`contracts/oidc-verifier`](../contracts/oidc-verifier) | Checks tokens and stores GitHub's public keys |
+| Policy | [`contracts/release-policy`](../contracts/release-policy) | Limits a rule to named functions and fixed arguments, and records each release as an event |
+| Demo contract | [`contracts/demo-app`](../contracts/demo-app) | Something to upgrade |
+| SDK | [`sdk`](../sdk) | Builds identities, sends releases, signs for the owner, checks a release again |
+| Action | [`action`](../action) | Runs the SDK in the job that signs |
+| API | [`backend`](../backend) | Lists releases, replays attacks, starts the demo workflow, plans an installation |
+| Scripts | [`scripts`](../scripts) | Deployment, demo, end-to-end test, new signing keys |
+
+Everybody on a network shares one verifier and one policy. Each project deploys its own release account. None of the three can be upgraded, and the verifier and the policy have no admin.
+
+Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)` and accepts a contract as its admin.
+
+The account uses the rules, signers and policies of OpenZeppelin's `stellar-accounts`. We wrote the verifier, the policy and the parts of the account that keep a workflow from changing it.
+
+## One release
+
+1. The job `build` compiles the wasm and hashes it. This job cannot ask GitHub for a token.
+2. The job `release` starts, after a review if the environment requires one. The action compares the wasm with the hash and uploads it to the network.
+3. The SDK simulates `upgrade` to learn which authorization the account has to sign. It stops when the node asks for anything besides that one call.
+4. It hashes the authorization and asks GitHub for a token with this hash as the audience.
+5. It puts the token into the transaction and sends it.
+6. On the network, the account asks the verifier whether the token is good and the policy whether the rule allows the call. Then your contract replaces its code.
+7. The action reads the contract to see that the new code runs, and writes `nilkey-evidence.json` with everything that someone needs to check the release.
+
+[Protocol](protocol.md) has the bytes and every check. An account without rights over anything pays the fee. On testnet the action creates one for each run.
+
+## Why two jobs
+
+Whatever runs in a job with `id-token: write` can sign a release. A compiler runs the code of your dependencies, so it must not run there. The job `release` gets the finished wasm, installs nothing and runs actions that are pinned to a commit. [`workflows.test.ts`](../scripts/workflows.test.ts) checks this for our workflows and for the one that we generate for you.
+
+A bad dependency can still change the wasm in the first job. [Security](security.md#limits) says what helps.
+
+## New signing keys
+
+GitHub replaces its signing keys from time to time. [`key-watch.yml`](../.github/workflows/key-watch.yml) compares the keys that GitHub publishes with the ones in our verifiers. When they differ, [`rotate-keys.yml`](../.github/workflows/rotate-keys.yml) gets a token for the new set and any account can send it to the verifier. The set becomes active after a wait. The verifier trusts the workflow file at one commit, not the person who starts it. [Protocol](protocol.md#signing-keys) has the details.
+
+## The API
+
+The API is one Fastify server on Vercel with a Postgres database. It has no Stellar key, so it cannot change anything on the network.
+
+- **Releases.** When somebody asks for the list, the server first reads the new events of the policy from an RPC node. It takes the transaction of each release, runs `inspectRelease()` and stores the result with the raw data. There is no worker and no queue. The node keeps events for seven days, and the database keeps them longer.
+- **Attacks.** Each attack takes a recorded token of GitHub, changes it or uses it in the wrong place, and simulates the check on testnet. The answer shows the code of the contract.
+- **Live releases.** A visitor can start the demo workflow. One run goes at a time, and the next one can start five minutes after it ended. The database enforces both.
+- **Setup plans.** The server reads a public repository and a contract, and answers with the commands and the workflow to use.
+
+[`api/openapi.yaml`](../api/openapi.yaml) comes from the routes, and a test compares the two.
+
+## Choices
+
+| Choice | Reason |
+|---|---|
+| The token is the signature. No server signs. | A server with a key would be the thing to steal. |
+| The verifier checks RSA in wasm | Soroban has no function for it. The exponent 65537 keeps the calculation short. |
+| Numeric ids of the repository and its owner | Names can be registered again after someone gives them up |
+| The verifier has no admin | An admin could install a key of their own and release for everybody |
+| Only the first attempt of a run counts | Anybody with write access can rerun an old release, and GitHub signs that with fresh times |
+| The API reads the network when somebody asks | There is no worker to keep running, and a restart loses nothing |
