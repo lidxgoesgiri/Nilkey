@@ -101,8 +101,10 @@ export function refusal(
   stage: ReleaseStage,
   attempt?: ReleaseAttempt,
 ) {
-  const [message = ''] = error.split('\n');
+  const [summary = ''] = error.split('\n');
   const contractError = contractErrorIn(events);
+  const reason = contractError === undefined ? firstErrorIn(events) : undefined;
+  const message = reason ? `${summary}: ${reason}` : summary;
   return new NilkeyError('refused', stage, message, { contractError, attempt });
 }
 
@@ -113,8 +115,8 @@ export function dryRun(node: rpc.Server, passphrase: string, operation: xdr.Oper
   return ask(() => node.simulateTransaction(transaction), 'prepare');
 }
 
-/** Sends a transaction and waits until it is certain what became of it. */
-async function submit(node: rpc.Server, transaction: Transaction, attempt?: ReleaseAttempt) {
+/** Sends a signed transaction and waits until it is certain what became of it. */
+export async function submit(node: rpc.Server, transaction: Transaction, attempt?: ReleaseAttempt) {
   const txHash = Buffer.from(transaction.hash()).toString('hex');
   const expiry = Number(transaction.timeBounds?.maxTime);
   const failed = (message: string, contractError?: number) =>
@@ -167,7 +169,7 @@ export const ask = <T>(
 /** Repeats a request that fails, because the contract refuses a second attempt of the same run. */
 export async function repeat<T>(
   request: () => Promise<T>,
-  giveUp: (cause: unknown) => NilkeyError,
+  giveUp: (cause: unknown) => Error,
 ): Promise<T> {
   for (let tries = 1; ; tries++) {
     try {
@@ -186,6 +188,17 @@ function contractErrorIn(events: xdr.DiagnosticEvent[]): number | undefined {
     topic.type === 'scvError' && topic.value.type === 'sceContract' ? [topic.value.value] : [],
   );
   return codes.at(-1);
+}
+
+/** What the host noted first. Its later errors only repeat that something failed. */
+function firstErrorIn(events: xdr.DiagnosticEvent[]): string | undefined {
+  for (const { event } of events) {
+    const { topics, data } = event.body.value;
+    const [note] = data.type === 'scvVec' ? (data.value ?? []) : [data];
+    const isError = topics.some(({ type }) => type === 'scvError');
+    if (isError && note?.type === 'scvString') return `${note.value}`;
+  }
+  return undefined;
 }
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
