@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+target/
+out/
+*.tsbuildinfo
+coverage/
+.vercel/
+.DS_Store
+nilkey-evidence.json
