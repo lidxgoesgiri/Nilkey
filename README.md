@@ -1,22 +1,22 @@
 # Nilkey
 
-**Upgrade a Stellar contract from GitHub Actions without storing a release key.**
+**Upgrade a Stellar contract from GitHub Actions without storing a key that can do it.**
 
-> Status: in development, testnet only, not audited. Values marked `TBD` are filled in after the first deployment.
+Testnet only. Not audited.
 
-[Live demo](TBD) · [API reference](TBD) · [Architecture](docs/architecture.md) · [Security](docs/security.md)
+[Install](docs/install.md) · [How it works](docs/architecture.md) · [Protocol](docs/protocol.md) · [Security](docs/security.md) · [API](api/openapi.yaml)
 
-## What it does
+## Why
 
-Teams that release Stellar contracts from CI keep a secret key in GitHub. Whoever gets that key can replace the contract's code.
+A team that releases Stellar contracts from GitHub Actions stores a secret key in GitHub. Whoever gets that key can replace the contract. On 22 December 2026, at least 88 public repositories did this.[^count]
 
-Nilkey removes the key. GitHub signs a short-lived token for every workflow run. A Nilkey release account becomes the admin of your contract and accepts that token as the signature for one exact call: this network, this contract, this function, this wasm hash, this nonce. The check runs on-chain, in Soroban. A run from another repository, branch, workflow or environment is refused, and the error code says why.
+With Nilkey, the admin of your contract is a release account: a contract that accepts GitHub's signature. GitHub signs a token for each workflow run that asks for one. The run asks for a token that names one exact call, and puts it into the transaction. The release account then checks GitHub's RSA signature, the repository, the workflow file, the branch, the environment and the call. All of this happens on Stellar. No server decides anything, ours included.
 
-**Who it is for:** teams that release Stellar contracts from GitHub Actions.
+A run from a fork, another branch or another workflow gets a token too, and the contract refuses it.
 
 ## How to run
 
-You need Node.js 22.18 or newer. The demo needs no account, no secret and no `.env` file.
+You need [Node.js](https://nodejs.org) 22.18 or newer. The demo needs no account, no key and no `.env` file.
 
 ```bash
 git clone https://github.com/lidxgoesgiri/Nilkey.git
@@ -25,104 +25,141 @@ npm ci
 npm run demo
 ```
 
-`npm run demo` talks to the contracts on testnet and does two things:
+The demo uses the contracts on testnet and takes a few seconds:
 
-1. It replays 12 attacks against the deployed verifier and checks that each one is refused with the expected error code.
-2. It re-verifies one release from its transaction. It uses the latest release that the RPC node still has, or the copy in `evidence/testnet/` when the node has dropped it (nodes keep 7 days).
+```text
+Attacks on the contract that checks tokens, CBW7SDPGKWEY5Y2NK5UG52QYCVBC7KCGZCL4FDCN56KRTT72AEV6PIVM
 
-### Run the API locally
+ok     Forged signature            rejected 4007 SignatureInvalid
+ok     Edited token                rejected 4007 SignatureInvalid
+ok     Borrowed key name           rejected 4007 SignatureInvalid
+ok     Unknown key                 rejected 4006 UnknownKey
+ok     No signature required       rejected 4005 UnsupportedAlgorithm
+ok     Another environment         rejected 4012 EnvironmentMismatch
+ok     Another workflow            rejected 4013 WorkflowMismatch
+ok     Approval for another call   rejected 4009 AudienceMismatch
+ok     Replay                      rejected 4020 TokenExpired
 
-```bash
-docker compose up
+The release of https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575, checked without the contracts
+
+ok     signature                   GitHub signed the token of the run
+ok     audience                    The token is for this call and no other
+ok     identity                    The run is of the workflow that may release
+ok     time                        The token was valid when the ledger closed
+ok     call                        The transaction made the call that the run signed
+ok     transaction                 Testnet has it in ledger 6380272
+
+https://stellar.expert/explorer/testnet/tx/872d504797b4a703f0981ed8988d9a33ada425948f5278b8e8cf90219aa2b06d
 ```
 
-This starts PostgreSQL and the API on `http://localhost:8080`, filled with a snapshot of real testnet releases that is verified again during import. No secrets are needed. Starting a live release is off in this mode, because it needs a GitHub token.
+It exits with 0 when every line says `ok`.
+
+`npm run dev` starts the API on http://localhost:3000. It reads the releases from testnet and keeps them in a database inside the process. Try it:
+
+```bash
+curl http://localhost:3000/api/v1/releases
+curl -X POST http://localhost:3000/api/v1/attacks/forged-signature/runs
+```
 
 ### Environment variables
 
-Only needed to run the API outside Docker. See `backend/.env.example`.
+All of them are optional. [`.env.example`](.env.example) has the same list.
 
-| Variable | Required | Purpose |
-|---|---|---|
-| `DATABASE_URL` | yes | PostgreSQL connection string |
-| `HMAC_SECRET` | yes | At least 32 characters. Used to pseudonymise requester IPs. |
-| `CRON_SECRET` | on Vercel | Protects the scheduled sync |
-| `GITHUB_PAT` | no | Fine-grained token for one repository, Actions: write. Enables live releases. |
-| `RPC_URL` | no | Defaults to the public testnet RPC |
+| Variable | What it adds |
+|---|---|
+| `DATABASE_URL` | A PostgreSQL database that keeps releases for longer than seven days |
+| `GITHUB_PAT` | Lets the API start the demo workflow. A fine-grained token for one repository with Actions: write. |
+| `RPC_URL` | Another Stellar RPC node |
+| `PORT` | Another port than 3000 |
 
 ### Commands
 
 | Command | What it does |
 |---|---|
-| `npm run demo` | Attacks and release verification against testnet |
-| `npm test` | SDK, action and API tests |
-| `npm run test:contracts` | Contract tests, in Docker |
-| `npm run verify:deployment` | Compares testnet with `contracts/deployments/testnet.json` |
-| `npm run verify` | Lint, type check and all of the tests above |
+| `npm run demo` | Runs the attacks and checks one release again |
+| `npm run dev` | Starts the API |
+| `npm test` | Tests the SDK, the action, the API and the workflows |
+| `npm run verify:deployment` | Compares testnet with [`contracts/deployments/testnet.json`](contracts/deployments/testnet.json) |
+| `cargo test` in `contracts/` | Tests the contracts. Run `stellar contract build` first. |
 
-## Verify it yourself
+## See it on the network
 
-| Contract | Testnet ID | Wasm hash |
-|---|---|---|
-| `oidc-verifier` | TBD | TBD |
-| `release-policy` | TBD | TBD |
-| `release-account` (demo) | TBD | TBD |
-| `demo-app` | TBD | TBD |
+| Contract | Address on testnet |
+|---|---|
+| Verifier: checks the tokens of GitHub | [`CBW7SDPG…V6PIVM`](https://stellar.expert/explorer/testnet/contract/CBW7SDPGKWEY5Y2NK5UG52QYCVBC7KCGZCL4FDCN56KRTT72AEV6PIVM) |
+| Policy: limits what a release may call | [`CAJCJ7SZ…CGZIJJ`](https://stellar.expert/explorer/testnet/contract/CAJCJ7SZUHUAKXJVYQIELFIYPQAL6E7GWIQ72RRDQBFYHN4GEWCGZIJJ) |
+| Release account: the admin of the demo contract | [`CDWOFXNJ…QCOT4C`](https://stellar.expert/explorer/testnet/contract/CDWOFXNJ6DEAUDXI6XLGR3GIU2RBRSCNQO24AWTI5G5ZJ36ZWGQCOT4C) |
+| Demo contract | [`CCE2UYBY…3XILKT`](https://stellar.expert/explorer/testnet/contract/CCE2UYBYBM55TGEUNFTQIZCUHMM42X6JE7BK3VABCA5JNCONEZ3XILKT) |
 
-| Release | GitHub run | Transaction |
-|---|---|---|
-| TBD | TBD | TBD |
+[`testnet.json`](contracts/deployments/testnet.json) has the other four, which exist for tests, and the hash of each wasm.
 
-To see a refusal from GitHub itself, fork this repository and run the `demo-release` workflow in your fork. The contract answers `RepositoryMismatch (4010)`.
+One release so far: [run 51001629575](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575) upgraded a contract on 22 December 2026 with transaction [`872d5047…`](https://stellar.expert/explorer/testnet/tx/872d504797b4a703f0981ed8988d9a33ada425948f5278b8e8cf90219aa2b06d). It used an earlier deployment. The contracts in the table have had no release yet.
 
-## How it works
+## How a release works
 
 ```mermaid
 sequenceDiagram
     participant W as Workflow run
-    participant G as GitHub OIDC
+    participant G as GitHub
     participant A as Release account
     participant V as Verifier
     participant P as Policy
     participant C as Your contract
-    W->>W: build the wasm, prepare one authorization, hash it
-    W->>G: ask for a token with that hash as audience
-    G-->>W: token signed by GitHub
-    W->>A: transaction with the token as signature
-    A->>V: verify signature, repository, workflow, ref, time
-    A->>P: is this function allowed for this rule?
-    A-->>C: upgrade(wasm_hash)
+    W->>W: build the wasm, prepare one call, hash it
+    W->>G: ask for a token for this hash
+    G-->>W: token with GitHub's signature
+    W->>A: transaction with the token as the signature
+    A->>V: signature, repository, workflow, branch, time
+    A->>P: may this workflow make this call?
+    A-->>C: upgrade(new_wasm_hash)
 ```
 
-Details: [docs/protocol.md](docs/protocol.md).
+The transaction keeps the token, so everyone can check a release years later with GitHub's public key and without our contracts. `npm run demo` does this for one release, with the key that GitHub publishes.
 
-## What is real and what is recorded
+## Use it for your contract
 
-| Part | Status |
+Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`. Ask the API for a plan, run its commands and commit one workflow file. [Install Nilkey](docs/install.md) has the steps.
+
+## What is real
+
+| Part | State |
 |---|---|
-| Token verification, policy, upgrade | TBD |
-| Attack replay | TBD |
-| Release history in Docker | TBD |
-| Issuer key rotation | TBD |
-| Mainnet | Not deployed |
+| Contracts | On testnet, built from commit [`ac20a5c`](https://github.com/lidxgoesgiri/Nilkey/commit/ac20a5cc6a6f3d94faca245e59a8aa0113e47918). `npm run verify:deployment` compares them with this repository. |
+| Attacks | The contract on testnet answers each one. They start from tokens that GitHub signed for our own runs. The node simulates the call, so there is no transaction. |
+| Releases | One, on the earlier deployment |
+| Workflows | `demo-release.yml`, `e2e.yml`, `key-watch.yml` and `rotate-keys.yml` have not run on GitHub yet |
+| New signing keys | Changed on testnet with keys that we made for the test. No token of GitHub has done it yet. |
+| Installation | The plan for this repository gives the identity that is on testnet. No other repository has followed a plan yet. |
+| API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/attacks). It has no database and no GitHub token yet, so the lists of releases and the live releases answer 503 there. `npm run dev` lists the releases. |
+
+Only the tests use made-up data.
+
+## Costs
+
+The release above used 36 million instructions, 9% of what a transaction may use. It cost 0.0025 XLM without rent, and the ledger closed four seconds after GitHub issued the token.
+
+Rent comes on top and changes with the network. A release pays for the rules, the signing key and the instances of the contracts, and leaves out their code. [Security](docs/security.md#limits) has the reason and the numbers.
 
 ## Limits
 
-- Permission to upgrade is full control of the target contract. New code can change the admin or move funds. Nilkey removes the key that can be stolen; required reviewers on the GitHub environment decide what gets released.
-- The demo's own GitHub environment has no required reviewers, so that visitors can start a release. A real project should require them.
-- The chain proves which run asked for an upgrade. It does not prove that the wasm was built from that commit.
-- You trust GitHub's signing keys and the people who administer the repository.
-- New GitHub signing keys are added on-chain by a pinned workflow after a delay. If GitHub switched to an unannounced key, releases would stop until the owner points the account to a new verifier.
-- Tokens stay on-chain forever. They contain the repository name, commit, run ID, workflow, environment and the GitHub username that started the run.
-- GitHub is the only supported issuer.
-- On mainnet you still need one key to pay fees. It has no rights over the contract.
+- **Permission to upgrade is full control.** New code can change the admin or move funds. Nilkey removes the key that someone can steal. The people who review the GitHub environment still decide what gets released.
+- **A release proves which run asked for it.** It does not prove that the wasm comes from that commit.
+- **You trust GitHub**, and the admins of your repository.
+- **The token stays public**, with the names of the repository and of the GitHub user who started the run.
 
-## Prior work and credits
+[Security](docs/security.md#limits) has all of them.
 
-- Built on [OpenZeppelin Stellar Contracts](https://github.com/OpenZeppelin/stellar-contracts) 0.8.0 (MIT) and the Stellar SDKs (Apache-2.0).
-- RSA test vectors from [Wycheproof](https://github.com/C2SP/wycheproof) (Apache-2.0).
-- The idea of using a GitHub token as an on-chain signer was explored earlier by Knos on Solana and FreeCodeFund on EVM. TBD: links and what differs.
+## Prior work
+
+- [OpenZeppelin Stellar Contracts](https://github.com/OpenZeppelin/stellar-contracts) 0.8.0 (MIT) gives the release account its rules, signers and policies.
+- [Wycheproof](https://github.com/C2SP/wycheproof) (Apache-2.0) supplies the RSA test vectors.
+- [Knos](https://github.com/drexthealpha/Knos) (MIT) checks GitHub's signature on Solana and NEAR to pay for work, and [knos-oidc-rotate](https://github.com/drexthealpha/knos-oidc-rotate) replaces GitHub's keys with tokens of one pinned workflow. Our key rotation follows the same idea.
+- [FreeCodeFund](https://docs.freecodefund.xyz/concepts/oidc) (Apache-2.0) checks GitHub tokens on EVM chains to link a repository to its maintainer.
+
+In these projects a token proves a fact to a contract. In Nilkey the token is the signature of a Stellar account and approves one exact call. We copied no code from Knos or FreeCodeFund.
 
 ## License
 
-MIT
+[MIT](LICENSE)
+
+[^count]: We searched GitHub's code for `"stellar contract deploy" path:.github/workflows` and similar commands, read all 210 files that we found, and counted the repositories whose workflow deploys with a key from its secrets. We checked 22 of the 88 by hand.

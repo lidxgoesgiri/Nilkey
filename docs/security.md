@@ -1,0 +1,71 @@
+# Security
+
+Nobody has audited Nilkey. Use it on testnet.
+
+## What a release proves
+
+GitHub states that a run of one workflow file, in one environment of one repository, asked for exactly this call. The token also names the commit.
+
+It does not prove that the wasm comes from that commit. A build can go wrong or be tampered with, and only a second build shows that. In a public repository, our workflows also publish a [GitHub attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) of the wasm. It ties the file to the run that built it, and `stellar contract info build` looks it up.
+
+## Who you trust
+
+- **GitHub**, for its signing keys and for what it says about a run.
+- **The admins of your repository.** They decide who can push to the release branch and who approves the environment.
+- **The owner of the release account**, who can change every rule.
+- **Everything that runs in the job that signs.** Our workflows run only pinned actions there and install nothing.
+- **The code of `rotate-keys.yml` at one commit**, for new signing keys. Nobody can change that commit, us included.
+
+You do not have to trust our API. It has no Stellar key, and you can check every release that it shows against the network. A setup plan decides who can release your contract, so [make it on your own computer](install.md#your-own-server) when that contract matters.
+
+## Attacks
+
+Each test below is in the `test` files of [`contracts/`](../contracts). The names in the last column without a test are cases of [`testdata/vectors.json`](../testdata/vectors.json).
+
+| Attack | What stops it | Test or case |
+|---|---|---|
+| Forge a token, edit a claim, switch the algorithm | The verifier checks the RSA signature before it reads a claim | `refuses_every_changed_byte`, `accepts_exactly_the_valid_wycheproof_signatures` |
+| Use the token of a fork, or of a new repository with the old name | GitHub's numeric ids | Case `another_repository`, `another_owner` |
+| Use another workflow, branch or environment of the same repository | Checks 13 to 16 of the [protocol](protocol.md#token-checks) | Case `another_workflow`, `another_branch`, `another_environment` |
+| Copy a token from a log or from the network | A token names one call and one nonce | `accepts_a_token_once`, `accepts_a_token_only_for_its_call_and_rule` |
+| Run an old release again to bring back old code | Only the first attempt of a run counts | Case `second_attempt` |
+| Start the release from outside with `pull_request_target` or `workflow_run` | Four events are allowed | Case `event_pull_request_target`, `event_workflow_run` |
+| Release from a prepared machine | Only runners that GitHub hosts | Case `self_hosted_runner` |
+| Hide claims in the name of a branch or workflow | A JSON parser reads the token, and text with escapes is refused | Case `workflow_name_that_looks_like_claims` |
+| Take over a workflow and call `set_admin` | The policy allows the listed functions only | `allows_only_the_listed_functions_of_the_target` |
+| Use one token for two calls | A workflow signs for one call at a time | `lets_a_workflow_sign_for_one_call_at_a_time` |
+| Use a rule without its signer | The policy counts the signers | `needs_every_signer_of_the_rule` |
+| Let a workflow change its own account | The account, its owner, its verifier and its policy cannot be targets | `gives_a_workflow_no_power_over_the_account`, `deploys_only_with_valid_rules` |
+| Lock the owner out | Rule 0 changes only when the old and the new owner sign | `keeps_the_rule_of_the_owner_unchanged`, `changes_the_owner_when_the_old_and_the_new_one_sign` |
+| Install a false signing key | Only a token of the pinned workflow can propose keys, and they wait in public | `gives_every_proposal_its_code`, `a_set_does_not_become_active_before_its_wait_is_over` |
+| Send an old key proposal again | A proposal names the active set, and a newer token wins | `a_new_set_vouches_for_the_one_after_it`, `only_a_newer_token_replaces_the_waiting_set` |
+
+## Limits
+
+**Permission to upgrade is full control.** New code can change the admin or move funds. Nilkey removes the key that someone can steal. The people who review the environment still decide what gets released.
+
+**Rules for any tag.** Whoever can push a tag supplies the source and the workflow file. A new run on an old tag can bring old code back. Prefer a rule for a branch, or protect your tags with a ruleset.
+
+**Runs that wait for approval.** A run that waits stays a first attempt. Cancel the ones you do not want.
+
+**The build job.** It runs the code of your dependencies, so it can produce a bad wasm together with the matching hash. Lock your dependencies, and compare the hash with a build of your own before you approve.
+
+**The owner.**
+
+- An owner that is a contract must not accept the release account as its signer. Each would then approve the other, without any key.
+- The constructor refuses the owner as a target. `add_context_rule` and `set_owner` cannot know what an owner depends on, so check that before you approve them.
+- `set_owner` changes rule 0 and nothing else. List the other rules after a handover.
+- People who sign together in a wallet see a hash, not the call. Each of them should compute it with the SDK.
+- The owner of our demo needs two of three keys, but all three are on one computer. They show how it works and protect nothing.
+
+**The RPC node.** The SDK refuses to sign when the node asks for anything besides the intended call. It does take the current ledger and the fee from the node. A dishonest node could keep an approval of the owner and use it months later. Use a node that you trust, and keep little money on the account that pays the fees.
+
+**Moving repositories.** After you rename or transfer your repository, its tokens stop to match and the owner has to add a new rule. The same holds for Nilkey: our verifiers accept new signing keys only from `lidxgoesgiri/Nilkey`, so this repository has to stay where it is.
+
+**New signing keys.** Somebody has to run [`key-watch.yml`](../.github/workflows/key-watch.yml), and an active key has to sign for the next set. If GitHub replaced all of its keys at once, the verifier could not follow. Owners would then add a rule with a new verifier. If GitHub withdraws a key while it waits, anyone can still activate it until the next proposal removes it.
+
+**Rent.** Stellar archives data when nobody pays rent for it. A release extends the lifetime of the rules, the signing key and the contracts to 30 days. It leaves out the code of the contracts, because rent can rise far: on 22 December 2026, 30 days for this code cost about 45,000 XLM on testnet, 170 times the usual price. [Anyone can pay](install.md#later) for the code. When it expires, the next release restores it and pays for seven days.
+
+## What becomes public
+
+The token stays in the transaction for good. It contains the name of the repository, the commit, the number of the run, the workflow, the environment and the GitHub user who started the run. Keep that in mind for a private repository.

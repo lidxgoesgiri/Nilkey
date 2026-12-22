@@ -1,0 +1,129 @@
+# Install Nilkey
+
+After this, one workflow in your repository can upgrade one of your contracts, and GitHub stores no key for it. Nilkey runs on testnet.
+
+You need:
+
+- A contract on testnet with `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`, and the key of its admin.
+- An owner: the account or contract that can change the rules later. The owner can also take your contract back, so choose an account that needs several signatures.
+- A public GitHub repository with the source of the contract. A private one needs [your own server](#your-own-server).
+- [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30.1.0 and Node.js 22.18 or newer.
+
+## 1. Choose who approves a release
+
+Create an environment in the settings of your repository, for example `production`, and add required reviewers. Whoever approves a run in this environment approves the upgrade. Protect the branch that you release from.
+
+## 2. Ask for a plan
+
+```bash
+curl https://nilkey-api.vercel.app/api/v1/setup-plans -o plan.json \
+  -H 'content-type: application/json' -d '{
+    "repository": "owner/repository",
+    "workflow_file": "release.yml",
+    "ref": { "kind": "branch", "name": "main" },
+    "environment": "production",
+    "cargo_package": "my-contract",
+    "target": "C... the contract to upgrade",
+    "owner": "G... who can change the rules"
+  }'
+```
+
+Add `"deployer": "G..."` when another account sends the first transaction. An owner that is a contract needs this. With `{ "kind": "any_tag" }` as the `ref`, each pushed tag releases. Read the [limits](security.md#limits) before you choose that.
+
+This prints the plan and writes the workflow file. It stops when there is a file with that name already:
+
+```bash
+node -e "
+const { warnings, steps, workflow, ...problem } = require('./plan.json');
+if (!steps) throw problem;
+for (const { message } of warnings) console.log('WARNING', message);
+for (const { title, details, command } of steps) console.log('\n## ' + title + '\n' + details + '\n\n' + (command ?? ''));
+require('fs').mkdirSync('.github/workflows', { recursive: true });
+require('fs').writeFileSync(workflow.path, workflow.yaml, { flag: 'wx' });
+"
+```
+
+Fix what the warnings say before you go on. The most important one comes first.
+
+## 3. Follow the steps of the plan
+
+1. **Create the release account.** The command prints its address, which has to be the `account` of the plan.
+2. **Test the key of the owner.** This changes nothing. After the next step, only the owner can correct a mistake, so do not skip it.
+3. **Hand the contract over.** From now on, the contract obeys the release account. The old key of the admin has no rights anymore.
+4. **Commit the workflow and start a release.** The page of the run links the transaction. The run succeeds only when the contract runs the new wasm.
+
+The artifact `evidence` of the run has the token and the hashes, also after a refusal.
+
+## When a run is refused
+
+The run shows the code of the contract and what to do. These are the usual reasons:
+
+| Code | Reason |
+|---|---|
+| 4006 `UnknownKey` | GitHub signs with a new key that the verifier does not have yet |
+| 4012 `EnvironmentMismatch` | The job names another environment, or none |
+| 4013 `WorkflowMismatch` | The workflow file or the repository has a new name |
+| 4015 `RefMismatch` | The run started from another branch |
+| 4017 `RerunNotAllowed` | Somebody pressed "Re-run". Start a new run. |
+
+[Protocol](protocol.md#token-checks) lists all of them.
+
+## Later
+
+Run these in a clone of Nilkey after `npm ci`. The file `.env` has the secret keys of the owner, with commas between them: `OWNER_KEYS=S...,S...`
+
+**Stop the workflow.** It can release nothing after this:
+
+```bash
+npm run owner -- revoke --account C... --rule 1
+```
+
+**Take your contract back, or move it.** The owner can make any call as the release account. Save this as `move.ts`, fill in the addresses and run `node --env-file=.env move.ts`:
+
+```ts
+import { keypairSigner, ownerCall, testnetFeePayer } from '@nilkey/sdk';
+import { Address, Keypair, Networks, rpc } from '@stellar/stellar-sdk';
+
+const node = new rpc.Server('https://soroban-testnet.stellar.org');
+const keys = `${process.env.OWNER_KEYS}`.split(',').map((secret) => Keypair.fromSecret(secret));
+const { txHash } = await ownerCall({
+  rpc: node,
+  passphrase: Networks.TESTNET,
+  account: 'C... the release account',
+  call: {
+    contract: 'C... your contract',
+    function: 'set_admin',
+    args: [new Address('G... the new admin').toScVal()],
+  },
+  signEntry: keypairSigner(Networks.TESTNET, ...keys),
+  feePayer: await testnetFeePayer(node),
+});
+console.log(txHash);
+```
+
+**Pay the rent of the code.** Releases do not extend the [lifetime of the code](security.md#limits) that all release accounts share. Anyone can do it. `npm run verify:deployment` shows how many days are left. The first command below lists the hashes, and the second one pays for 90 days:
+
+```bash
+curl -s https://nilkey-api.vercel.app/api/v1/network
+stellar contract extend --network testnet --source <any funded key> --wasm-hash <hash> --ledgers-to-extend 1555200
+```
+
+**Rename the repository, the workflow file or the environment.** The rule names them, so releases stop. Ask for a new plan, create its release account, and move the contract there with the script above.
+
+**An owner that is a contract** signs in its own way. Give `ownerCall()` a `signEntry` that lets your wallet sign the entry it gets.
+
+**An admin that has to accept.** Some contracts hand over in two steps. Start the transfer with the old admin, then let the owner call the function that accepts it with the script above.
+
+## Your own server
+
+A plan decides who can release your contract. To get it without our server, run these in a clone of Nilkey and send the request of step 2 to `http://localhost:3000`:
+
+```bash
+npm ci
+npm run dev
+```
+
+This also works for a private repository. Put a [fine-grained token](https://github.com/settings/personal-access-tokens/new) that can read its actions and contents into the file `.env` as `GITHUB_PAT`. Know two things before you release from there:
+
+- Each release [publishes](security.md#what-becomes-public) names from your repository on the network.
+- On GitHub Free, Pro and Team, only public repositories can [require reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers).
