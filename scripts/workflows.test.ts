@@ -40,9 +40,13 @@ test.each(workflows)('$name runs actions only at a full commit', ({ text }) => {
   }
 });
 
-test.each(workflows)('$name gives rights to single jobs', ({ head }) => {
-  expect(head).toMatch(/^permissions: \{( contents: read )?\}$/m);
-});
+test.each(workflows)(
+  '$name gives rights to single jobs, and each by its name',
+  ({ head, text }) => {
+    expect(head).toMatch(/^permissions: \{( contents: read )?\}$/m);
+    expect(text).not.toContain('write-all');
+  },
+);
 
 const signers = workflows.flatMap(({ name, jobs }) =>
   jobs
@@ -68,7 +72,7 @@ test.each(signers)('$job installs nothing', ({ text }) => {
   expect(text).not.toMatch(/checkout|cache|setup-|npm|npx|cargo|curl/);
 });
 
-test('lets no package change the script that the jobs of e2e.yml sign with', () => {
+test('installs packages without their scripts where it builds what the jobs of e2e.yml run', () => {
   const build = workflows.find(({ name }) => name === 'e2e.yml')?.jobs[0]?.text;
   expect(build?.match(/npm ci.*/g)).toEqual(['npm ci --ignore-scripts']);
 });
