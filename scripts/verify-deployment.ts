@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { fetchIssuerKeys, installedWasm } from '@nilkey/sdk';
 import { Address, Contract, hash, SignerKey, xdr } from '@stellar/stellar-sdk';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
+import { ask } from '../sdk/src/node.ts';
 import { hex, identityOf, type KeySet, LEDGERS_PER_DAY, node, read } from './testnet.ts';
 
 const { contracts, owner, owner_keys, rotation, rules } = deployment;
@@ -26,7 +27,7 @@ function check(what: string, found: unknown, expected: unknown) {
 async function daysLeft(id: string, wasmHash: string) {
   const code = new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHash, 'hex') });
   const keys = [new Contract(id).getFootprint(), xdr.LedgerKey.contractCode(code)];
-  const { entries, latestLedger } = await node.getLedgerEntries(...keys);
+  const { entries, latestLedger } = await ask(() => node.getLedgerEntries(...keys), 'prepare');
   const ends = entries.map(({ liveUntilLedgerSeq = 0 }) => liveUntilLedgerSeq);
   return Math.floor((Math.min(...ends) - latestLedger) / LEDGERS_PER_DAY);
 }
@@ -70,7 +71,7 @@ for (const [name, expected] of Object.entries(verifiers)) {
   );
 }
 
-const account = await node.getAccountEntry(owner);
+const account = await ask(() => node.getAccountEntry(owner), 'prepare');
 const [master, ...thresholds] = account.thresholds.toBytes();
 const weights = Object.fromEntries([
   [owner, master],
