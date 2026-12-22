@@ -16,7 +16,7 @@ Nilkey removes the key. GitHub signs a short-lived token for every workflow run.
 
 ## How to run
 
-You need Node.js 22.13 or newer. The demo needs no account, no secret and no `.env` file.
+You need Node.js 22.18 or newer. The demo needs no account, no secret and no `.env` file.
 
 ```bash
 git clone https://github.com/lidxgoesgiri/Nilkey.git
