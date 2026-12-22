@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hash, Networks, xdr } from '@stellar/stellar-sdk';
@@ -40,7 +40,10 @@ beforeEach(() => {
   tokenAnswer = () => Response.json({ value: jwt });
   vi.spyOn(console, 'log').mockImplementation((line) => log.push(line));
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  rmSync(folder, { recursive: true });
+  vi.restoreAllMocks();
+});
 
 const read = (file: string) => readFileSync(join(folder, file), 'utf8');
 const evidence = () => JSON.parse(read('nilkey-evidence.json'));
