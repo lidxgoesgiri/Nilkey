@@ -178,6 +178,11 @@ impl World {
             .register_at(&self.app, wasm.as_slice(), (&self.account,));
     }
 
+    fn new_policy(&self) -> Address {
+        let wasm = compiled("release_policy");
+        self.env.register(wasm.as_slice(), ())
+    }
+
     /// Lets the workflow of the vectors call `upgrade` on a contract.
     fn rule(&self, target: &Address) -> ReleaseRule {
         ReleaseRule {
@@ -456,6 +461,90 @@ fn starts_with_an_owner_and_its_release_rules() {
     assert_eq!(release.valid_until, None);
 }
 
+/// Changes something in the account, and tells whether that worked.
+type Change = fn(&World) -> bool;
+
+#[test]
+fn changes_only_with_an_approval() {
+    let changes: [(&str, Change); 9] = [
+        ("set_owner", |world| {
+            let new_owner = Address::generate(&world.env);
+            world.account().try_set_owner(&new_owner).is_ok()
+        }),
+        ("add_context_rule", |world| {
+            let env = &world.env;
+            let target = ContextRuleType::CallContract(world.app.clone());
+            let name = soroban_sdk::String::from_str(env, "second");
+            let signer = Signer::External(world.verifier.clone(), world.identity());
+            let policies = map![env, (world.policy.clone(), world.calls().to_val())];
+            let signers = soroban_sdk::vec![env, signer];
+            let account = world.account();
+            let added = account.try_add_context_rule(&target, &name, &None, &signers, &policies);
+            added.is_ok()
+        }),
+        ("update_context_rule_name", |world| {
+            let name = soroban_sdk::String::from_str(&world.env, "other");
+            let account = world.account();
+            let updated = account.try_update_context_rule_name(&RELEASE_RULE, &name);
+            updated.is_ok()
+        }),
+        ("update_context_rule_valid_until", |world| {
+            let expiry = Some(EXPIRATION_LEDGER);
+            let account = world.account();
+            let updated = account.try_update_context_rule_valid_until(&RELEASE_RULE, &expiry);
+            updated.is_ok()
+        }),
+        ("remove_context_rule", |world| {
+            let removed = world.account().try_remove_context_rule(&RELEASE_RULE);
+            removed.is_ok()
+        }),
+        ("add_signer", |world| {
+            let signer = Signer::Delegated(Address::generate(&world.env));
+            world
+                .account()
+                .try_add_signer(&RELEASE_RULE, &signer)
+                .is_ok()
+        }),
+        ("remove_signer", |world| {
+            let account = world.account();
+            let signers = account.get_context_rule(&RELEASE_RULE).signer_ids;
+            let removed = account.try_remove_signer(&RELEASE_RULE, &signers.get_unchecked(0));
+            removed.is_ok()
+        }),
+        ("add_policy", |world| {
+            let calls = world.calls().to_val();
+            let account = world.account();
+            let added = account.try_add_policy(&RELEASE_RULE, &world.new_policy(), &calls);
+            added.is_ok()
+        }),
+        ("remove_policy", |world| {
+            let account = world.account();
+            let policy = account.get_policy_id(&world.policy);
+            account.try_remove_policy(&RELEASE_RULE, &policy).is_ok()
+        }),
+    ];
+    for (function, change) in changes {
+        let world = World::new();
+        world.env.mock_all_auths();
+        // The last policy of a rule cannot be removed.
+        let calls = world.calls().to_val();
+        let second = world.new_policy();
+        world.account().add_policy(&RELEASE_RULE, &second, &calls);
+
+        world.env.set_auths(&[]);
+        assert!(!change(&world), "{function} works without an approval");
+        let missing = ScError::Auth(ScErrorCode::InvalidAction);
+        assert!(
+            world.errors().contains(&missing),
+            "{function}: {:?}",
+            world.errors()
+        );
+
+        world.env.mock_all_auths();
+        assert!(change(&world), "{function}: {:?}", world.errors());
+    }
+}
+
 #[test]
 fn stops_releases_when_the_owner_removes_the_rule() {
     let world = World::new();
@@ -492,8 +581,7 @@ fn keeps_a_policy_on_every_release_rule() {
     let refused = account.try_remove_policy(&RELEASE_RULE, &old);
     assert_eq!(code(refused), 4205);
 
-    let wasm = compiled("release_policy");
-    let replacement = world.env.register(wasm.as_slice(), ());
+    let replacement = world.new_policy();
     account.add_policy(&RELEASE_RULE, &replacement, &world.calls().to_val());
     account.remove_policy(&RELEASE_RULE, &old);
     let policies = account.get_context_rule(&RELEASE_RULE).policies;
