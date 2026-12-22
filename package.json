@@ -7,7 +7,8 @@
     "node": ">=22.18"
   },
   "workspaces": [
-    "sdk"
+    "sdk",
+    "backend"
   ],
   "scripts": {
     "lint": "biome ci .",
