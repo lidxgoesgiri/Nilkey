@@ -16,6 +16,12 @@ export {
 export { describeError, type ErrorExplanation, explainError } from './explain.ts';
 export { testnetFeePayer } from './fee-payer.ts';
 export { encodeIdentity, type IdentitySource } from './identity.ts';
+export {
+  type InspectedRelease,
+  inspectRelease,
+  type ReleaseRecord,
+  type TokenClaims,
+} from './inspect.ts';
 export { fetchIssuerKeys, type IssuerKey } from './issuer-keys.ts';
 export { type Network, payWith, submit, type TransactionReceipt } from './node.ts';
 export { type EntrySigner, keypairSigner, type OwnerCallInput, ownerCall } from './owner.ts';
