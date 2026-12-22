@@ -1,0 +1,6 @@
+# Only what the API is built from.
+/*
+!/backend
+!/sdk
+!/package.json
+!/package-lock.json

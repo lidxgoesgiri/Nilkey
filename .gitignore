@@ -4,6 +4,7 @@
 node_modules/
 target/
 out/
+backend/dist/
 *.tsbuildinfo
 coverage/
 .vercel/
