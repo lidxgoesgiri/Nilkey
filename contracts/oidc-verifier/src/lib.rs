@@ -20,7 +20,7 @@ use stellar_accounts::verifiers::Verifier;
 
 use error::VerifierError;
 use identity::Identity;
-use keys::IssuerKey;
+pub use keys::IssuerKey;
 
 /// A token was accepted. Anyone can call `verify`, so this event does not prove a release.
 #[contractevent]

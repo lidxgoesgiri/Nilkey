@@ -518,6 +518,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
+name = "demo-app"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-contract-utils",
+]
+
+[[package]]
 name = "der"
 version = "0.7.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1360,6 +1368,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "release-account"
+version = "0.1.0"
+dependencies = [
+ "demo-app",
+ "hex",
+ "oidc-verifier",
+ "release-types",
+ "serde",
+ "serde_json",
+ "soroban-sdk",
+ "stellar-accounts",
+]
+
+[[package]]
+name = "release-policy"
+version = "0.1.0"
+dependencies = [
+ "release-types",
+ "soroban-sdk",
+ "stellar-accounts",
+]
+
+[[package]]
+name = "release-types"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "rfc6979"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1810,6 +1848,15 @@ checksum = "36d4054459c5f06ff81e470cfa9f687f455182a4f6990f474731ed642f50865b"
 dependencies = [
  "serde",
  "serde-json-core",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "stellar-contract-utils"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "642ca8d4cd845beebd617d51d0631dc3326914e33a4805d433d284d70e67015b"
+dependencies = [
  "soroban-sdk",
 ]
 

@@ -1,0 +1,28 @@
+[package]
+name = "release-account"
+description = "A Stellar smart account that lets GitHub workflows release contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.stellar]
+cargo_inherit = true
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+release-types = { workspace = true }
+soroban-sdk = { workspace = true }
+stellar-accounts = { workspace = true }
+
+[dev-dependencies]
+demo-app = { path = "../demo-app" }
+hex = "0.4"
+oidc-verifier = { path = "../oidc-verifier" }
+serde = { workspace = true }
+serde_json = "1"
+soroban-sdk = { workspace = true, features = ["testutils"] }
