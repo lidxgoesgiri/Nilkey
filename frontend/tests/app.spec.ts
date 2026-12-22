@@ -235,7 +235,9 @@ test.describe('releases', () => {
     await fakeApi(page, { 'GET /releases': { ...list(releases(10, 2)), wait: 1500 } });
     await page.goto('/releases');
     const waiting = page.locator('.nk-soon').first();
-    await expect(waiting).toHaveCSS('opacity', '0');
+    // Not seen for 300 ms
+    await expect(waiting).toHaveCSS('animation-delay', '0.3s');
+    await expect(waiting).toHaveCSS('animation-fill-mode', 'backwards');
     await expect(waiting).toHaveCSS('opacity', '1');
     await expect(page.locator('main')).toContainText('Reading from testnet…');
     await expect(rows(page)).toHaveCount(2);

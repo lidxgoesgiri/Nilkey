@@ -1,5 +1,5 @@
 import recorded from '../data/recorded.json' with { type: 'json' };
-import { expect, fakeApi, punched, scrollInto, test } from './kit';
+import { expect, fakeApi, punched, running, scrollInto, test } from './kit';
 
 const TICKET = '.panel .nk-ticket';
 const shown = '.panel .now';
@@ -25,6 +25,7 @@ test('the opening punches 21 holes, once in a visit, and Replay plays it again',
   await page.reload();
   expect(await punched(page, TICKET)).toBe(21);
   await expect(page.locator('.panel')).toHaveClass(/is-done/);
+  await running(page, 'main a');
   await page.getByRole('link', { name: 'Run an attack' }).first().click();
   await page.waitForURL('**/lab');
   await page.goBack();

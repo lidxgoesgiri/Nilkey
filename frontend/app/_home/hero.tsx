@@ -36,7 +36,10 @@ export function Panel({ tag, rows, contract, state, url }: Props) {
     if (!ticket || opened) return;
     const go = (to: keyof typeof CLASSES) => set((was) => ({ ...was, stage: to }));
     // The inline script skipped the opening, or the script came so late that the ticket is there
-    if (calm() || getComputedStyle(ticket).opacity === '1') return go('done');
+    if (calm() || getComputedStyle(ticket).opacity === '1') {
+      opened = true;
+      return go('done');
+    }
     go('ready');
     const watch = new IntersectionObserver(
       ([entry]) => {

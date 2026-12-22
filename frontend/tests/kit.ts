@@ -94,6 +94,14 @@ export const scrollInto = (page: Page, selector: string, part: number) =>
     [selector, part] as const,
   );
 
+/** Until React has this element. A link before that loads the whole page. */
+export const running = (page: Page, selector: string) =>
+  page.waitForFunction(
+    (target) =>
+      Object.keys(document.querySelector(target) ?? {}).some((key) => key.startsWith('__react')),
+    selector,
+  );
+
 /** The number of holes that a visitor sees punched. */
 export const punched = (page: Page, selector: string) =>
   page.evaluate(
