@@ -1,0 +1,109 @@
+{
+  "network": "testnet",
+  "source_commit": "ac20a5cc6a6f3d94faca245e59a8aa0113e47918",
+  "owner": "GAZYBX2DOCKGHIRXAVBEEX5V623IZDGNVPVNNWYG63T6GUH2FI2IPDGT",
+  "owner_keys": [
+    "GAZYBX2DOCKGHIRXAVBEEX5V623IZDGNVPVNNWYG63T6GUH2FI2IPDGT",
+    "GBRGBDWZVES7A777SGIFSZDCEVJUYQQVCRGN2VH6J4S2BC2233OIXXU2",
+    "GCVCNH2GKA7N7LLRYIA4ASKBGPLAYQS27JQUX745LK5ODQXXWDCZSO72"
+  ],
+  "contracts": {
+    "verifier": {
+      "id": "CBW7SDPGKWEY5Y2NK5UG52QYCVBC7KCGZCL4FDCN56KRTT72AEV6PIVM",
+      "wasm": "oidc_verifier",
+      "wasm_hash": "65e6016b3ae8c87a94a65be3ff1bab1c1fbaa122918dc362962b440ed9da9855",
+      "tx_hash": "358835387d9c5566e2c6a6cdd5e9c203b35672a5a061f8f6de37ed6cc7d2922a",
+      "ledger": 6384095
+    },
+    "lab_verifier": {
+      "id": "CCT6IYA5KZDJ45GKMTK5DMZCQBVHQXENTN6RG4IW4IB5IQPTUTLXFOMS",
+      "wasm": "oidc_verifier",
+      "wasm_hash": "65e6016b3ae8c87a94a65be3ff1bab1c1fbaa122918dc362962b440ed9da9855",
+      "tx_hash": "114dfcca0e101dbc9b47b0aaa122b17e5ee0d007f4aa5dd18fa771c349fe1a93",
+      "ledger": 6384096
+    },
+    "rotation_verifier": {
+      "id": "CAUOF7KGBWJY7V3H4MPCDL6B6T5QSFZR2SIEAOO7HSXAVYJVIWUQHS3A",
+      "wasm": "oidc_verifier",
+      "wasm_hash": "65e6016b3ae8c87a94a65be3ff1bab1c1fbaa122918dc362962b440ed9da9855",
+      "tx_hash": "4b51cf13e17d22c906ad9996b1d15d5729950adfdb8561ad08f165a77629064f",
+      "ledger": 6384097
+    },
+    "policy": {
+      "id": "CAJCJ7SZUHUAKXJVYQIELFIYPQAL6E7GWIQ72RRDQBFYHN4GEWCGZIJJ",
+      "wasm": "release_policy",
+      "wasm_hash": "5ed6f76a0504e6cafd003d6b37b311f2f5b7561dcc9678b5c478d2ec38c361a2",
+      "tx_hash": "1242ebd58169424dfa286f37c548174514f87c135b23761722d582507173371a",
+      "ledger": 6384099
+    },
+    "demo_account": {
+      "id": "CDWOFXNJ6DEAUDXI6XLGR3GIU2RBRSCNQO24AWTI5G5ZJ36ZWGQCOT4C",
+      "wasm": "release_account",
+      "wasm_hash": "720d1300b07a1f6d418aad23adcbc897800b18dbe8b61e5bbb65aed27803895b",
+      "tx_hash": "ddb4bf450a0ed05eb3b624823cc1785bbf777aa7bc734fd53cbff6529ff25f25",
+      "ledger": 6384101
+    },
+    "arena_account": {
+      "id": "CBHFNWZREBWA2GID5IUZCWC46E3T5RQSP2RXYABHW5AVWYT35ADUTCQF",
+      "wasm": "release_account",
+      "wasm_hash": "720d1300b07a1f6d418aad23adcbc897800b18dbe8b61e5bbb65aed27803895b",
+      "tx_hash": "28528de45e289da29fed7f610ca82fbbba88a5b6e533fe53297307962cd3f90e",
+      "ledger": 6384102
+    },
+    "demo_app": {
+      "id": "CCE2UYBYBM55TGEUNFTQIZCUHMM42X6JE7BK3VABCA5JNCONEZ3XILKT",
+      "wasm": "demo_app",
+      "wasm_hash": "01f8a454ca3c226dab6b5af6f1e49121a238744892c9fcc78831846080af33bb",
+      "tx_hash": "dd57004f422002e882ca13893471fc8981f30a741964a454855dba9189cd1805",
+      "ledger": 6384103
+    },
+    "arena_app": {
+      "id": "CB7LEHPXXFZZ4IKB53QIWUCGBRR3D2TTURFRVAFQ7ACIKNC6ISEAA4KB",
+      "wasm": "demo_app",
+      "wasm_hash": "01f8a454ca3c226dab6b5af6f1e49121a238744892c9fcc78831846080af33bb",
+      "tx_hash": "99e5cf753edfc9c29eb2ba161a5af9bbf789f8c034c83ecfb18f20c15ecb5f01",
+      "ledger": 6384104
+    }
+  },
+  "rules": {
+    "demo_account": {
+      "id": 1,
+      "target": "CCE2UYBYBM55TGEUNFTQIZCUHMM42X6JE7BK3VABCA5JNCONEZ3XILKT",
+      "identity": "0100000000000059cd91e3000000000ddfc671e8dc3f181cbf11d0e6d55c619e8ed6bb54115177bb6c0be7f3fe11136d0aa0d1391a6ada888261918b542154ae7b3a24025f56d6e02f6d69bd4a9080f831725bf921bd05e68b03740c450e565e0e6173e546193170b2dd404ddb6f153e9b5bf30000000000000000000000000000000000000000",
+      "workflow": {
+        "repository": "lidxgoesgiri/Nilkey",
+        "repository_id": "1506644451",
+        "repository_owner_id": "232769137",
+        "environment": "testnet-release",
+        "file": "demo-release.yml",
+        "ref": "refs/heads/main"
+      }
+    },
+    "arena_account": {
+      "id": 1,
+      "target": "CB7LEHPXXFZZ4IKB53QIWUCGBRR3D2TTURFRVAFQ7ACIKNC6ISEAA4KB",
+      "identity": "0100000000000059cd91e3000000000ddfc671de5ce419c2c437d0c170bfad76957f9d0077b2a9d8d295aae9b520b965516c6abe41350bd877212619aa96e3cecaa47129ab4d64eed1c3bd3d291ffdf7f15879f921bd05e68b03740c450e565e0e6173e546193170b2dd404ddb6f153e9b5bf30000000000000000000000000000000000000000",
+      "workflow": {
+        "repository": "lidxgoesgiri/Nilkey",
+        "repository_id": "1506644451",
+        "repository_owner_id": "232769137",
+        "environment": "testnet-e2e",
+        "file": "e2e.yml",
+        "ref": "refs/heads/main"
+      }
+    }
+  },
+  "rotation": {
+    "workflow": {
+      "repository": "lidxgoesgiri/Nilkey",
+      "repository_id": "1506644451",
+      "repository_owner_id": "232769137",
+      "environment": "key-rotation",
+      "file": "rotate-keys.yml",
+      "ref": "refs/heads/main"
+    },
+    "commit": "ac20a5cc6a6f3d94faca245e59a8aa0113e47918",
+    "identity": "0100010000000059cd91e3000000000ddfc671e8d7517f1bf964e4040ea818d5907b851c1f5c218a0b52ea6b544fb9e8ff4325b2ba2b0a401ea161c8409333e2127161afeb61bd237cc7baafadacb7aff93874f921bd05e68b03740c450e565e0e6173e546193170b2dd404ddb6f153e9b5bf3ac20a5cc6a6f3d94faca245e59a8aa0113e47918",
+    "activation_delay": 600
+  }
+}
