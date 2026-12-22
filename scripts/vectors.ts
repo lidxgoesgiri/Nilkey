@@ -1,12 +1,19 @@
 /**
- * Writes testdata/vectors.json: tokens that each break one rule, and the contract error they must
- * produce. The Rust and TypeScript tests read the same file.
+ * Writes testdata/vectors.json: tokens that each break one rule with the contract error they must
+ * produce, and releases signed by the SDK that the contracts must accept. The Rust and TypeScript
+ * tests read the same file.
  *
  * The signing keys exist only while this script runs. Run it with `node scripts/vectors.ts`.
  */
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { encodeIdentity, type IdentitySource, releaseAudience } from '@nilkey/sdk';
+import {
+  authorizeRelease,
+  encodeIdentity,
+  type IdentitySource,
+  releaseAudience,
+} from '@nilkey/sdk';
+import { Address, Networks, StrKey, xdr } from '@stellar/stellar-sdk';
 
 type Claims = Record<string, unknown>;
 interface Case {
@@ -22,7 +29,8 @@ interface Case {
 
 const ISSUED_AT = 1_798_000_000;
 const COMMIT = '57f7c4cc58bae63d1c106b3de5367d6dbc818c2d';
-const hash = createHash('sha256').update('nilkey vectors').digest();
+const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest();
+const hash = sha256('nilkey vectors');
 
 const source: IdentitySource = {
   repositoryId: 1506644451n,
@@ -313,16 +321,81 @@ await refuse(4019, 'issued_61_seconds_ahead', {}, { ledger_time: ISSUED_AT - 61 
 await refuse(4019, 'not_valid_yet', { nbf: ISSUED_AT + 91 });
 await refuse(4020, 'expired', {}, { ledger_time: ISSUED_AT + 300 });
 
+// ---- Releases ----
+
+const contractId = (name: string) => StrKey.encodeContract(sha256(`nilkey vectors ${name}`));
+const account = contractId('account');
+const target = contractId('target');
+const verifier = contractId('verifier');
+
+/** The smallest contract that a network accepts: a wasm header and the protocol version. */
+const wasm = Buffer.concat([
+  Buffer.from('0061736d01000000', 'hex'),
+  Buffer.from([0, 30, 17]),
+  Buffer.from('contractenvmetav0'),
+  Buffer.from([0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0]),
+]);
+const upgrade = new xdr.SorobanAuthorizedInvocation({
+  function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+    new xdr.InvokeContractArgs({
+      contractAddress: new Address(target).toScAddress(),
+      functionName: 'upgrade',
+      args: [xdr.ScVal.scvBytes(sha256(wasm)), new Address(account).toScVal()],
+    }),
+  ),
+  subInvocations: [],
+});
+const unsigned = new xdr.SorobanAddressCredentials({
+  address: new Address(account).toScAddress(),
+  nonce: 6_917_529_027_641_081_856n,
+  signatureExpirationLedger: 0,
+  signature: xdr.ScVal.scvVoid(),
+});
+const RULE = 1;
+const EXPIRATION_LEDGER = 60;
+
+async function authorization(credentials: xdr.SorobanCredentials) {
+  const entry = new xdr.SorobanAuthorizationEntry({ credentials, rootInvocation: upgrade });
+  let token: string[] = [];
+  const getToken = async (aud: string) => {
+    token = await signClaims({ aud });
+    return token.join('.');
+  };
+  const signer = { account, ruleId: RULE, verifier, identity: encodeIdentity(source), getToken };
+  const signed = await authorizeRelease(entry, signer, EXPIRATION_LEDGER, Networks.TESTNET);
+  return {
+    credentials: credentials.type,
+    unsigned: entry.toXdr('hex'),
+    token,
+    signed: signed.toXdr('hex'),
+  };
+}
+const release = {
+  network_passphrase: Networks.TESTNET,
+  ledger_time: ISSUED_AT + 30,
+  expiration_ledger: EXPIRATION_LEDGER,
+  account,
+  target,
+  verifier,
+  rule_id: RULE,
+  identity,
+  wasm: hex(wasm),
+  authorizations: [
+    await authorization(xdr.SorobanCredentials.sorobanCredentialsAddress(unsigned)),
+    await authorization(xdr.SorobanCredentials.sorobanCredentialsAddressV2(unsigned)),
+  ],
+};
+
 const issuerKeys = [main, spare]
   .map(({ kid, modulus }) => ({
     kid,
-    kid_hash: createHash('sha256').update(kid).digest('hex'),
-    modulus: modulus.toString('hex'),
+    kid_hash: hex(sha256(kid)),
+    modulus: hex(modulus),
   }))
   .sort((a, b) => (a.kid_hash < b.kid_hash ? -1 : 1));
 
 writeFileSync(
   new URL('../testdata/vectors.json', import.meta.url),
-  `${JSON.stringify({ issuer_keys: issuerKeys, verify: cases }, null, 1)}\n`,
+  `${JSON.stringify({ issuer_keys: issuerKeys, verify: cases, release }, null, 1)}\n`,
 );
 console.log(`${cases.length} cases, codes ${[...new Set(cases.map((c) => c.code))].join(' ')}`);
