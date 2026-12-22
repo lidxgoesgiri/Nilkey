@@ -57,7 +57,8 @@ async function keysFor(name: string, make: () => Promise<Keys>): Promise<Keys> {
   const saved = process.env[name];
   if (saved) return saved.split(',').map((secret) => Keypair.fromSecret(secret)) as Keys;
   const keys = await make();
-  appendFileSync('.env', `${name}=${keys.map((key) => key.secret()).join(',')}\n`);
+  // It starts a line of its own, because the file may not end with one.
+  appendFileSync('.env', `\n${name}=${keys.map((key) => key.secret()).join(',')}\n`);
   return keys;
 }
 /** Pays for everything. The contracts give it no rights. */
