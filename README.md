@@ -54,12 +54,14 @@ https://stellar.expert/explorer/testnet/tx/872d504797b4a703f0981ed8988d9a33ada42
 
 It exits with 0 when every line says `ok`.
 
-`npm run dev` starts the API on http://localhost:3000. It reads the releases from testnet and keeps them in a database inside the process. Try it:
+`npm run dev` starts the API on http://localhost:3000. Try it:
 
 ```bash
-curl http://localhost:3000/api/v1/releases
 curl -X POST http://localhost:3000/api/v1/attacks/forged-signature/runs
+curl http://localhost:3000/api/v1/releases
 ```
+
+It reads the releases from testnet and keeps them in a database inside the process. The list is empty until the first release of the [contracts below](#see-it-on-the-network).
 
 ### Environment variables
 
