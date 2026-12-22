@@ -95,8 +95,15 @@ pub fn propose(e: &Env, keys: Vec<IssuerKey>, token: &Bytes) -> Result<Option<u6
     let workflow: Bytes = instance.get(&DataKey::Rotation).ok_or(RotationDisabled)?;
     let workflow = Identity::decode(&workflow)?;
     keys::validate(&keys)?;
+    // Reading a key skips an entry that it does not know, but comparing two keys does not.
+    let keys = Vec::from_iter(e, keys.iter());
     let run = token::check(e, token::KEY_SET, &hash(e, &keys), &workflow, token)?;
 
+    let newest: Option<u64> = instance.get(&DataKey::NewestProposal);
+    let is_newer = newest.is_none_or(|newest| run.issued_at > newest);
+    if is_newer {
+        instance.set(&DataKey::NewestProposal, &run.issued_at);
+    }
     let pending = pending(e);
     if let Some(same) = pending.as_ref().filter(|pending| pending.keys == keys) {
         return Ok(Some(same.activates_at));
@@ -105,12 +112,10 @@ pub fn propose(e: &Env, keys: Vec<IssuerKey>, token: &Bytes) -> Result<Option<u6
     if unchanged && pending.is_none() {
         return Err(KeySetUnchanged);
     }
-    // Tokens stay valid for minutes. An old one must not undo what a newer one did.
-    let newest: Option<u64> = instance.get(&DataKey::NewestProposal);
-    if newest.is_some_and(|newest| run.issued_at <= newest) {
+    // Tokens stay valid for minutes. An old one must not undo what a newer accepted one did.
+    if !is_newer {
         return Err(StaleProposal);
     }
-    instance.set(&DataKey::NewestProposal, &run.issued_at);
 
     let persistent = e.storage().persistent();
     let generation = keys::generation(e) + 1;

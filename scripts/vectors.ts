@@ -456,7 +456,8 @@ await propose('next', null, next);
 await propose('active', 4031, [main, spare], { issuedAfter: 10 });
 await propose('older', null, [main], { issuedAfter: -10 });
 await propose('newer', null, [main], { issuedAfter: 20 });
-await propose('after_next', 4009, [stranger], {
+await propose('next_again', null, next, { issuedAfter: 30 });
+await propose('after_next', 4006, [stranger], {
   generation: 2,
   issuedAfter: 130,
   signer: stranger,

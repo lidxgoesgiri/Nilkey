@@ -1,6 +1,6 @@
 //! The signing keys, and how the rotation workflow replaces them.
 
-use soroban_sdk::Address;
+use soroban_sdk::{Address, IntoVal as _, Map, Symbol, Val};
 
 use super::*;
 use crate::{
@@ -66,11 +66,18 @@ impl World {
     }
 
     fn propose(&self, name: &str) -> Result<Option<u64>, VerifierError> {
+        self.propose_keys(&self.keys(name), name)
+    }
+
+    /// Proposes these keys with the token of the proposal that has this name.
+    fn propose_keys(
+        &self,
+        keys: &soroban_sdk::Vec<IssuerKey>,
+        name: &str,
+    ) -> Result<Option<u64>, VerifierError> {
         let token = self.proposal(name).token.join(".");
         let token = Bytes::from_slice(&self.env, token.as_bytes());
-        let answer = self
-            .client
-            .try_propose_key_set(&self.keys(name), &token);
+        let answer = self.client.try_propose_key_set(keys, &token);
         answer.map(Result::unwrap).map_err(Result::unwrap)
     }
 
@@ -262,6 +269,31 @@ fn proposing_the_waiting_set_again_does_not_restart_the_wait() {
     assert!(world.env.events().all().events().is_empty());
 }
 
+/// Reading a key skips an entry that it does not know, but comparing two keys does not.
+#[test]
+fn unknown_entries_in_the_keys_do_not_restart_the_wait() {
+    let world = World::new(OidcVerifier);
+    let env = &world.env;
+    let plain = world.keys("next");
+    let padded = plain.iter().map(|key| {
+        let key: Val = key.into_val(env);
+        let mut entries: Map<Symbol, Val> = key.into_val(env);
+        entries.set(Symbol::new(env, "note"), Val::VOID.to_val());
+        entries
+    });
+    let padded: Val = soroban_sdk::Vec::from_iter(env, padded).into_val(env);
+    let padded: soroban_sdk::Vec<IssuerKey> = padded.into_val(env);
+    assert_ne!(padded, plain);
+
+    let first = world.propose_keys(&padded, "next");
+    assert_eq!(first, Ok(Some(START + DELAY)));
+    world.set_seconds_after_start(50);
+    for keys in [&padded, &plain] {
+        let again = world.propose_keys(keys, "next_again");
+        assert_eq!(again, first);
+    }
+}
+
 #[test]
 fn only_a_newer_token_replaces_the_waiting_set() {
     let world = World::new(OidcVerifier);
@@ -275,6 +307,14 @@ fn only_a_newer_token_replaces_the_waiting_set() {
     world.set_seconds_after_start(50);
     assert_eq!(world.propose("newer"), Ok(Some(START + 50 + DELAY)));
     assert_eq!(waiting(), Some(world.keys("newer")));
+}
+
+#[test]
+fn proposing_the_waiting_set_again_protects_it_from_older_tokens() {
+    let world = World::new(OidcVerifier);
+    world.propose("next").unwrap();
+    world.propose("next_again").unwrap();
+    assert_eq!(world.propose("newer"), Err(StaleProposal));
 }
 
 #[test]
