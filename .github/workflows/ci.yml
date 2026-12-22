@@ -15,6 +15,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # GitHub runs the bundle of the action, so it has to match the source.
+      - run: npm run build -w action
+      - run: git diff --exit-code --stat action/dist
   contracts:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: contracts } }

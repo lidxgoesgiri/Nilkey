@@ -4,7 +4,7 @@ export type NilkeyErrorCode =
   | 'rule_unsupported'
   | 'unexpected_authorization'
   | 'token_unavailable'
-  | 'refused_onchain'
+  | 'refused'
   | 'rpc_unavailable'
   | 'submit_failed'
   | 'confirm_timeout'

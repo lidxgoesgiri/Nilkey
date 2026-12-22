@@ -43,9 +43,15 @@ export async function payWith(
   passphrase: string,
   feePayer: Keypair,
 ): Promise<Network> {
-  const sequence = await sequenceOf(node, feePayer);
-  const build = (operation: xdr.Operation) =>
-    buildTransaction(new Account(feePayer.publicKey(), sequence), passphrase, operation);
+  const payer = await accountOf(node, feePayer);
+  if (!payer) {
+    const message = `The fee payer ${feePayer.publicKey()} has no account on this network`;
+    throw new NilkeyError('fee_payer_unfunded', 'prepare', message);
+  }
+  const build = (operation: xdr.Operation) => {
+    const source = new Account(feePayer.publicKey(), `${payer.seqNum}`);
+    return buildTransaction(source, passphrase, operation);
+  };
 
   return {
     simulate: (operation, stage) => simulate(node, build(operation), stage),
@@ -66,17 +72,16 @@ const buildTransaction = (source: Account, passphrase: string, operation: xdr.Op
     .setTimeout(TRANSACTION_SECONDS)
     .build();
 
-async function sequenceOf(node: rpc.Server, feePayer: Keypair): Promise<string> {
-  const accountId = feePayer.xdrPublicKey();
+/** Unlike this, `getAccount` of the node reports a node that is down as a missing account. */
+export async function accountOf(
+  node: rpc.Server,
+  owner: Keypair,
+): Promise<xdr.AccountEntry | undefined> {
+  const accountId = owner.xdrPublicKey();
   const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId }));
-  // Unlike this, `getAccount` reports a node that is down as a missing account.
   const { entries } = await ask(() => node.getLedgerEntries(key), 'prepare');
   const data = entries[0]?.val;
-  if (data?.type !== 'account') {
-    const message = `The fee payer ${feePayer.publicKey()} has no account on this network`;
-    throw new NilkeyError('fee_payer_unfunded', 'prepare', message);
-  }
-  return `${data.value.seqNum}`;
+  return data?.type === 'account' ? data.value : undefined;
 }
 
 /** Simulates a transaction. When it carries an authorization, the node checks that too. */
@@ -98,7 +103,7 @@ export function refusal(
 ) {
   const [message = ''] = error.split('\n');
   const contractError = contractErrorIn(events);
-  return new NilkeyError('refused_onchain', stage, message, { contractError, attempt });
+  return new NilkeyError('refused', stage, message, { contractError, attempt });
 }
 
 /** Simulates an operation from an account that need not exist, because nothing is sent. */
@@ -149,20 +154,26 @@ async function submit(node: rpc.Server, transaction: Transaction, attempt?: Rele
   throw new NilkeyError('confirm_timeout', 'submit', message, { txHash, attempt, cause });
 }
 
-/** Repeats a request that fails, because the contract refuses a second attempt of the same run. */
-async function ask<T>(
+export const ask = <T>(
   request: () => Promise<T>,
   stage: ReleaseStage,
   attempt?: ReleaseAttempt,
+): Promise<T> =>
+  repeat(request, (cause) => {
+    const message = `The RPC node does not answer: ${messageOf(cause)}`;
+    return new NilkeyError('rpc_unavailable', stage, message, { attempt, cause });
+  });
+
+/** Repeats a request that fails, because the contract refuses a second attempt of the same run. */
+export async function repeat<T>(
+  request: () => Promise<T>,
+  giveUp: (cause: unknown) => NilkeyError,
 ): Promise<T> {
   for (let tries = 1; ; tries++) {
     try {
       return await request();
     } catch (cause) {
-      if (tries === MAX_TRIES) {
-        const message = `The RPC node does not answer: ${messageOf(cause)}`;
-        throw new NilkeyError('rpc_unavailable', stage, message, { attempt, cause });
-      }
+      if (tries === MAX_TRIES) throw giveUp(cause);
       await sleep(tries * 1_000);
     }
   }
@@ -177,6 +188,6 @@ function contractErrorIn(events: xdr.DiagnosticEvent[]): number | undefined {
   return codes.at(-1);
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const messageOf = (cause: unknown) => (cause as Error | undefined)?.message ?? String(cause);

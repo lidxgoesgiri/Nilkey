@@ -1,3 +1,6 @@
+import { NilkeyError } from './errors.ts';
+import { messageOf } from './node.ts';
+
 /** Why a contract refused, in words for the person who has to act on it. */
 export interface ErrorExplanation {
   /** The name in the source of the contract. */
@@ -228,4 +231,13 @@ export function explainError(code: number): ErrorExplanation | undefined {
   if (!explanation) return undefined;
   const [name, title, fix] = explanation;
   return { name, title, fix };
+}
+
+/** Says what went wrong, and what to do about it when a known contract refused. */
+export function describeError(error: unknown): string {
+  const code = error instanceof NilkeyError ? error.contractError : undefined;
+  if (code === undefined) return messageOf(error);
+  const known = explainError(code);
+  if (!known) return `Refused by the contract with its error ${code}. ${messageOf(error)}`;
+  return `Refused by the contract: ${known.name} (${code}). ${known.title} ${known.fix}`;
 }

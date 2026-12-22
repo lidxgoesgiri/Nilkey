@@ -38,7 +38,7 @@ test('tells why the contract refuses a token', async () => {
 
 test('does not take a failure for a refusal', async () => {
   const broken = await run(() => refused());
-  expect(broken.error).toMatchObject({ code: 'refused_onchain', contractError: undefined });
+  expect(broken.error).toMatchObject({ code: 'refused', contractError: undefined });
 
   const down = await run(() => {
     throw new TypeError('fetch failed');

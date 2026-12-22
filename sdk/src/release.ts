@@ -2,7 +2,7 @@ import { type Keypair, Operation, type rpc } from '@stellar/stellar-sdk';
 import { authorizeRelease, type ReleaseAttempt, type TokenSource } from './authorize.ts';
 import { authorizationsFor, type ContractCall, unexpectedAuthorization } from './call.ts';
 import { NilkeyError } from './errors.ts';
-import { messageOf, payWith, SIGNATURE_LEDGERS, type TransactionReceipt } from './node.ts';
+import { messageOf, payWith, repeat, SIGNATURE_LEDGERS, type TransactionReceipt } from './node.ts';
 import { onlySigner } from './rule.ts';
 
 export interface ReleaseInput {
@@ -47,11 +47,11 @@ export async function release(input: ReleaseInput): Promise<ReleaseReceipt> {
 
 const orTokenUnavailable =
   (getToken: TokenSource): TokenSource =>
-  async (audience) => {
-    try {
-      return await getToken(audience);
-    } catch (cause) {
-      const message = `GitHub gave no token: ${messageOf(cause)}`;
-      throw new NilkeyError('token_unavailable', 'token', message, { cause });
-    }
-  };
+  (audience) =>
+    repeat(
+      () => getToken(audience),
+      (cause) => {
+        const message = `GitHub gave no token: ${messageOf(cause)}`;
+        return new NilkeyError('token_unavailable', 'token', message, { cause });
+      },
+    );
