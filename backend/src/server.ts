@@ -12,6 +12,7 @@ import { formats } from './platform/schemas.ts';
 import type { Services } from './platform/services.ts';
 import { releaseRoutes } from './releases/routes.ts';
 import { createCatchUp } from './releases/sync.ts';
+import { setupRoutes } from './setup/routes.ts';
 import { statusRoutes } from './status/routes.ts';
 
 export type { Services };
@@ -73,6 +74,7 @@ export function createServer(services: Services, options: FastifyServerOptions =
       api.register(keyRoutes, services);
       api.register(releaseRoutes, { ...services, catchUp });
       api.register(liveRoutes, { ...services, catchUp });
+      api.register(setupRoutes, services);
       api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: '/api/v1' },
