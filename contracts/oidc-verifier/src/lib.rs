@@ -8,6 +8,7 @@ mod base64url;
 mod error;
 mod identity;
 mod keys;
+mod rotation;
 mod rsa;
 #[cfg(test)]
 mod test;
@@ -21,6 +22,9 @@ use stellar_accounts::verifiers::Verifier;
 use error::VerifierError;
 use identity::Identity;
 pub use keys::IssuerKey;
+pub use rotation::{
+    KeySet, KeySetActivated, KeySetProposalCancelled, KeySetProposed, PendingKeySet,
+};
 
 /// A token was accepted. Anyone can call `verify`, so this event does not prove a release.
 #[contractevent]
@@ -38,13 +42,36 @@ pub struct OidcVerifier;
 #[contractimpl]
 impl OidcVerifier {
     /// Installs the signing keys of the issuer, sorted by `kid_hash`.
-    pub fn __constructor(e: &Env, keys: Vec<IssuerKey>) {
+    pub fn __constructor(
+        e: &Env,
+        keys: Vec<IssuerKey>,
+        _rotation: Option<Bytes>,
+        _activation_delay: u64,
+    ) {
         keys::install(e, &keys).unwrap_or_else(|error| panic_with_error!(e, error));
     }
 
     /// The signing keys that tokens are checked against.
-    pub fn key_set(e: &Env) -> Vec<IssuerKey> {
-        keys::all(e)
+    pub fn key_set(e: &Env) -> KeySet {
+        KeySet {
+            generation: 0,
+            keys: keys::all(e),
+            pending: None,
+            rotation: None,
+            activation_delay: 0,
+        }
+    }
+
+    pub fn propose_key_set(
+        _e: &Env,
+        _keys: Vec<IssuerKey>,
+        _token: Bytes,
+    ) -> Result<Option<u64>, VerifierError> {
+        Ok(None)
+    }
+
+    pub fn activate_key_set(_e: &Env) -> Result<u32, VerifierError> {
+        Ok(0)
     }
 }
 

@@ -1,5 +1,7 @@
 extern crate std;
 
+mod key_sets;
+
 use std::{format, fs, string::String, vec, vec::Vec};
 
 use serde::Deserialize;
@@ -13,10 +15,16 @@ use soroban_sdk::{
 };
 
 use crate::{
-    error::VerifierError,
-    keys::{self, DataKey, IssuerKey},
-    rsa, OidcVerifier, OidcVerifierClient, TokenAccepted,
+    error::VerifierError, keys::DataKey, rsa, IssuerKey, OidcVerifier, OidcVerifierClient,
+    TokenAccepted,
 };
+
+#[derive(Deserialize)]
+struct Vectors {
+    issuer_keys: Vec<Key>,
+    verify: Vec<Case>,
+    key_sets: key_sets::KeySets,
+}
 
 #[derive(Deserialize)]
 struct Key {
@@ -35,6 +43,10 @@ struct Case {
     token: Vec<String>,
 }
 
+fn vectors() -> Vectors {
+    serde_json::from_str(include_str!("../../../testdata/vectors.json")).unwrap()
+}
+
 fn unhex(text: &str) -> Vec<u8> {
     hex::decode(text).unwrap()
 }
@@ -49,12 +61,18 @@ fn test_env() -> Env {
     })
 }
 
-fn deploy<'a>(env: &Env, contract: impl Register, keys: &[Key]) -> OidcVerifierClient<'a> {
+fn issuer_keys(env: &Env, keys: &[Key]) -> soroban_sdk::Vec<IssuerKey> {
     let keys = keys.iter().map(|key| IssuerKey {
         kid_hash: BytesN::from_array(env, &array(&key.kid_hash)),
         modulus: BytesN::from_array(env, &array(&key.modulus)),
     });
-    let address = env.register(contract, (soroban_sdk::Vec::from_iter(env, keys),));
+    soroban_sdk::Vec::from_iter(env, keys)
+}
+
+/// A verifier whose keys never change.
+fn deploy<'a>(env: &Env, contract: impl Register, keys: &[Key]) -> OidcVerifierClient<'a> {
+    let keys = issuer_keys(env, keys);
+    let address = env.register(contract, (keys, None::<Bytes>, 0_u64));
     OidcVerifierClient::new(env, &address)
 }
 
@@ -86,13 +104,7 @@ fn refusal(client: &OidcVerifierClient, case: &Case) -> Option<u32> {
 // ---- Shared vectors ----
 
 fn check_vectors(contract: impl Register) {
-    #[derive(Deserialize)]
-    struct Vectors {
-        issuer_keys: Vec<Key>,
-        verify: Vec<Case>,
-    }
-    let vectors: Vectors =
-        serde_json::from_str(include_str!("../../../testdata/vectors.json")).unwrap();
+    let vectors = vectors();
     let env = test_env();
     let client = deploy(&env, contract, &vectors.issuer_keys);
 
@@ -259,7 +271,7 @@ fn accepts_exactly_the_valid_wycheproof_signatures() {
     }
 }
 
-// ---- Identities and keys ----
+// ---- Identities ----
 
 #[test]
 fn every_identity_is_its_own_canonical_key() {
@@ -278,65 +290,4 @@ fn every_identity_is_its_own_canonical_key() {
     assert_eq!(client.batch_canonicalize_key(&batch), batch);
     let refused = Err(Ok(VerifierError::InvalidIdentity.into()));
     assert_eq!(client.try_canonicalize_key(&too_short), refused);
-}
-
-#[test]
-fn lists_the_installed_keys() {
-    let env = test_env();
-    let keys = recording().issuer_keys;
-    let client = deploy(&env, OidcVerifier, &keys);
-
-    let installed: Vec<_> = client
-        .key_set()
-        .iter()
-        .map(|key| (key.kid_hash.to_array(), key.modulus.to_array()))
-        .collect();
-    let expected: Vec<_> = keys
-        .iter()
-        .map(|key| (array(&key.kid_hash), array(&key.modulus)))
-        .collect();
-    assert_eq!(installed, expected);
-}
-
-#[test]
-fn refuses_key_sets_that_are_not_sorted_rsa_2048_keys() {
-    let env = test_env();
-    let client = deploy(&env, OidcVerifier, &recording().issuer_keys);
-    let key = |kid: u8, first: u8, last: u8| {
-        let mut modulus = [1; 256];
-        (modulus[0], modulus[255]) = (first, last);
-        IssuerKey {
-            kid_hash: BytesN::from_array(&env, &[kid; 32]),
-            modulus: BytesN::from_array(&env, &modulus),
-        }
-    };
-    let install = |keys: Vec<IssuerKey>| {
-        let keys = soroban_sdk::Vec::from_iter(&env, keys);
-        env.as_contract(&client.address, || keys::install(&env, &keys))
-    };
-
-    assert_eq!(install(vec![key(1, 0x80, 1), key(2, 0xff, 3)]), Ok(()));
-    assert_eq!(
-        install((0..16).map(|kid| key(kid, 0x80, 1)).collect()),
-        Ok(())
-    );
-    for (name, keys) in [
-        ("no key", vec![]),
-        ("17 keys", (0..17).map(|kid| key(kid, 0x80, 1)).collect()),
-        ("a repeated key id", vec![key(1, 0x80, 1), key(1, 0x80, 1)]),
-        (
-            "key ids that go down",
-            vec![key(2, 0x80, 1), key(1, 0x80, 1)],
-        ),
-        ("a modulus of 2047 bits", vec![key(1, 0x7f, 1)]),
-        ("an even modulus", vec![key(1, 0x80, 2)]),
-    ] {
-        assert_eq!(install(keys), Err(VerifierError::InvalidKeySet), "{name}");
-    }
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #4030)")]
-fn does_not_deploy_without_keys() {
-    deploy(&test_env(), OidcVerifier, &[]);
 }

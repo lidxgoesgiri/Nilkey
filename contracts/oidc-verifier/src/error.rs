@@ -47,4 +47,14 @@ pub enum VerifierError {
     TokenExpired = 4020,
     /// The key set is empty, too large, not sorted, or holds a key that is not RSA-2048.
     InvalidKeySet = 4030,
+    /// The proposed set is active already, and no other set waits.
+    KeySetUnchanged = 4031,
+    /// A proposal with a token that is at least as new was accepted before.
+    StaleProposal = 4032,
+    /// There is no set to activate.
+    NoPendingKeySet = 4033,
+    /// The proposed set has to wait longer.
+    ActivationTooEarly = 4034,
+    /// The verifier was deployed without a rotation workflow, so its keys never change.
+    RotationDisabled = 4035,
 }

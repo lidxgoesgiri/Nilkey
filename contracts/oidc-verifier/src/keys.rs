@@ -13,7 +13,7 @@ const LIFETIME: u32 = 30 * DAY_IN_LEDGERS;
 
 /// One RSA key of the issuer. `kid_hash` is the SHA-256 of the key id in the token header.
 #[contracttype]
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IssuerKey {
     pub kid_hash: BytesN<32>,
     pub modulus: BytesN<256>,
