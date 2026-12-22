@@ -1,0 +1,52 @@
+# Gives the verifiers the signing keys that GitHub publishes. Nobody approves this by hand: a
+# verifier takes keys only with a token of rotate-keys.yml, at the commit it was deployed with.
+name: key-watch
+on: { workflow_dispatch: }
+permissions: {}
+concurrency: { group: key-watch, cancel-in-progress: false }
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    outputs:
+      verifier: ${{ steps.compare.outputs.verifier }}
+      rotation_verifier: ${{ steps.compare.outputs.rotation_verifier }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - id: compare
+        run: node scripts/key-watch.ts compare
+  # Two jobs instead of a matrix, because a matrix keeps the outputs of only one of its jobs.
+  attest_verifier:
+    needs: compare
+    if: needs.compare.outputs.verifier
+    permissions: { id-token: write }
+    uses: lidxgoesgiri/Nilkey/.github/workflows/rotate-keys.yml@ac20a5cc6a6f3d94faca245e59a8aa0113e47918
+    with:
+      network: testnet
+      verifier: ${{ fromJSON(needs.compare.outputs.verifier).id }}
+      generation: ${{ fromJSON(needs.compare.outputs.verifier).generation }}
+  attest_rotation_verifier:
+    needs: compare
+    if: needs.compare.outputs.rotation_verifier
+    permissions: { id-token: write }
+    uses: lidxgoesgiri/Nilkey/.github/workflows/rotate-keys.yml@ac20a5cc6a6f3d94faca245e59a8aa0113e47918
+    with:
+      network: testnet
+      verifier: ${{ fromJSON(needs.compare.outputs.rotation_verifier).id }}
+      generation: ${{ fromJSON(needs.compare.outputs.rotation_verifier).generation }}
+  submit:
+    needs: [attest_verifier, attest_rotation_verifier]
+    if: ${{ !cancelled() && contains(needs.*.result, 'success') }}
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node scripts/key-watch.ts submit
+        env:
+          NEEDS: ${{ toJSON(needs) }}
