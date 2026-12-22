@@ -15,6 +15,7 @@
     "lint": "biome ci .",
     "typecheck": "tsc -p .",
     "test": "vitest run",
+    "demo": "node scripts/demo.ts",
     "dev": "node --env-file-if-exists=.env backend/src/dev.ts",
     "deploy": "node --env-file-if-exists=.env scripts/deploy.ts",
     "verify:deployment": "node scripts/verify-deployment.ts",
