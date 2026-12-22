@@ -30,10 +30,24 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: '#1433d6' };
 
+// For the page of a wrong address: Next.js loads a whole document when someone leaves it.
+// Chrome drops the transition when this rule arrives with a style sheet, so it is in the page itself.
+const CHANGE =
+  '@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }';
+
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     // The landing page notes on <html> that its opening has already played, before React starts.
-    <html lang="en" className={`${archivo.variable} ${mono.variable}`} suppressHydrationWarning>
+    // The name: without it React lets only the ticket and the bar move when the page changes.
+    <html
+      lang="en"
+      className={`${archivo.variable} ${mono.variable}`}
+      style={{ viewTransitionName: 'root' }}
+      suppressHydrationWarning
+    >
+      <head>
+        <style>{CHANGE}</style>
+      </head>
       <body>
         {children}
         <TicketGoesAlong />

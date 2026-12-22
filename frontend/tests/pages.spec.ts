@@ -34,3 +34,23 @@ for (const path of PAGES) {
     }
   });
 }
+
+test('a shared link shows the picture, and the tab shows the icon', async ({ request }) => {
+  for (const path of PAGES) {
+    const html = await (await request.get(path)).text();
+    const meta = (name: string) =>
+      html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)"`))?.[1];
+    expect(meta('og:image:width'), path).toBe('1200');
+    expect(meta('og:image:alt'), path).toContain('Upgrade your contract without a stored key.');
+    expect(meta('twitter:card'), path).toBe('summary_large_image');
+    const icon = html.match(/<link rel="icon" href="([^"]+)"/)?.[1];
+    for (const [address = '', type] of [
+      [meta('og:image'), 'image/png'],
+      [icon, 'image/x-icon'],
+    ] as const) {
+      const { pathname, search } = new URL(address, 'http://site');
+      const file = await request.get(pathname + search);
+      expect([file.status(), file.headers()['content-type']], address).toEqual([200, type]);
+    }
+  }
+});
