@@ -9,6 +9,7 @@ import { xdr } from '@stellar/stellar-sdk';
 import { runScenario } from '../backend/src/attacks/run.ts';
 import { scenarios } from '../backend/src/attacks/scenarios.ts';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
+import { ask } from '../sdk/src/node.ts';
 import release from '../testdata/releases/github.json' with { type: 'json' };
 import { type KeySet, node, passphrase, read } from './testnet.ts';
 
@@ -50,7 +51,7 @@ const meaning: Record<keyof typeof checks, string> = {
 for (const [check, passed] of Object.entries(checks)) {
   report(passed, check, meaning[check as keyof typeof checks]);
 }
-const found = await node.getTransaction(release.tx_hash);
+const found = await ask(() => node.getTransaction(release.tx_hash), 'prepare');
 if (found.status === 'NOT_FOUND') {
   console.log(
     `       transaction                 The node forgets after 7 days. See the explorer.`,
