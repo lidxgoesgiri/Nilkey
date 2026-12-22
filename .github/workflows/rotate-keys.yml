@@ -1,0 +1,85 @@
+# Proposes GitHub's current signing keys to a verifier contract.
+#
+# The contract accepts proposals only from this file at one commit, which was fixed when it was
+# deployed. A change here has no effect on contracts that exist. Always call it by that full commit.
+name: rotate-keys
+on:
+  workflow_call:
+    inputs:
+      network: { type: string, required: true, description: testnet or mainnet }
+      verifier: { type: string, required: true, description: Address of the verifier contract }
+      generation: { type: string, required: true, description: Number of its active key set }
+    outputs:
+      keys: { value: "${{ jobs.attest.outputs.keys }}", description: The proposed keys as JSON }
+      token: { value: "${{ jobs.attest.outputs.token }}", description: The token for them in hex }
+permissions: {}
+jobs:
+  attest:
+    runs-on: ubuntu-latest
+    environment: key-rotation
+    permissions: { id-token: write }
+    outputs:
+      keys: ${{ steps.attest.outputs.keys }}
+      token: ${{ steps.attest.outputs.token }}
+    steps:
+      # Whoever controls this step controls the keys, so it runs no action and installs nothing.
+      - id: attest
+        shell: node {0}
+        env:
+          NETWORK: ${{ inputs.network }}
+          VERIFIER: ${{ inputs.verifier }}
+          GENERATION: ${{ inputs.generation }}
+        run: |
+          const { createHash } = require('node:crypto');
+          const { appendFileSync } = require('node:fs');
+
+          const env = process.env;
+          const sha256 = (data) => createHash('sha256').update(data).digest();
+
+          async function getJson(url, headers) {
+            const answer = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
+            if (!answer.ok) throw new Error(`${new URL(url).host} answered ${answer.status}`);
+            return answer.json();
+          }
+
+          async function main() {
+            const passphrases = new Map([
+              ['testnet', 'Test SDF Network ; September 2015'],
+              ['mainnet', 'Public Global Stellar Network ; September 2015'],
+            ]);
+            const passphrase = passphrases.get(env.NETWORK);
+            if (!passphrase) throw new Error('network must be testnet or mainnet');
+            if (!/^C[A-Z2-7]{55}$/.test(env.VERIFIER)) throw new Error('verifier is not a contract');
+            if (!/^[0-9]{1,9}$/.test(env.GENERATION)) throw new Error('generation is not a number');
+
+            const issuer = 'https://token.actions.githubusercontent.com';
+            const published = await getJson(`${issuer}/.well-known/jwks`);
+            // Other kinds of keys are left out. They must not stop the rotation of the usable ones.
+            const isText = (value) => typeof value === 'string';
+            const usable = published.keys
+              .filter(({ kty, e, kid, n }) => kty === 'RSA' && e === 'AQAB' && isText(kid) && isText(n))
+              .map(({ kid, n }) => [sha256(kid).toString('hex'), Buffer.from(n, 'base64url')])
+              .filter(([, n]) => n.length === 256 && n[0] >= 0x80 && n[255] % 2 === 1)
+              .map(([kidHash, n]) => [kidHash, n.toString('hex')]);
+            const keys = [...new Map(usable)].sort(([a], [b]) => (a < b ? -1 : 1));
+            if (keys.length === 0 || keys.length > 16) throw new Error(`${keys.length} usable keys`);
+
+            const numbers = Buffer.alloc(8);
+            numbers.writeUInt32BE(Number(env.GENERATION));
+            numbers.writeUInt32BE(keys.length, 4);
+            const list = Buffer.from(keys.flat().join(''), 'hex');
+            const hash = sha256(
+              Buffer.concat([sha256(passphrase), Buffer.from(env.VERIFIER), numbers, list]),
+            ).toString('hex');
+
+            const { value } = await getJson(
+              `${env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=nilkey:keys:v1:${hash}`,
+              { authorization: `Bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+            );
+            const proposal = keys.map(([kid_hash, modulus]) => ({ kid_hash, modulus }));
+            // GitHub drops an output that shows a token as it is.
+            const token = Buffer.from(value).toString('hex');
+            appendFileSync(env.GITHUB_OUTPUT, `keys=${JSON.stringify(proposal)}\ntoken=${token}\n`);
+            console.log(`Requested a token for ${keys.length} keys with the hash ${hash}`);
+          }
+          main();

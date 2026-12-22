@@ -8,6 +8,7 @@ mod base64url;
 mod error;
 mod identity;
 mod keys;
+mod rotation;
 mod rsa;
 #[cfg(test)]
 mod test;
@@ -21,6 +22,9 @@ use stellar_accounts::verifiers::Verifier;
 use error::VerifierError;
 use identity::Identity;
 pub use keys::IssuerKey;
+pub use rotation::{
+    KeySet, KeySetActivated, KeySetProposalCancelled, KeySetProposed, PendingKeySet,
+};
 
 /// A token was accepted. Anyone can call `verify`, so this event does not prove a release.
 #[contractevent]
@@ -37,14 +41,39 @@ pub struct OidcVerifier;
 
 #[contractimpl]
 impl OidcVerifier {
-    /// Installs the signing keys of the issuer, sorted by `kid_hash`.
-    pub fn __constructor(e: &Env, keys: Vec<IssuerKey>) {
-        keys::install(e, &keys).unwrap_or_else(|error| panic_with_error!(e, error));
+    /// Starts with these signing keys, sorted by `kid_hash`. Only runs with the identity
+    /// `rotation` can propose other keys, and those wait `activation_delay` seconds.
+    pub fn __constructor(
+        e: &Env,
+        keys: Vec<IssuerKey>,
+        rotation: Option<Bytes>,
+        activation_delay: u64,
+    ) {
+        keys::validate(&keys)
+            .and_then(|()| rotation::configure(e, rotation, activation_delay))
+            .unwrap_or_else(|error| panic_with_error!(e, error));
+        keys::activate(e, &keys);
     }
 
-    /// The signing keys that tokens are checked against.
-    pub fn key_set(e: &Env) -> Vec<IssuerKey> {
-        keys::all(e)
+    /// The signing keys that tokens are checked against, and how they can change.
+    pub fn key_set(e: &Env) -> KeySet {
+        rotation::describe(e)
+    }
+
+    /// Proposes the keys that the issuer publishes now, with a token that the rotation workflow
+    /// requested for them. Anyone can send it. Returns when the set can become active. Proposing
+    /// the active set withdraws the waiting one and returns nothing.
+    pub fn propose_key_set(
+        e: &Env,
+        keys: Vec<IssuerKey>,
+        token: Bytes,
+    ) -> Result<Option<u64>, VerifierError> {
+        rotation::propose(e, keys, &token)
+    }
+
+    /// Activates the waiting set once its wait is over, and returns its number. Anyone can call it.
+    pub fn activate_key_set(e: &Env) -> Result<u32, VerifierError> {
+        rotation::activate(e)
     }
 }
 
@@ -81,7 +110,7 @@ fn check(
 ) -> Result<TokenAccepted, VerifierError> {
     let hash: BytesN<32> = hash.try_into().map_err(|_| VerifierError::InvalidHash)?;
     let identity = Identity::decode(key_data)?;
-    let run = token::check(e, &hash.to_array(), &identity, sig_data)?;
+    let run = token::check(e, token::RELEASE, &hash.to_array(), &identity, sig_data)?;
     Ok(TokenAccepted {
         repository_id: identity.repository_id,
         run_id: run.id,
