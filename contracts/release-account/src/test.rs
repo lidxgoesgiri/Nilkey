@@ -139,7 +139,8 @@ impl World {
         });
         let keys = soroban_sdk::Vec::from_iter(&env, keys);
         let verifier = Address::from_str(&env, &release.verifier);
-        env.register_at(&verifier, compiled("oidc_verifier").as_slice(), (keys,));
+        let args = (keys, None::<Bytes>, 0_u64);
+        env.register_at(&verifier, compiled("oidc_verifier").as_slice(), args);
         let new_wasm = unhex(&release.wasm);
         Self {
             owner: env.register(Owner, ()),
