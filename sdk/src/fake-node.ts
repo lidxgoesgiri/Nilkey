@@ -66,7 +66,7 @@ export async function against<T>(
   action: (node: rpc.Server) => Promise<T>,
   elsewhere?: (url: URL, init?: RequestInit) => Response,
 ) {
-  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     if (elsewhere && url.origin !== NODE_URL) return elsewhere(url, init);
     const { method, params } = JSON.parse(`${init?.body}`);
@@ -78,6 +78,7 @@ export async function against<T>(
     requests.push(request);
     return Response.json({ result: { ...healthy, ...answers }[request.method]() });
   });
+  vi.stubGlobal('fetch', fetch);
   const outcome = action(new rpc.Server(NODE_URL)).then(
     (receipt) => ({ receipt, error: undefined }),
     (error) => ({ receipt: undefined, error }),

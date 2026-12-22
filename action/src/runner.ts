@@ -19,6 +19,7 @@ export function tokenSource(env: Runner): TokenSource {
   return async (audience) => {
     const answer = await fetch(`${url}&audience=${encodeURIComponent(audience)}`, {
       headers: { authorization: `Bearer ${secret}` },
+      signal: AbortSignal.timeout(10_000),
     });
     if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
     const { value } = (await answer.json()) as { value: string };

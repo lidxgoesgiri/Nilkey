@@ -121,6 +121,14 @@ test('releases a wasm and leaves the evidence', async () => {
   expect(request?.headers.get('authorization')).toBe('Bearer request-token');
 });
 
+test('waits for no answer longer than ten seconds, because a token lives for five minutes', async () => {
+  const limit = vi.spyOn(AbortSignal, 'timeout');
+  await start();
+  const requests = vi.mocked(fetch).mock.calls;
+  expect(requests.filter(([, init]) => !init?.signal)).toEqual([]);
+  expect(limit.mock.calls).toEqual(requests.map(() => [10_000]));
+});
+
 test('keeps the token out of the log', async () => {
   await start();
   expect(log).toContain(`::add-mask::${jwt}`);

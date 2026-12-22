@@ -76,7 +76,11 @@ export function readInputs(env: NodeJS.ProcessEnv): Inputs {
     ),
     contract: input('contract', 'the address of a contract (C…)', contractId),
     call: input('call', CALLS.join(' or '), (text) => CALLS.find((call) => call === text) ?? false),
-    node: input('rpc-url', 'the https address of a node', (url) => new rpc.Server(url || rpcUrl)),
+    node: input(
+      'rpc-url',
+      'the https address of a node',
+      (url) => new rpc.Server(url || rpcUrl, { timeout: 10_000 }),
+    ),
     feePayer: input('fee-secret', 'the secret key of an account (S…)', (secret) =>
       secret || network === 'mainnet' ? Keypair.fromSecret(secret) : undefined,
     ),

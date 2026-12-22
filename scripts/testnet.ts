@@ -3,7 +3,8 @@ import { type ContractCall, encodeIdentity, readContract } from '@nilkey/sdk';
 import { Address, hash, Networks, rpc } from '@stellar/stellar-sdk';
 
 export const passphrase = Networks.TESTNET;
-export const node = new rpc.Server('https://soroban-testnet.stellar.org');
+// Most answers come within a second. The SDK repeats a request that gets none.
+export const node = new rpc.Server('https://soroban-testnet.stellar.org', { timeout: 5_000 });
 /** What `deploy.ts` deployed. Everything that needs an address reads it from here. */
 export const DEPLOYMENT = 'contracts/deployments/testnet.json';
 export const LEDGERS_PER_DAY = 17_280;
