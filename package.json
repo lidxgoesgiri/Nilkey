@@ -8,6 +8,7 @@
   },
   "workspaces": [
     "sdk",
+    "action",
     "backend"
   ],
   "scripts": {

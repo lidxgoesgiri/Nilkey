@@ -1,0 +1,64 @@
+import { describeError, type NilkeyError, type ReleaseReceipt } from '@nilkey/sdk';
+import type { ActionError, Inputs } from './inputs.ts';
+
+/** What a run did. All of it is missing when the contract had the wasm already. */
+export interface Outcome {
+  release?: Partial<ReleaseReceipt> | undefined;
+  error?: unknown;
+}
+
+export type Evidence = ReturnType<typeof evidenceOf>;
+
+/** Everything that someone needs to check the run, whether it released anything or not. */
+export function evidenceOf(inputs: Inputs | undefined, { release, error }: Outcome) {
+  const failure = error as Partial<NilkeyError> | ActionError | undefined;
+  const { txHash, attempt } = (failure ?? {}) as Partial<NilkeyError>;
+  const { digest, identity, token } = release ?? attempt ?? {};
+  // In parts, so that nobody takes it for a leaked secret. It can approve nothing but this call.
+  const [header, payload, signature] = token?.split('.') ?? [];
+  return {
+    network: inputs?.network,
+    account: inputs?.account,
+    rule_id: inputs?.ruleId,
+    contract: inputs?.contract,
+    call: inputs?.call,
+    wasm_hash: hex(inputs?.wasmHash),
+    tx_hash: release?.txHash ?? txHash,
+    ledger: release?.ledger,
+    fee: release?.fee?.toString(),
+    instructions: release?.instructions,
+    digest: hex(digest),
+    identity: hex(identity),
+    token: token && { header, payload, signature },
+    error: failure && describe(failure),
+  };
+}
+
+const describe = (error: Partial<NilkeyError> | ActionError) => ({
+  code: error.code ?? 'unexpected',
+  stage: 'stage' in error ? error.stage : undefined,
+  contract_error: 'contractError' in error ? error.contractError : undefined,
+  message: describeError(error),
+});
+
+const hex = (bytes: Uint8Array | undefined) => bytes && Buffer.from(bytes).toString('hex');
+
+/** The page of the run shows this. */
+export function summaryOf(evidence: Evidence): string {
+  const { network, account, rule_id, contract, wasm_hash, tx_hash, ledger, fee, error } = evidence;
+  if (error) return `### Not released\n\n${error.message}\n`;
+
+  const explorer = `https://stellar.expert/explorer/${network === 'mainnet' ? 'public' : network}`;
+  const target = `[\`${contract}\`](${explorer}/contract/${contract})`;
+  if (!tx_hash) return `### Nothing to release\n\n${target} already runs \`${wasm_hash}\`.\n`;
+  return `### Released
+
+| | |
+| --- | --- |
+| Contract | ${target} |
+| Wasm | \`${wasm_hash}\` |
+| Transaction | [\`${tx_hash}\`](${explorer}/tx/${tx_hash}) in ledger ${ledger} |
+| Signed by | this run, for rule ${rule_id} of [\`${account}\`](${explorer}/contract/${account}) |
+| Fee | ${Number(fee) / 10_000_000} XLM |
+`;
+}

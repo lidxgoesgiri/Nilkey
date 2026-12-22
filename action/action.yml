@@ -1,0 +1,46 @@
+name: Nilkey release
+description: Upgrade a Stellar contract from a workflow run. The run signs, so there is no deploy key.
+inputs:
+  network:
+    description: testnet or mainnet
+    required: true
+  account:
+    description: The release account that is the admin of the contract (C…)
+    required: true
+  rule-id:
+    description: The rule of the account that lets this workflow release
+    required: true
+  contract:
+    description: The contract to upgrade (C…)
+    required: true
+  wasm:
+    description: The path of the new wasm
+    required: true
+  wasm-sha256:
+    description: The SHA-256 of the wasm, computed by the job that built it
+    required: true
+  call:
+    description: >-
+      `upgrade` when the contract has `upgrade(new_wasm_hash, operator)`, `upgrade-hash-only` when it
+      has `upgrade(new_wasm_hash)`
+    default: upgrade
+  rpc-url:
+    description: The node to use. Required on mainnet.
+  fee-secret:
+    description: >-
+      The secret key of an account that pays the fees. It needs no rights over the contract. Required
+      on mainnet. On testnet the action makes an account of its own.
+outputs:
+  tx-hash:
+    description: The transaction that upgraded the contract. Empty when there was nothing to do.
+  ledger:
+    description: The ledger that includes the transaction
+  wasm-hash:
+    description: The SHA-256 of the wasm
+  digest:
+    description: The hash that the token of the run approved
+  evidence-path:
+    description: A JSON file with everything needed to check the release, also when it was refused
+runs:
+  using: node24
+  main: dist/index.js

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { Address, hash, type rpc, xdr } from '@stellar/stellar-sdk';
 import { expect, test, vi } from 'vitest';
 import { NilkeyError } from './errors.ts';
@@ -21,16 +20,10 @@ import {
   sentTransactions,
   simulated,
 } from './fake-node.ts';
+import { accepting, authorization, identity, jwt, vector, workflow } from './fake-release.ts';
 import { release } from './release.ts';
 
-// The contract tests accept this authorization.
-const { release: vector } = JSON.parse(
-  readFileSync(new URL('../../testdata/vectors.json', import.meta.url), 'utf8'),
-);
-const { unsigned, token, signed } = vector.authorizations[1];
-
-const identity = Buffer.from(vector.identity, 'hex');
-const jwt = token.join('.');
+const { token, signed } = vector.authorizations[1];
 const call = {
   contract: vector.target,
   function: 'upgrade',
@@ -40,17 +33,10 @@ const call = {
   ],
 };
 
-const { scvSymbol, scvVec, scvBytes } = xdr.ScVal;
-const workflow = scvVec([scvSymbol('External'), address(vector.verifier), scvBytes(identity)]);
-const authorization = () => xdr.SorobanAuthorizationEntry.fromXdr(unsigned, 'hex');
-
-const healthy = {
-  rule: (): unknown => simulated(rule(workflow)),
-  record: (): unknown => simulated(xdr.ScVal.scvVoid(), [authorization()]),
-};
+const { scvSymbol, scvVec } = xdr.ScVal;
 
 const run = (node: Partial<FakeNode> = {}, getToken = async (_audience: string) => jwt) =>
-  against({ ...healthy, ...node }, vector.network_passphrase, (server: rpc.Server) =>
+  against({ ...accepting, ...node }, vector.network_passphrase, (server: rpc.Server) =>
     release({
       rpc: server,
       passphrase: vector.network_passphrase,
@@ -137,7 +123,7 @@ test('stops before asking for a token when the rule cannot be used', async () =>
   const getToken = vi.fn(async () => jwt);
   const revoked = refused(xdr.ScError.sceContract(3000));
   expect((await run({ rule: () => revoked }, getToken)).error).toMatchObject({
-    code: 'refused_onchain',
+    code: 'refused',
     stage: 'prepare',
     contractError: 3000,
   });
@@ -165,6 +151,15 @@ test('tells that GitHub gave no token', async () => {
   expect(count('send')).toBe(0);
 });
 
+test('asks GitHub again when it does not answer', async () => {
+  const getToken = vi
+    .fn(async () => jwt)
+    .mockRejectedValueOnce(new Error('HTTP 503'))
+    .mockRejectedValueOnce(new Error('HTTP 503'));
+  expect((await run({}, getToken)).receipt).toMatchObject({ token: jwt });
+  expect(getToken).toHaveBeenCalledTimes(3);
+});
+
 test('reports the code of the contract that refuses the token', async () => {
   const { sceContract, sceAuth } = xdr.ScError;
   const invalidAction = xdr.ScErrorCode.scecInvalidAction;
@@ -172,7 +167,7 @@ test('reports the code of the contract that refuses the token', async () => {
   const errors = [sceContract(7), sceContract(4017), sceAuth(invalidAction)];
   const { error } = await run({ enforce: () => refused(...errors) });
   expect(error).toMatchObject({
-    code: 'refused_onchain',
+    code: 'refused',
     stage: 'authorize',
     contractError: 4017,
     attempt: { token: jwt, identity: new Uint8Array(identity) },
@@ -182,7 +177,7 @@ test('reports the code of the contract that refuses the token', async () => {
 
 test('shows the message of the host when no contract gave a code', async () => {
   const { error } = await run({ enforce: () => refused() });
-  expect(error).toMatchObject({ code: 'refused_onchain', contractError: undefined });
+  expect(error).toMatchObject({ code: 'refused', contractError: undefined });
   expect(error.message).toBe('HostError: Error(Auth, InvalidAction)');
 });
 
@@ -265,7 +260,7 @@ test('survives a node that fails now and then', async () => {
       return answer();
     };
   const node = Object.fromEntries(
-    Object.entries(allAnswers(healthy)).map(([method, answer]) => [method, flaky(answer)]),
+    Object.entries(allAnswers(accepting)).map(([method, answer]) => [method, flaky(answer)]),
   );
   expect((await run(node)).receipt).toMatchObject({ ledger: 1234 });
 });

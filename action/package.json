@@ -1,0 +1,17 @@
+{
+  "name": "@nilkey/action",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/index.js"
+  },
+  "dependencies": {
+    "@nilkey/sdk": "0.1.0",
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

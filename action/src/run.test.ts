@@ -1,0 +1,285 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { hash, Networks, xdr } from '@stellar/stellar-sdk';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  against,
+  allAnswers,
+  count,
+  type FakeNode,
+  feePayer,
+  INSTRUCTIONS,
+  included,
+  instance,
+  missing,
+  NODE_URL,
+  nothing,
+  refused,
+  sentTransactions,
+} from '../../sdk/src/fake-node.ts';
+import { accepting, jwt, vector } from '../../sdk/src/fake-release.ts';
+import { run } from './run.ts';
+
+const wasm = Buffer.from(vector.wasm, 'hex');
+const wasmHash = hash(wasm);
+const wasmHex = Buffer.from(wasmHash).toString('hex');
+const [header, payload, signature] = jwt.split('.');
+const digest = JSON.parse(Buffer.from(payload ?? '', 'base64url').toString()).aud.slice(-64);
+
+let folder: string;
+let log: string[];
+/** The requests that did not go to the node. */
+let others: { url: URL; headers: Headers }[];
+let tokenAnswer: () => Response;
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'nilkey-'));
+  writeFileSync(join(folder, 'contract.wasm'), wasm);
+  log = [];
+  others = [];
+  tokenAnswer = () => Response.json({ value: jwt });
+  vi.spyOn(console, 'log').mockImplementation((line) => log.push(line));
+});
+afterEach(() => vi.restoreAllMocks());
+
+const read = (file: string) => readFileSync(join(folder, file), 'utf8');
+const evidence = () => JSON.parse(read('nilkey-evidence.json'));
+
+const inputs = {
+  INPUT_NETWORK: 'testnet',
+  INPUT_ACCOUNT: vector.account,
+  'INPUT_RULE-ID': `${vector.rule_id}`,
+  INPUT_CONTRACT: vector.target,
+  INPUT_WASM: 'contract.wasm',
+  'INPUT_WASM-SHA256': wasmHex,
+  INPUT_CALL: 'upgrade',
+  'INPUT_RPC-URL': NODE_URL,
+  'INPUT_FEE-SECRET': '',
+};
+const oldWasm = () => instance(vector.target, hash('the old wasm'));
+const newWasm = () => instance(vector.target, wasmHash);
+/** The first transaction uploads the wasm, the second one is the release. */
+const upgraded = () => (count('send') < 2 ? oldWasm() : newWasm());
+
+async function start(env: Record<string, string> = {}, node: Partial<FakeNode> = {}) {
+  const runner = {
+    GITHUB_WORKSPACE: folder,
+    GITHUB_OUTPUT: join(folder, 'output'),
+    GITHUB_STEP_SUMMARY: join(folder, 'summary'),
+    ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.test/?api-version=2.0',
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-token',
+  };
+  const answers = { ...accepting, instance: upgraded, ...node };
+  const { receipt, error } = await against(
+    answers,
+    Networks.TESTNET,
+    () => run({ ...runner, ...inputs, ...env }),
+    (url, init) => {
+      others.push({ url, headers: new Headers(init?.headers) });
+      return tokenAnswer();
+    },
+  );
+  if (error) throw error;
+  return receipt;
+}
+const requestsTo = (host: string) => others.filter(({ url }) => url.host === host);
+
+test('releases a wasm and leaves the evidence', async () => {
+  expect(await start()).toBe(true);
+
+  const [, release] = sentTransactions();
+  const txHash = Buffer.from(release?.hash() ?? '').toString('hex');
+  expect(evidence()).toEqual({
+    network: 'testnet',
+    account: vector.account,
+    rule_id: vector.rule_id,
+    contract: vector.target,
+    call: 'upgrade',
+    wasm_hash: wasmHex,
+    tx_hash: txHash,
+    ledger: 1234,
+    fee: '4321000',
+    instructions: INSTRUCTIONS,
+    digest,
+    identity: vector.identity,
+    token: { header, payload, signature },
+  });
+  expect(read('output').split('\n')).toEqual([
+    'evidence-path=nilkey-evidence.json',
+    `wasm-hash=${wasmHex}`,
+    `digest=${digest}`,
+    `tx-hash=${txHash}`,
+    'ledger=1234',
+    '',
+  ]);
+  expect(read('summary')).toContain(`https://stellar.expert/explorer/testnet/tx/${txHash}`);
+
+  const [request, ...more] = requestsTo('token.test');
+  expect(more).toEqual([]);
+  expect(request?.url.searchParams.get('api-version')).toBe('2.0');
+  expect(request?.url.searchParams.get('audience')).toBe(`nilkey:release:v1:${digest}`);
+  expect(request?.headers.get('authorization')).toBe('Bearer request-token');
+});
+
+test('keeps the token out of the log', async () => {
+  await start();
+  expect(log).toContain(`::add-mask::${jwt}`);
+  const rest = log.filter((line) => !line.startsWith('::add-mask::')).join('\n');
+  expect(rest).not.toContain(signature);
+});
+
+test('calls an upgrade function that takes only the hash', async () => {
+  // The recorded authorization is for the other kind of upgrade, so this stops before the token.
+  expect(await start({ INPUT_CALL: 'upgrade-hash-only' })).toBe(false);
+  expect(evidence()).toMatchObject({
+    call: 'upgrade-hash-only',
+    error: { code: 'unexpected_authorization', stage: 'prepare' },
+  });
+  expect(requestsTo('token.test')).toEqual([]);
+});
+
+test.each([
+  ['INPUT_NETWORK', 'futurenet', 'network'],
+  ['INPUT_ACCOUNT', '', 'account'],
+  ['INPUT_ACCOUNT', feePayer.publicKey(), 'account'],
+  ['INPUT_RULE-ID', '0', 'rule-id'],
+  ['INPUT_RULE-ID', '1.5', 'rule-id'],
+  ['INPUT_CONTRACT', 'CABC', 'contract'],
+  ['INPUT_WASM', 'missing.wasm', 'wasm'],
+  ['INPUT_WASM-SHA256', '', 'wasm-sha256'],
+  ['INPUT_WASM-SHA256', '00'.repeat(32), 'wasm-sha256'],
+  ['INPUT_CALL', 'set_admin', 'call'],
+  ['INPUT_RPC-URL', 'node', 'rpc-url'],
+  ['INPUT_FEE-SECRET', 'SECRET', 'fee-secret'],
+])('stops when %s is "%s"', async (name, value, input) => {
+  expect(await start({ [name]: value })).toBe(false);
+  expect(evidence().error).toMatchObject({ code: 'invalid_input' });
+  expect(evidence().error.message).toContain(`\`${input}\``);
+  expect(log.join('\n')).toContain('::error');
+  expect(others).toEqual([]);
+  expect(count('instance')).toBe(0);
+});
+
+test('never shows a secret that it cannot read', async () => {
+  await start({ 'INPUT_FEE-SECRET': 'SECRET' });
+  expect([...log, read('summary'), read('nilkey-evidence.json')].join('\n')).not.toContain(
+    'SECRET',
+  );
+});
+
+test('needs a node and a fee payer on mainnet', async () => {
+  await start({ INPUT_NETWORK: 'mainnet', 'INPUT_RPC-URL': '' });
+  expect(evidence().error.message).toContain('`rpc-url`');
+  await start({ INPUT_NETWORK: 'mainnet' });
+  expect(evidence().error.message).toContain('`fee-secret`');
+  expect(others).toEqual([]);
+});
+
+test('has nothing to do when the contract runs the wasm already', async () => {
+  expect(await start({}, { instance: newWasm })).toBe(true);
+  expect(others).toEqual([]);
+  expect(count('send')).toBe(0);
+  expect(read('output')).toContain(`wasm-hash=${wasmHex}`);
+  expect(read('output')).not.toContain('tx-hash');
+  expect(read('summary')).toContain('already runs');
+});
+
+test('explains a refusal, and keeps the token that was refused', async () => {
+  const rerun = () => refused(xdr.ScError.sceContract(4017));
+  expect(await start({}, { enforce: rerun, instance: oldWasm })).toBe(false);
+
+  const message =
+    'Refused by the contract: RerunNotAllowed (4017). This contract accepts only first attempts. ' +
+    'Start a new run instead of re-running.';
+  expect(log).toContain(`::error title=Not released::${message}`);
+  expect(read('summary')).toContain(message);
+  expect(evidence()).toMatchObject({
+    digest,
+    identity: vector.identity,
+    token: { header, payload, signature },
+    error: { code: 'refused', stage: 'authorize', contract_error: 4017, message },
+  });
+  expect(read('output')).toContain(`digest=${digest}`);
+  expect(read('output')).not.toContain('tx-hash');
+  // Nothing was sent, so there is no change to wait for.
+  expect(count('instance')).toBe(1);
+});
+
+test('is content when someone else sent the authorization first', async () => {
+  const failed = () => (count('send') < 2 ? included('SUCCESS') : included('FAILED'));
+  expect(await start({}, { find: failed })).toBe(true);
+  expect(evidence()).toMatchObject({ digest, token: { header, payload, signature } });
+  expect(evidence()).not.toHaveProperty('error');
+  expect(evidence()).not.toHaveProperty('tx_hash');
+  expect(read('summary')).toContain('already runs');
+});
+
+test('tells what became of a transaction that did not make it', async () => {
+  const late = () => (count('send') < 2 ? included('SUCCESS') : missing());
+  expect(await start({}, { find: late, instance: oldWasm })).toBe(false);
+  expect(evidence()).toMatchObject({
+    tx_hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+    error: { code: 'submit_failed', stage: 'submit' },
+  });
+});
+
+test('waits for a node that lags behind', async () => {
+  const lagging = () => (count('instance') < 5 ? oldWasm() : newWasm());
+  expect(await start({}, { instance: lagging })).toBe(true);
+  expect(evidence()).toMatchObject({ ledger: 1234 });
+});
+
+test('fails when the contract accepts the call but keeps its wasm', async () => {
+  expect(await start({}, { instance: oldWasm })).toBe(false);
+  expect(evidence()).toMatchObject({ ledger: 1234, error: { code: 'state_mismatch' } });
+});
+
+test('keeps the reason when the node goes down after the release was sent', async () => {
+  const isDown = () => count('send') === 2;
+  const down = () => {
+    throw new TypeError('fetch failed');
+  };
+  const answers = {
+    find: () => (isDown() ? down() : included('SUCCESS')),
+    instance: () => (isDown() ? down() : oldWasm()),
+  };
+  expect(await start({}, answers)).toBe(false);
+  expect(evidence()).toMatchObject({
+    tx_hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+    error: { code: 'confirm_timeout', stage: 'submit' },
+  });
+});
+
+test('stops before it spends anything when there is no such contract', async () => {
+  expect(await start({}, { instance: nothing })).toBe(false);
+  expect(evidence().error.message).toContain(`testnet has no contract ${vector.target}`);
+  expect(others).toEqual([]);
+});
+
+test('stops before it spends anything when the job may not ask for tokens', async () => {
+  expect(await start({ ACTIONS_ID_TOKEN_REQUEST_URL: '' })).toBe(false);
+  expect(evidence().error).toMatchObject({ code: 'token_unavailable', stage: 'prepare' });
+  expect(evidence().error.message).toContain('id-token: write');
+  expect(others).toEqual([]);
+});
+
+test('tells how GitHub refused to give a token', async () => {
+  tokenAnswer = () => new Response('', { status: 503 });
+  expect(await start()).toBe(false);
+  expect(evidence().error).toMatchObject({ code: 'token_unavailable', stage: 'token' });
+  expect(evidence().error.message).toContain('HTTP 503');
+  expect(requestsTo('token.test')).toHaveLength(3);
+});
+
+test('pays with a new account on testnet', async () => {
+  const late = () => (count('account') < 3 ? nothing() : allAnswers({}).account());
+  expect(await start({}, { account: late })).toBe(true);
+  expect(requestsTo('friendbot.stellar.org')).toHaveLength(3);
+  expect(sentTransactions()[1]?.source).not.toBe(feePayer.publicKey());
+});
+
+test('pays with the account that it is given', async () => {
+  expect(await start({ 'INPUT_FEE-SECRET': feePayer.secret() })).toBe(true);
+  expect(requestsTo('friendbot.stellar.org')).toEqual([]);
+  expect(sentTransactions()[1]?.source).toBe(feePayer.publicKey());
+});

@@ -1,5 +1,6 @@
 import {
   Address,
+  hash,
   Keypair,
   rpc,
   SorobanDataBuilder,
@@ -16,7 +17,7 @@ export const RESOURCE_FEE = 5_000_000;
 export const INSTRUCTIONS = 33_000_000;
 export const feePayer = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 7));
 
-const { scvSymbol, scvVec, scvError, scvMap, scvVoid } = xdr.ScVal;
+const { scvSymbol, scvVec, scvError, scvLedgerKeyContractInstance, scvMap, scvVoid } = xdr.ScVal;
 
 export const address = (id: string) => new Address(id).toScVal();
 
@@ -82,6 +83,45 @@ export const included = (status: 'SUCCESS' | 'FAILED') => {
   };
 };
 
+/** The answer to a question about one ledger entry. */
+export const found = (key: xdr.LedgerKey, data: xdr.LedgerEntryData, liveUntil = 1_000_000) => ({
+  latestLedger: 0,
+  entries: [{ key: key.toXdr('base64'), xdr: data.toXdr('base64'), liveUntilLedgerSeq: liveUntil }],
+});
+export const nothing = () => ({ latestLedger: 0, entries: [] });
+
+/** The instance of a contract that runs this wasm. */
+export function instance(contract: string, wasmHash: Uint8Array) {
+  const id = { contract: new Address(contract).toScAddress(), key: scvLedgerKeyContractInstance() };
+  const durability = xdr.ContractDataDurability.persistent;
+  const val = xdr.ScVal.scvContractInstance(
+    new xdr.ScContractInstance({
+      executable: xdr.ContractExecutable.contractExecutableWasm(wasmHash),
+      storage: null,
+    }),
+  );
+  return found(
+    xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ ...id, durability })),
+    xdr.LedgerEntryData.contractData(
+      new xdr.ContractDataEntry({ ext: xdr.ExtensionPoint.v0(), ...id, durability, val }),
+    ),
+  );
+}
+
+/** The entry that holds the code of contracts. */
+export const code = (wasm: Uint8Array, liveUntil?: number) =>
+  found(
+    xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: hash(wasm) })),
+    xdr.LedgerEntryData.contractCode(
+      new xdr.ContractCodeEntry({
+        ext: xdr.ContractCodeEntryExt.v0(),
+        hash: hash(wasm),
+        code: wasm,
+      }),
+    ),
+    liveUntil,
+  );
+
 const healthy = {
   account: (): unknown => {
     const accountId = feePayer.xdrPublicKey();
@@ -98,12 +138,11 @@ const healthy = {
       ext: xdr.AccountEntryExt.v0(),
     });
     const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId }));
-    const data = xdr.LedgerEntryData.account(entry);
-    return {
-      latestLedger: 0,
-      entries: [{ key: key.toXdr('base64'), xdr: data.toXdr('base64') }],
-    };
+    return found(key, xdr.LedgerEntryData.account(entry));
   },
+  code: (): unknown => nothing(),
+  instance: (): unknown => nothing(),
+  upload: (): unknown => simulated(scvVoid()),
   rule: (): unknown => simulated(scvVoid()),
   record: (): unknown => simulated(scvVoid()),
   enforce: (): unknown => simulated(scvVoid()),
@@ -119,33 +158,42 @@ export const sentTransactions = () =>
   requests.flatMap((r) => (r.method === 'send' && r.transaction ? [r.transaction] : []));
 
 /** Which of the answers above a request gets. */
-function describe(method: string, transaction?: Transaction): keyof FakeNode {
+function describe(method: string, key?: xdr.LedgerKey, transaction?: Transaction): keyof FakeNode {
+  if (key?.type === 'contractCode') return 'code';
+  if (key?.type === 'contractData') return 'instance';
   if (method === 'getLedgerEntries') return 'account';
   if (method === 'sendTransaction') return 'send';
   if (method === 'getTransaction') return 'find';
   const [operation] = transaction?.operations ?? [];
   if (operation?.type !== 'invokeHostFunction') throw new Error(`unexpected ${method}`);
+  if (operation.func.type === 'hostFunctionTypeUploadContractWasm') return 'upload';
   const invocation = operation.func.value as xdr.InvokeContractArgs;
   if (`${invocation.functionName}` === 'get_context_rule') return 'rule';
   return operation.auth?.length ? 'enforce' : 'record';
 }
+
+export const NODE_URL = 'https://node.test';
 
 /** Lets `action` talk to a node that gives these answers until it ends, however long it waits. */
 export async function against<T>(
   answers: Partial<FakeNode>,
   passphrase: string,
   action: (node: rpc.Server) => Promise<T>,
+  elsewhere?: (url: URL, init?: RequestInit) => Response,
 ) {
-  vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
-    const { method, params } = JSON.parse(init.body);
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (elsewhere && url.origin !== NODE_URL) return elsewhere(url, init);
+    const { method, params } = JSON.parse(`${init?.body}`);
+    const key = params.keys && xdr.LedgerKey.fromXdr(params.keys[0], 'base64');
     const transaction =
       params.transaction &&
       (TransactionBuilder.fromXdr(params.transaction, passphrase) as Transaction);
-    const request = { method: describe(method, transaction), transaction };
+    const request = { method: describe(method, key, transaction), transaction };
     requests.push(request);
     return Response.json({ result: { ...healthy, ...answers }[request.method]() });
   });
-  const outcome = action(new rpc.Server('https://node.test')).then(
+  const outcome = action(new rpc.Server(NODE_URL)).then(
     (receipt) => ({ receipt, error: undefined }),
     (error) => ({ receipt: undefined, error }),
   );
