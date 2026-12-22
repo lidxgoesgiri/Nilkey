@@ -356,18 +356,14 @@ const EXPIRATION_LEDGER = 60;
 
 async function authorization(credentials: xdr.SorobanCredentials) {
   const entry = new xdr.SorobanAuthorizationEntry({ credentials, rootInvocation: upgrade });
-  let token: string[] = [];
-  const getToken = async (aud: string) => {
-    token = await signClaims({ aud });
-    return token.join('.');
-  };
+  const getToken = async (aud: string) => (await signClaims({ aud })).join('.');
   const signer = { account, ruleId: RULE, verifier, identity: encodeIdentity(source), getToken };
   const signed = await authorizeRelease(entry, signer, EXPIRATION_LEDGER, Networks.TESTNET);
   return {
     credentials: credentials.type,
     unsigned: entry.toXdr('hex'),
-    token,
-    signed: signed.toXdr('hex'),
+    token: signed.token.split('.'),
+    signed: signed.entry.toXdr('hex'),
   };
 }
 const release = {
