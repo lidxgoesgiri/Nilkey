@@ -1,7 +1,7 @@
 /**
  * Writes testdata/vectors.json: tokens that each break one rule with the contract error they must
- * produce, and releases signed by the SDK that the contracts must accept. The Rust and TypeScript
- * tests read the same file.
+ * produce, releases signed by the SDK that the contracts must accept, and proposals for new signing
+ * keys. The Rust and TypeScript tests read the same file.
  *
  * The signing keys exist only while this script runs. Run it with `node scripts/vectors.ts`.
  */
@@ -382,16 +382,112 @@ const release = {
   ],
 };
 
-const issuerKeys = [main, spare]
-  .map(({ kid, modulus }) => ({
-    kid,
-    kid_hash: hex(sha256(kid)),
-    modulus: hex(modulus),
-  }))
-  .sort((a, b) => (a.kid_hash < b.kid_hash ? -1 : 1));
+// ---- Key sets ----
 
+interface Proposal {
+  name: string;
+  /** The contract error on a new verifier, or null when the proposal must be accepted. */
+  code: number | null;
+  /** The number of the active set that the token was requested for. */
+  generation: number;
+  keys: ReturnType<typeof keySet>;
+  token: string[];
+}
+
+const keySet = (keys: { kid: string; modulus: Uint8Array }[]) =>
+  keys
+    .map(({ kid, modulus }) => ({ kid, kid_hash: hex(sha256(kid)), modulus: hex(modulus) }))
+    .sort((a, b) => (a.kid_hash < b.kid_hash ? -1 : 1));
+
+const rotation: IdentitySource = {
+  ...source,
+  environment: 'key-rotation',
+  workflowPath: 'lidxgoesgiri/Nilkey/.github/workflows/rotate-keys.yml',
+  workflowCommit: COMMIT,
+};
+const rotationClaims: Claims = {
+  environment: rotation.environment,
+  event_name: 'schedule',
+  job_workflow_ref: `${rotation.workflowPath}@${COMMIT}`,
+};
+
+function keySetHash(generation: number, keys: Proposal['keys']): Uint8Array {
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(generation);
+  header.writeUInt32BE(keys.length, 4);
+  const entries = keys.map((key) => Buffer.from(key.kid_hash + key.modulus, 'hex'));
+  return sha256(
+    Buffer.concat([sha256(Networks.TESTNET), Buffer.from(verifier), header, ...entries]),
+  );
+}
+
+const proposals: Proposal[] = [];
+interface Request {
+  generation?: number;
+  /** Seconds between the other tokens of this file and this one. */
+  issuedAfter?: number;
+  claims?: Claims;
+  signer?: Key;
+}
+async function propose(
+  name: string,
+  code: number | null,
+  keys: { kid: string; modulus: Uint8Array }[],
+  { generation = 1, issuedAfter = 0, claims = {}, signer = main }: Request = {},
+) {
+  const set = keySet(keys);
+  const iat = ISSUED_AT + issuedAfter;
+  const aud = `nilkey:keys:v1:${hex(keySetHash(generation, set))}`;
+  const times = { iat, nbf: iat - 300, exp: iat + 300 };
+  const token = await signClaims({ ...rotationClaims, aud, ...times, ...claims }, {}, signer);
+  proposals.push({ name, code, generation, keys: set, token });
+}
+
+/** A key that nobody can sign with. The contract cannot tell. */
+function unusedKey(kid: string) {
+  const modulus = Buffer.concat([...'01234567'].map((block) => sha256(kid + block)));
+  modulus.writeUInt8(modulus.readUInt8(0) | 0x80, 0);
+  modulus.writeUInt8(modulus.readUInt8(255) | 1, 255);
+  return { kid, modulus };
+}
+
+const next = [main, stranger];
+await propose('next', null, next);
+await propose('active', 4031, [main, spare], { issuedAfter: 10 });
+await propose('older', null, [main], { issuedAfter: -10 });
+await propose('newer', null, [main], { issuedAfter: 20 });
+await propose('next_again', null, next, { issuedAfter: 30 });
+await propose('after_next', 4006, [stranger], {
+  generation: 2,
+  issuedAfter: 130,
+  signer: stranger,
+});
+const sixteen = Array.from({ length: 16 }, (_, index) => unusedKey(`unused-${index}`));
+await propose('sixteen_keys', null, sixteen);
+const wrongRequests: [number, string, Claims][] = [
+  [4009, 'release_audience', { aud: releaseAudience(keySetHash(1, keySet(next))) }],
+  [4010, 'another_repository', { repository_id: '1506644452' }],
+  [4012, 'release_environment', { environment: source.environment }],
+  [4013, 'another_workflow', { job_workflow_ref: callee }],
+  [4014, 'another_workflow_commit', { job_workflow_sha: '0'.repeat(40) }],
+  [4015, 'another_branch', { ref: 'refs/heads/other' }],
+];
+for (const [code, name, claims] of wrongRequests) await propose(name, code, next, { claims });
+
+const vectors = {
+  issuer_keys: keySet([main, spare]),
+  verify: cases,
+  release,
+  key_sets: {
+    network_passphrase: Networks.TESTNET,
+    verifier,
+    rotation: hex(encodeIdentity(rotation)),
+    proposals,
+  },
+};
 writeFileSync(
   new URL('../testdata/vectors.json', import.meta.url),
-  `${JSON.stringify({ issuer_keys: issuerKeys, verify: cases, release }, null, 1)}\n`,
+  `${JSON.stringify(vectors, null, 1)}\n`,
 );
-console.log(`${cases.length} cases, codes ${[...new Set(cases.map((c) => c.code))].join(' ')}`);
+const codes = [...cases, ...proposals].map(({ code }) => code);
+console.log(`${codes.length} cases, codes ${[...new Set(codes)].join(' ')}`);

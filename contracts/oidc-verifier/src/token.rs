@@ -1,4 +1,4 @@
-//! Checks the token of one workflow run against a hash and an identity.
+//! Checks the token of one workflow run against an audience and an identity.
 //!
 //! No claim is read before the signature is verified. The times are checked last, so that an old
 //! token still shows which other rule it breaks.
@@ -15,14 +15,18 @@ use crate::{
 
 const MAX_LENGTH: usize = 8192;
 const ISSUER: &str = "https://token.actions.githubusercontent.com";
-const AUDIENCE_PREFIX: &str = "nilkey:release:v1:";
 /// How far the clocks of GitHub and the ledger may be apart, in seconds.
 const CLOCK_TOLERANCE: u64 = 60;
+
+/// The audience of a token is what it is for, followed by the hash of the details in hex.
+pub const RELEASE: &str = "nilkey:release:v1:";
+pub const KEY_SET: &str = "nilkey:keys:v1:";
 
 /// The run that an accepted token belongs to.
 pub struct Run {
     pub id: u64,
     pub commit: [u8; 20],
+    pub issued_at: u64,
 }
 
 #[derive(Deserialize)]
@@ -55,6 +59,7 @@ struct Claims<'a> {
 
 pub fn check(
     e: &Env,
+    purpose: &str,
     hash: &[u8; 32],
     identity: &Identity,
     token: &Bytes,
@@ -86,11 +91,12 @@ pub fn check(
         .to_array();
     ensure(rsa::verify(&modulus, signature, &signed), SignatureInvalid)?;
 
-    check_claims(e, hash, identity, &json(payload)?)
+    check_claims(e, purpose, hash, identity, &json(payload)?)
 }
 
 fn check_claims(
     e: &Env,
+    purpose: &str,
     hash: &[u8; 32],
     identity: &Identity,
     claims: &Claims,
@@ -121,7 +127,7 @@ fn check_claims(
     let commit = hex(claims.sha).ok_or(MalformedToken)?;
 
     ensure(claims.iss == ISSUER, IssuerMismatch)?;
-    let requested_for = claims.aud.strip_prefix(AUDIENCE_PREFIX).and_then(hex);
+    let requested_for = claims.aud.strip_prefix(purpose).and_then(hex);
     ensure(requested_for.as_ref() == Some(hash), AudienceMismatch)?;
     ensure(repository_id == identity.repository_id, RepositoryMismatch)?;
     ensure(
@@ -183,7 +189,11 @@ fn check_claims(
         TokenNotYetValid,
     )?;
     ensure(now < claims.exp, TokenExpired)?;
-    Ok(Run { id, commit })
+    Ok(Run {
+        id,
+        commit,
+        issued_at: claims.iat,
+    })
 }
 
 fn ensure(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
