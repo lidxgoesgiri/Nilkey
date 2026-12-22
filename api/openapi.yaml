@@ -1,0 +1,1930 @@
+openapi: 3.1.0
+info:
+  title: Nilkey API
+  version: 0.1.0
+  description: Releases of Stellar contracts that a GitHub workflow run signed
+    itself. The API reads the network, checks every release again and shows what
+    the contracts refuse. Nobody needs an account. Every answer has an
+    `X-Request-Id`. An answer 429 says in `Retry-After` how many seconds to
+    wait.
+  license:
+    name: MIT
+    identifier: MIT
+components:
+  schemas:
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - request_id
+      properties:
+        type:
+          type: string
+          examples:
+            - /problems/not-found
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        request_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - field
+              - problem
+            properties:
+              field:
+                type: string
+              problem:
+                type: string
+          description: Which parts of the request are wrong
+        last_live_release_id:
+          type: string
+          description: "With `cooldown-active`: the run to look at instead"
+      description: An error in the form of RFC 9457
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: Which parts of the server work
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - version
+                  - commit
+                  - database
+                  - live_releases_enabled
+                  - sync
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - ok
+                  version:
+                    type: string
+                  commit:
+                    anyOf:
+                      - type: string
+                        description: Full hash of a Git commit
+                      - type: "null"
+                  database:
+                    enum:
+                      - ok
+                      - not_configured
+                  live_releases_enabled:
+                    type: boolean
+                  sync:
+                    anyOf:
+                      - type: object
+                        required:
+                          - last_ledger
+                          - synced_at
+                          - missed_ledgers
+                        properties:
+                          last_ledger:
+                            anyOf:
+                              - type: integer
+                              - type: "null"
+                          synced_at:
+                            anyOf:
+                              - type: string
+                                format: date-time
+                              - type: "null"
+                          missed_ledgers:
+                            type: integer
+                            description: Ledgers that the node forgot too early
+                      - type: "null"
+                    description: How far the releases on the network were read
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The database does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/network:
+    get:
+      operationId: getNetwork
+      summary: Where the contracts are, and which workflow may release
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - network
+                  - source_commit
+                  - contracts
+                  - demo_rule
+                properties:
+                  network:
+                    type: string
+                    enum:
+                      - testnet
+                  source_commit:
+                    type: string
+                    description: Full hash of a Git commit
+                  contracts:
+                    type: object
+                    required:
+                      - verifier
+                      - lab_verifier
+                      - rotation_verifier
+                      - policy
+                      - demo_account
+                      - arena_account
+                      - demo_app
+                      - arena_app
+                    properties:
+                      verifier:
+                        type: object
+                        required:
+                          - id
+                          - wasm_hash
+                          - url
+                        properties:
+                          id:
+                            type: string
+                            description: Address of a contract
+                            examples:
+                              - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                          wasm_hash:
+                            anyOf:
+                              - type: string
+                                description: SHA-256 in hex
+                              - type: "null"
+                            description: Null when releases replace the code
+                          url:
+                            type: string
+                        description: Checks tokens against GitHub's signing keys
+                      lab_verifier:
+                        type: object
+                        required:
+                          - id
+                          - wasm_hash
+                          - url
+                        properties:
+                          id:
+                            type: string
+                            description: Address of a contract
+                            examples:
+                              - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                          wasm_hash:
+                            anyOf:
+                              - type: string
+                                description: SHA-256 in hex
+                              - type: "null"
+                            description: Null when releases replace the code
+                          url:
+                            type: string
+                        description: The same code with fixed keys, for recorded tokens
+                      rotation_verifier:
+                        type: object
+                        required:
+                          - id
+                          - wasm_hash
+                          - url
+                        properties:
+                          id:
+                            type: string
+                            description: Address of a contract
+                            examples:
+                              - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                          wasm_hash:
+                            anyOf:
+                              - type: string
+                                description: SHA-256 in hex
+                              - type: "null"
+                            description: Null when releases replace the code
+                          url:
+                            type: string
+                        description: The same code, deployed without one of the keys
+                      policy:
+                        type: object
+                        required:
+                          - id
+                          - wasm_hash
+                          - url
+                        properties:
+                          id:
+                            type: string
+                            description: Address of a contract
+                            examples:
+                              - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                          wasm_hash:
+                            anyOf:
+                              - type: string
+                                description: SHA-256 in hex
+                              - type: "null"
+                            description: Null when releases replace the code
+                          url:
+                            type: string
+                        description: Limits what a workflow may call
+                      demo_account:
+                        type: object
+                        required:
+                          - id
+                          - wasm_hash
+                          - url
+                        properties:
+                          id:
+                            type: string
+                            description: Address of a contract
+                            examples:
+                              - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                          wasm_hash:
+                            anyOf:
+                              - type: string
+                                description: SHA-256 in hex
+                              - type: "null"
+                            description: Null when releases replace the code
+                          url:
+                            type: string
+                        description: Owns the demo contract and lets one workflow upgrade it
+                      arena_account:
+                        type: object
+                        required:
+                          - id
+                          - wasm_hash
+                          - url
+                        properties:
+                          id:
+                            type: string
+                            description: Address of a contract
+                            examples:
+                              - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                          wasm_hash:
+                            anyOf:
+                              - type: string
+                                description: SHA-256 in hex
+                              - type: "null"
+                            description: Null when releases replace the code
+                          url:
+                            type: string
+                        description: Owns the arena contract, which the end-to-end test upgrades
+                      demo_app:
+                        type: object
+                        required:
+                          - id
+                          - wasm_hash
+                          - url
+                        properties:
+                          id:
+                            type: string
+                            description: Address of a contract
+                            examples:
+                              - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                          wasm_hash:
+                            anyOf:
+                              - type: string
+                                description: SHA-256 in hex
+                              - type: "null"
+                            description: Null when releases replace the code
+                          url:
+                            type: string
+                        description: The contract that the demo workflow upgrades
+                      arena_app:
+                        type: object
+                        required:
+                          - id
+                          - wasm_hash
+                          - url
+                        properties:
+                          id:
+                            type: string
+                            description: Address of a contract
+                            examples:
+                              - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                          wasm_hash:
+                            anyOf:
+                              - type: string
+                                description: SHA-256 in hex
+                              - type: "null"
+                            description: Null when releases replace the code
+                          url:
+                            type: string
+                        description: The contract that the end-to-end test upgrades
+                  demo_rule:
+                    type: object
+                    required:
+                      - id
+                      - functions
+                      - identity
+                      - workflow
+                    properties:
+                      id:
+                        type: integer
+                      functions:
+                        type: array
+                        items:
+                          type: string
+                      identity:
+                        type: string
+                        description: The accepted workflow in the form of the rule
+                      workflow:
+                        type: object
+                        required:
+                          - repository
+                          - repository_id
+                          - repository_owner_id
+                          - environment
+                          - file
+                          - ref
+                        properties:
+                          repository:
+                            type: string
+                          repository_id:
+                            type: string
+                          repository_owner_id:
+                            type: string
+                          environment:
+                            type: string
+                          file:
+                            type: string
+                          ref:
+                            type: string
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/demo-contract:
+    get:
+      operationId: getDemoContract
+      summary: The contract that the demo releases, as it is now
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - contract_id
+                  - admin
+                  - wasm_hash
+                  - release
+                  - pings
+                  - ledger
+                properties:
+                  contract_id:
+                    type: string
+                    description: Address of a contract
+                    examples:
+                      - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                  admin:
+                    type: string
+                    description: Address of a contract
+                    examples:
+                      - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                  wasm_hash:
+                    anyOf:
+                      - type: string
+                        description: SHA-256 in hex
+                      - type: "null"
+                  release:
+                    type: object
+                    required:
+                      - run_id
+                      - commit
+                    properties:
+                      run_id:
+                        type: string
+                      commit:
+                        type: string
+                    description: What the running code says about itself
+                  pings:
+                    type: integer
+                    description: A counter that has to survive every upgrade
+                  ledger:
+                    type: integer
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The Stellar node or GitHub does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: The Stellar node or GitHub takes too long to answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/attacks:
+    get:
+      operationId: listAttacks
+      summary: Attacks to try against the contract
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - title
+                        - description
+                        - token_source
+                        - origin_run_url
+                        - expected
+                      properties:
+                        id:
+                          type: string
+                          examples:
+                            - other-workflow
+                        title:
+                          type: string
+                        description:
+                          type: string
+                        token_source:
+                          enum:
+                            - github
+                            - derived
+                          description: Whether GitHub issued the token as it is, or we changed it
+                        origin_run_url:
+                          type: string
+                          description: The workflow run that the token comes from
+                        expected:
+                          type: object
+                          required:
+                            - code
+                            - name
+                          properties:
+                            code:
+                              type: integer
+                              description: Error code of the contract
+                              examples:
+                                - 4013
+                            name:
+                              type: string
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/attacks/{attack_id}/runs:
+    post:
+      operationId: runAttack
+      summary: Shows the token of an attack to the contract on testnet
+      parameters:
+        - schema:
+            type: string
+          in: path
+          name: attack_id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - attack_id
+                  - outcome
+                  - error
+                  - matches_expected
+                  - verifier
+                  - ledger
+                  - ran_at
+                  - input
+                properties:
+                  attack_id:
+                    type: string
+                  outcome:
+                    enum:
+                      - rejected
+                      - accepted
+                  error:
+                    anyOf:
+                      - type: object
+                        required:
+                          - code
+                          - name
+                          - message
+                        properties:
+                          code:
+                            type: integer
+                            description: Error code of the contract
+                            examples:
+                              - 4013
+                          name:
+                            type: string
+                          message:
+                            type: string
+                      - type: "null"
+                  matches_expected:
+                    type: boolean
+                  verifier:
+                    type: string
+                    description: Address of a contract
+                    examples:
+                      - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                  ledger:
+                    type: integer
+                    description: The ledger at which the contract answered
+                  ran_at:
+                    type: string
+                    format: date-time
+                  input:
+                    type: object
+                    required:
+                      - hash
+                      - identity
+                      - token
+                    properties:
+                      hash:
+                        type: string
+                        description: SHA-256 in hex
+                      identity:
+                        type: string
+                      token:
+                        type: object
+                        required:
+                          - header
+                          - claims
+                          - signature
+                        properties:
+                          header:
+                            type: object
+                            additionalProperties: {}
+                          claims:
+                            type: object
+                            additionalProperties: {}
+                          signature:
+                            type: string
+        "404":
+          description: There is nothing at this address
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The Stellar node or GitHub does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: The Stellar node or GitHub takes too long to answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/issuer-keys:
+    get:
+      operationId: getIssuerKeys
+      summary: The signing keys of GitHub, next to those that the contract trusts
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - generation
+                  - activates_at
+                  - keys
+                  - checked_at
+                properties:
+                  status:
+                    enum:
+                      - in_sync
+                      - rotation_pending
+                      - rotation_needed
+                    description: Whether the contract trusts exactly the keys that GitHub publishes
+                  generation:
+                    type: integer
+                    description: Number of the key set that is active now
+                  activates_at:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                      - type: "null"
+                    description: When the waiting key set can become active
+                  keys:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - key_id
+                        - kid_hash
+                        - at_github
+                        - on_chain
+                      properties:
+                        key_id:
+                          anyOf:
+                            - type: string
+                            - type: "null"
+                          description: The contract stores only the hash of it
+                        kid_hash:
+                          type: string
+                          description: SHA-256 in hex
+                        at_github:
+                          type: boolean
+                        on_chain:
+                          type: boolean
+                  checked_at:
+                    type: string
+                    format: date-time
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The Stellar node or GitHub does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: The Stellar node or GitHub takes too long to answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/releases:
+    get:
+      operationId: listReleases
+      summary: Releases that a workflow run signed, the newest first
+      parameters:
+        - schema:
+            type: string
+            pattern: ^C[A-Z2-7]{55}$
+          in: query
+          name: account
+          required: false
+        - schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,19}$
+          in: query
+          name: run_id
+          required: false
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{64}$
+          in: query
+          name: tx_hash
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+          in: query
+          name: limit
+          required: false
+        - schema:
+            type: string
+            pattern: ^[0-9]{19}-[0-9]{10}$
+          example: 0027403059579654144-0000000001
+          in: query
+          name: cursor
+          required: false
+          description: The number of the event on the network
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - next_cursor
+                  - sync
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - tx_hash
+                        - ledger
+                        - closed_at
+                        - account
+                        - rule_id
+                        - call
+                        - source
+                        - token
+                        - checks
+                        - verified
+                        - links
+                      properties:
+                        id:
+                          type: string
+                          pattern: ^[0-9]{19}-[0-9]{10}$
+                          description: The number of the event on the network
+                          examples:
+                            - 0027403059579654144-0000000001
+                        tx_hash:
+                          type: string
+                          description: SHA-256 in hex
+                        ledger:
+                          type: integer
+                        closed_at:
+                          type: string
+                          format: date-time
+                        account:
+                          type: string
+                          description: Address of a contract
+                          examples:
+                            - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                        rule_id:
+                          type: integer
+                        call:
+                          type: object
+                          required:
+                            - contract
+                            - function
+                            - args
+                          properties:
+                            contract:
+                              type: string
+                              description: Address of a contract
+                              examples:
+                                - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                            function:
+                              type: string
+                            args:
+                              type: array
+                              items:
+                                type: object
+                                required:
+                                  - type
+                                  - value
+                                properties:
+                                  type:
+                                    enum:
+                                      - bytes
+                                      - address
+                                      - xdr
+                                  value:
+                                    type: string
+                                    description: Bytes in hex, XDR in base64
+                        source:
+                          type: object
+                          required:
+                            - repository
+                            - repository_id
+                            - ref
+                            - commit
+                            - workflow
+                            - environment
+                            - event
+                            - run_id
+                            - run_attempt
+                            - actor
+                          properties:
+                            repository:
+                              type: string
+                            repository_id:
+                              type: string
+                            ref:
+                              type: string
+                            commit:
+                              type: string
+                              description: Full hash of a Git commit
+                            workflow:
+                              type: string
+                            environment:
+                              type: string
+                            event:
+                              type: string
+                            run_id:
+                              type: string
+                            run_attempt:
+                              type: integer
+                            actor:
+                              type: string
+                          description: The workflow run that signed the release, as its token says
+                        token:
+                          type: object
+                          required:
+                            - key_id
+                            - issued_at
+                            - expires_at
+                          properties:
+                            key_id:
+                              type: string
+                            issued_at:
+                              type: string
+                              format: date-time
+                            expires_at:
+                              type: string
+                              format: date-time
+                        checks:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                              - id
+                              - passed
+                            properties:
+                              id:
+                                anyOf:
+                                  - type: string
+                                    description: GitHub signed the token
+                                    enum:
+                                      - signature
+                                  - type: string
+                                    description: The token was issued for this call only
+                                    enum:
+                                      - audience
+                                  - type: string
+                                    description: The workflow is the one that the rule accepts
+                                    enum:
+                                      - identity
+                                  - type: string
+                                    description: The token was valid when the ledger closed
+                                    enum:
+                                      - time
+                                  - type: string
+                                    description: The transaction ran the call that was approved
+                                    enum:
+                                      - call
+                              passed:
+                                type: boolean
+                          description: What the server checked again, without the help of the contracts
+                        verified:
+                          type: boolean
+                          description: Whether every check passed
+                        links:
+                          type: object
+                          required:
+                            - transaction
+                            - run
+                            - commit
+                          properties:
+                            transaction:
+                              type: string
+                            run:
+                              type: string
+                            commit:
+                              type: string
+                  next_cursor:
+                    anyOf:
+                      - type: string
+                        pattern: ^[0-9]{19}-[0-9]{10}$
+                        description: The number of the event on the network
+                        examples:
+                          - 0027403059579654144-0000000001
+                      - type: "null"
+                    description: Pass it as `cursor` to get older releases
+                  sync:
+                    type: object
+                    required:
+                      - last_ledger
+                      - stale
+                    properties:
+                      last_ledger:
+                        anyOf:
+                          - type: integer
+                          - type: "null"
+                        description: Up to where the network was read
+                      stale:
+                        type: boolean
+                        description: Whether the newest releases may be missing
+        "400":
+          description: The request does not follow the schema
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The database does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/releases/{id}:
+    get:
+      operationId: getRelease
+      summary: A release, with everything that you need to check it again
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9]{19}-[0-9]{10}$
+          example: 0027403059579654144-0000000001
+          in: path
+          name: id
+          required: true
+          description: The number of the event on the network
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - tx_hash
+                  - ledger
+                  - closed_at
+                  - account
+                  - rule_id
+                  - call
+                  - source
+                  - token
+                  - checks
+                  - verified
+                  - links
+                  - record
+                properties:
+                  id:
+                    type: string
+                    pattern: ^[0-9]{19}-[0-9]{10}$
+                    description: The number of the event on the network
+                    examples:
+                      - 0027403059579654144-0000000001
+                  tx_hash:
+                    type: string
+                    description: SHA-256 in hex
+                  ledger:
+                    type: integer
+                  closed_at:
+                    type: string
+                    format: date-time
+                  account:
+                    type: string
+                    description: Address of a contract
+                    examples:
+                      - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                  rule_id:
+                    type: integer
+                  call:
+                    type: object
+                    required:
+                      - contract
+                      - function
+                      - args
+                    properties:
+                      contract:
+                        type: string
+                        description: Address of a contract
+                        examples:
+                          - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                      function:
+                        type: string
+                      args:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            - type
+                            - value
+                          properties:
+                            type:
+                              enum:
+                                - bytes
+                                - address
+                                - xdr
+                            value:
+                              type: string
+                              description: Bytes in hex, XDR in base64
+                  source:
+                    type: object
+                    required:
+                      - repository
+                      - repository_id
+                      - ref
+                      - commit
+                      - workflow
+                      - environment
+                      - event
+                      - run_id
+                      - run_attempt
+                      - actor
+                    properties:
+                      repository:
+                        type: string
+                      repository_id:
+                        type: string
+                      ref:
+                        type: string
+                      commit:
+                        type: string
+                        description: Full hash of a Git commit
+                      workflow:
+                        type: string
+                      environment:
+                        type: string
+                      event:
+                        type: string
+                      run_id:
+                        type: string
+                      run_attempt:
+                        type: integer
+                      actor:
+                        type: string
+                    description: The workflow run that signed the release, as its token says
+                  token:
+                    type: object
+                    required:
+                      - key_id
+                      - issued_at
+                      - expires_at
+                    properties:
+                      key_id:
+                        type: string
+                      issued_at:
+                        type: string
+                        format: date-time
+                      expires_at:
+                        type: string
+                        format: date-time
+                  checks:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - passed
+                      properties:
+                        id:
+                          anyOf:
+                            - type: string
+                              description: GitHub signed the token
+                              enum:
+                                - signature
+                            - type: string
+                              description: The token was issued for this call only
+                              enum:
+                                - audience
+                            - type: string
+                              description: The workflow is the one that the rule accepts
+                              enum:
+                                - identity
+                            - type: string
+                              description: The token was valid when the ledger closed
+                              enum:
+                                - time
+                            - type: string
+                              description: The transaction ran the call that was approved
+                              enum:
+                                - call
+                        passed:
+                          type: boolean
+                    description: What the server checked again, without the help of the contracts
+                  verified:
+                    type: boolean
+                    description: Whether every check passed
+                  links:
+                    type: object
+                    required:
+                      - transaction
+                      - run
+                      - commit
+                    properties:
+                      transaction:
+                        type: string
+                      run:
+                        type: string
+                      commit:
+                        type: string
+                  record:
+                    type: object
+                    required:
+                      - network_passphrase
+                      - envelope
+                      - closed_at
+                      - event
+                      - issuer_keys
+                    properties:
+                      network_passphrase:
+                        type: string
+                      envelope:
+                        type: string
+                        description: The transaction, as XDR in base64
+                      closed_at:
+                        type: integer
+                        description: When the ledger closed, in seconds
+                      event:
+                        type: object
+                        required:
+                          - topic
+                          - value
+                        properties:
+                          topic:
+                            type: array
+                            items:
+                              type: string
+                              description: XDR in base64
+                          value:
+                            type: string
+                            description: XDR in base64
+                      issuer_keys:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            - kid_hash
+                            - modulus
+                          properties:
+                            kid_hash:
+                              type: string
+                              description: SHA-256 in hex
+                            modulus:
+                              type: string
+                        description: The keys of GitHub that the contracts trusted
+                    description: What `inspectRelease` of the SDK needs to check the release again
+        "400":
+          description: The request does not follow the schema
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: There is nothing at this address
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The database does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/live-releases:
+    post:
+      operationId: startLiveRelease
+      summary: Starts the workflow that releases the demo contract
+      responses:
+        "200":
+          description: There is a run already, and this is it
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - status
+                  - created_at
+                  - finished_at
+                  - run
+                  - steps
+                  - release_id
+                  - tx_hash
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    enum:
+                      - queued
+                      - running
+                      - succeeded
+                      - failed
+                      - timed_out
+                  created_at:
+                    type: string
+                    format: date-time
+                  finished_at:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                      - type: "null"
+                  run:
+                    anyOf:
+                      - type: object
+                        required:
+                          - id
+                          - url
+                        properties:
+                          id:
+                            type: string
+                          url:
+                            type: string
+                      - type: "null"
+                    description: The workflow run at GitHub, once it exists
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                        - status
+                        - conclusion
+                      properties:
+                        name:
+                          type: string
+                        status:
+                          type: string
+                        conclusion:
+                          anyOf:
+                            - type: string
+                            - type: "null"
+                    description: The jobs of the run, in the words of GitHub
+                  release_id:
+                    anyOf:
+                      - type: string
+                        pattern: ^[0-9]{19}-[0-9]{10}$
+                        description: The number of the event on the network
+                        examples:
+                          - 0027403059579654144-0000000001
+                      - type: "null"
+                    description: The release, once the network has it
+                  tx_hash:
+                    anyOf:
+                      - type: string
+                        description: SHA-256 in hex
+                      - type: "null"
+                description: There is a run already, and this is it
+        "202":
+          description: The run has started
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - status
+                  - created_at
+                  - finished_at
+                  - run
+                  - steps
+                  - release_id
+                  - tx_hash
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    enum:
+                      - queued
+                      - running
+                      - succeeded
+                      - failed
+                      - timed_out
+                  created_at:
+                    type: string
+                    format: date-time
+                  finished_at:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                      - type: "null"
+                  run:
+                    anyOf:
+                      - type: object
+                        required:
+                          - id
+                          - url
+                        properties:
+                          id:
+                            type: string
+                          url:
+                            type: string
+                      - type: "null"
+                    description: The workflow run at GitHub, once it exists
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                        - status
+                        - conclusion
+                      properties:
+                        name:
+                          type: string
+                        status:
+                          type: string
+                        conclusion:
+                          anyOf:
+                            - type: string
+                            - type: "null"
+                    description: The jobs of the run, in the words of GitHub
+                  release_id:
+                    anyOf:
+                      - type: string
+                        pattern: ^[0-9]{19}-[0-9]{10}$
+                        description: The number of the event on the network
+                        examples:
+                          - 0027403059579654144-0000000001
+                      - type: "null"
+                    description: The release, once the network has it
+                  tx_hash:
+                    anyOf:
+                      - type: string
+                        description: SHA-256 in hex
+                      - type: "null"
+                description: The run has started
+        "429":
+          description: "Too many requests. Or: The last live release was less than five
+            minutes ago"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The Stellar node or GitHub does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "This server cannot start workflow runs. Or: The database does not
+            answer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: The Stellar node or GitHub takes too long to answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/live-releases/current:
+    get:
+      operationId: getCurrentLiveRelease
+      summary: The newest live release
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - status
+                  - created_at
+                  - finished_at
+                  - run
+                  - steps
+                  - release_id
+                  - tx_hash
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    enum:
+                      - queued
+                      - running
+                      - succeeded
+                      - failed
+                      - timed_out
+                  created_at:
+                    type: string
+                    format: date-time
+                  finished_at:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                      - type: "null"
+                  run:
+                    anyOf:
+                      - type: object
+                        required:
+                          - id
+                          - url
+                        properties:
+                          id:
+                            type: string
+                          url:
+                            type: string
+                      - type: "null"
+                    description: The workflow run at GitHub, once it exists
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                        - status
+                        - conclusion
+                      properties:
+                        name:
+                          type: string
+                        status:
+                          type: string
+                        conclusion:
+                          anyOf:
+                            - type: string
+                            - type: "null"
+                    description: The jobs of the run, in the words of GitHub
+                  release_id:
+                    anyOf:
+                      - type: string
+                        pattern: ^[0-9]{19}-[0-9]{10}$
+                        description: The number of the event on the network
+                        examples:
+                          - 0027403059579654144-0000000001
+                      - type: "null"
+                    description: The release, once the network has it
+                  tx_hash:
+                    anyOf:
+                      - type: string
+                        description: SHA-256 in hex
+                      - type: "null"
+        "404":
+          description: There is nothing at this address
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The database does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/live-releases/{id}:
+    get:
+      operationId: getLiveRelease
+      summary: How far a live release is
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - status
+                  - created_at
+                  - finished_at
+                  - run
+                  - steps
+                  - release_id
+                  - tx_hash
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    enum:
+                      - queued
+                      - running
+                      - succeeded
+                      - failed
+                      - timed_out
+                  created_at:
+                    type: string
+                    format: date-time
+                  finished_at:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                      - type: "null"
+                  run:
+                    anyOf:
+                      - type: object
+                        required:
+                          - id
+                          - url
+                        properties:
+                          id:
+                            type: string
+                          url:
+                            type: string
+                      - type: "null"
+                    description: The workflow run at GitHub, once it exists
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                        - status
+                        - conclusion
+                      properties:
+                        name:
+                          type: string
+                        status:
+                          type: string
+                        conclusion:
+                          anyOf:
+                            - type: string
+                            - type: "null"
+                    description: The jobs of the run, in the words of GitHub
+                  release_id:
+                    anyOf:
+                      - type: string
+                        pattern: ^[0-9]{19}-[0-9]{10}$
+                        description: The number of the event on the network
+                        examples:
+                          - 0027403059579654144-0000000001
+                      - type: "null"
+                    description: The release, once the network has it
+                  tx_hash:
+                    anyOf:
+                      - type: string
+                        description: SHA-256 in hex
+                      - type: "null"
+        "400":
+          description: The request does not follow the schema
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: There is nothing at this address
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The database does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/setup-plans:
+    post:
+      operationId: createSetupPlan
+      summary: Plans how a repository gets the right to release a contract
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - repository
+                - workflow_file
+                - ref
+                - environment
+                - cargo_package
+                - target
+                - owner
+              properties:
+                repository:
+                  type: string
+                  pattern: ^[A-Za-z0-9-]{1,39}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$
+                  examples:
+                    - lidxgoesgiri/Nilkey
+                workflow_file:
+                  type: string
+                  pattern: ^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}\.ya?ml$
+                  description: The name of the file in .github/workflows
+                  examples:
+                    - release.yml
+                ref:
+                  anyOf:
+                    - type: object
+                      required:
+                        - kind
+                        - name
+                      properties:
+                        kind:
+                          type: string
+                          enum:
+                            - branch
+                        name:
+                          type: string
+                          pattern: ^[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$
+                          examples:
+                            - main
+                    - type: object
+                      required:
+                        - kind
+                      properties:
+                        kind:
+                          type: string
+                          enum:
+                            - any_tag
+                  description: From where the workflow may release
+                environment:
+                  type: string
+                  pattern: ^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$
+                  description: The environment of the job that releases
+                  examples:
+                    - production
+                cargo_package:
+                  type: string
+                  pattern: ^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$
+                  examples:
+                    - my-contract
+                target:
+                  type: string
+                  format: stellar-contract
+                  description: The contract to upgrade
+                owner:
+                  type: string
+                  format: stellar-address
+                  description: The account or contract that can change the rules later
+                deployer:
+                  type: string
+                  format: stellar-account
+                  description: The account that creates the release account. Without it, this is
+                    the owner.
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - network
+                  - account
+                  - rule_id
+                  - upgrade_style
+                  - identity
+                  - steps
+                  - workflow
+                  - warnings
+                properties:
+                  network:
+                    type: string
+                  account:
+                    type: string
+                    description: The address that the release account will have
+                    examples:
+                      - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                  rule_id:
+                    type: integer
+                    description: The number of the rule for the workflow
+                  upgrade_style:
+                    enum:
+                      - with_operator
+                      - hash_only
+                  identity:
+                    type: object
+                    required:
+                      - hex
+                      - fields
+                    properties:
+                      hex:
+                        type: string
+                        description: The identity as the contract stores it
+                      fields:
+                        type: object
+                        required:
+                          - repository
+                          - repository_id
+                          - repository_owner_id
+                          - environment
+                          - workflow
+                          - ref
+                        properties:
+                          repository:
+                            type: string
+                          repository_id:
+                            type: string
+                          repository_owner_id:
+                            type: string
+                          environment:
+                            type: string
+                          workflow:
+                            type: string
+                          ref:
+                            anyOf:
+                              - type: string
+                              - type: "null"
+                            description: Without it, every tag is fine
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - title
+                        - details
+                        - command
+                      properties:
+                        title:
+                          type: string
+                        details:
+                          type: string
+                        command:
+                          anyOf:
+                            - type: string
+                            - type: "null"
+                          description: For bash
+                  workflow:
+                    type: object
+                    required:
+                      - path
+                      - yaml
+                    properties:
+                      path:
+                        type: string
+                      yaml:
+                        type: string
+                  warnings:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - code
+                        - message
+                      properties:
+                        code:
+                          enum:
+                            - environment_not_found
+                            - environment_without_reviewers
+                            - any_tag_allows_old_versions
+                            - branch_not_found
+                            - branch_not_protected
+                            - branch_not_default
+                            - workflow_already_exists
+                            - cargo_toml_not_at_root
+                            - owner_not_found
+                            - admin_transfer_manual
+                        message:
+                          type: string
+                    description: The most important comes first
+        "400":
+          description: The request does not follow the schema
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The body is too large
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body has to be JSON
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "GitHub does not show this repository to everyone. Or: Nilkey
+            cannot release this contract"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The Stellar node or GitHub does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: The Stellar node or GitHub takes too long to answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+servers:
+  - url: https://nilkey-api.vercel.app
+security: []

@@ -1,6 +1,10 @@
 # Only what the API is built from.
 /*
 !/backend
+!/contracts
+/contracts/*
+!/contracts/deployments
 !/sdk
+!/testdata
 !/package.json
 !/package-lock.json
