@@ -1,16 +1,26 @@
 import { readFileSync } from 'node:fs';
-import {
-  Address,
-  hash,
-  Keypair,
-  rpc,
-  SorobanDataBuilder,
-  type Transaction,
-  TransactionBuilder,
-  xdr,
-} from '@stellar/stellar-sdk';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { Address, hash, type rpc, xdr } from '@stellar/stellar-sdk';
+import { expect, test, vi } from 'vitest';
 import { NilkeyError } from './errors.ts';
+import {
+  address,
+  against,
+  allAnswers,
+  count,
+  type FakeNode,
+  feePayer,
+  INSTRUCTIONS,
+  included,
+  ledgerTime,
+  missing,
+  NOW,
+  RESOURCE_FEE,
+  refused,
+  rule,
+  seconds,
+  sentTransactions,
+  simulated,
+} from './fake-node.ts';
 import { release } from './release.ts';
 
 // The contract tests accept this authorization.
@@ -19,10 +29,6 @@ const { release: vector } = JSON.parse(
 );
 const { unsigned, token, signed } = vector.authorizations[1];
 
-const NOW = 1_798_000_000;
-const RESOURCE_FEE = 5_000_000;
-const INSTRUCTIONS = 33_000_000;
-const feePayer = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 7));
 const identity = Buffer.from(vector.identity, 'hex');
 const jwt = token.join('.');
 const call = {
@@ -34,159 +40,27 @@ const call = {
   ],
 };
 
-const { scvSymbol, scvVec, scvBytes, scvError, scvMap } = xdr.ScVal;
-const address = (id: string) => new Address(id).toScVal();
+const { scvSymbol, scvVec, scvBytes } = xdr.ScVal;
 const workflow = scvVec([scvSymbol('External'), address(vector.verifier), scvBytes(identity)]);
-const rule = (...signers: xdr.ScVal[]) =>
-  scvMap([new xdr.ScMapEntry({ key: scvSymbol('signers'), val: scvVec(signers) })]);
 const authorization = () => xdr.SorobanAuthorizationEntry.fromXdr(unsigned, 'hex');
 
-// ---- A node, as seen on the wire ----
-
-const simulated = (retval: xdr.ScVal, auth: xdr.SorobanAuthorizationEntry[] = []) => ({
-  latestLedger: 0,
-  transactionData: new SorobanDataBuilder()
-    .setResources(INSTRUCTIONS, 0, 0)
-    .setResourceFee(RESOURCE_FEE)
-    .build()
-    .toXdr('base64'),
-  minResourceFee: `${RESOURCE_FEE}`,
-  results: [{ auth: auth.map((entry) => entry.toXdr('base64')), xdr: retval.toXdr('base64') }],
-});
-
-const refused = (...errors: xdr.ScError[]) => ({
-  latestLedger: 0,
-  error: 'HostError: Error(Auth, InvalidAction)\n\nEvent log (newest first):\n   0: ...',
-  events: errors.map((error) => {
-    const topics = [scvSymbol('error'), scvError(error)];
-    const event = new xdr.ContractEvent({
-      ext: xdr.ExtensionPoint.v0(),
-      contractId: null,
-      type: xdr.ContractEventType.diagnostic,
-      body: xdr.ContractEventBody.v0(
-        new xdr.ContractEventV0({ topics, data: xdr.ScVal.scvVoid() }),
-      ),
-    });
-    return new xdr.DiagnosticEvent({ inSuccessfulContractCall: false, event }).toXdr('base64');
-  }),
-});
-
-const ledgerTime = () => ({ latestLedger: 0, latestLedgerCloseTime: `${seconds()}` });
-const missing = () => ({ status: 'NOT_FOUND', ...ledgerTime() });
-const included = (status: 'SUCCESS' | 'FAILED') => {
-  const result =
-    status === 'SUCCESS'
-      ? xdr.TransactionResultResult.txSuccess([])
-      : xdr.TransactionResultResult.txFailed([]);
-  return {
-    status,
-    ledger: 1234,
-    ...ledgerTime(),
-    envelopeXdr: sentTransactions()[0]?.toXdr(),
-    resultXdr: new xdr.TransactionResult({
-      feeCharged: 4_321_000n,
-      result,
-      ext: xdr.TransactionResultExt.v0(),
-    }).toXdr('base64'),
-    resultMetaXdr: xdr.TransactionMeta.v4(
-      new xdr.TransactionMetaV4({
-        ext: xdr.ExtensionPoint.v0(),
-        txChangesBefore: [],
-        operations: [],
-        txChangesAfter: [],
-        sorobanMeta: null,
-        events: [],
-        diagnosticEvents: [],
-      }),
-    ).toXdr('base64'),
-  };
-};
-
 const healthy = {
-  account: (): unknown => {
-    const accountId = feePayer.xdrPublicKey();
-    const entry = new xdr.AccountEntry({
-      accountId,
-      balance: 10_000_000_000n,
-      seqNum: 41n,
-      numSubEntries: 0,
-      inflationDest: null,
-      flags: 0,
-      homeDomain: '',
-      thresholds: Buffer.from([1, 0, 0, 0]),
-      signers: [],
-      ext: xdr.AccountEntryExt.v0(),
-    });
-    const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId }));
-    const data = xdr.LedgerEntryData.account(entry);
-    return {
-      latestLedger: 0,
-      entries: [{ key: key.toXdr('base64'), xdr: data.toXdr('base64') }],
-    };
-  },
   rule: (): unknown => simulated(rule(workflow)),
   record: (): unknown => simulated(xdr.ScVal.scvVoid(), [authorization()]),
-  enforce: (): unknown => simulated(xdr.ScVal.scvVoid()),
-  send: (): unknown => ({ status: 'PENDING', ...ledgerTime() }),
-  find: (): unknown => included('SUCCESS'),
 };
-type Node = typeof healthy;
 
-const seconds = () => Math.floor(Date.now() / 1000);
-let requests: { method: keyof Node; transaction?: Transaction }[] = [];
-const count = (method: keyof Node) => requests.filter((r) => r.method === method).length;
-const sentTransactions = () =>
-  requests.flatMap((r) => (r.method === 'send' && r.transaction ? [r.transaction] : []));
-
-/** Which of the answers above a request gets. */
-function describe(method: string, transaction?: Transaction): keyof Node {
-  if (method === 'getLedgerEntries') return 'account';
-  if (method === 'sendTransaction') return 'send';
-  if (method === 'getTransaction') return 'find';
-  const [operation] = transaction?.operations ?? [];
-  if (operation?.type !== 'invokeHostFunction') throw new Error(`unexpected ${method}`);
-  const invocation = operation.func.value as xdr.InvokeContractArgs;
-  if (`${invocation.functionName}` === 'get_context_rule') return 'rule';
-  return operation.auth?.length ? 'enforce' : 'record';
-}
-
-/** Runs a release until it ends, however long it waits. */
-async function run(node: Partial<Node> = {}, getToken = async (_audience: string) => jwt) {
-  vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
-    const { method, params } = JSON.parse(init.body);
-    const transaction =
-      params.transaction &&
-      (TransactionBuilder.fromXdr(params.transaction, vector.network_passphrase) as Transaction);
-    const request = { method: describe(method, transaction), transaction };
-    requests.push(request);
-    return Response.json({ result: { ...healthy, ...node }[request.method]() });
-  });
-  const outcome = release({
-    rpc: new rpc.Server('https://node.test'),
-    passphrase: vector.network_passphrase,
-    account: vector.account,
-    ruleId: vector.rule_id,
-    call,
-    feePayer,
-    getToken,
-  }).then(
-    (receipt) => ({ receipt, error: undefined }),
-    (error) => ({ receipt: undefined, error }),
+const run = (node: Partial<FakeNode> = {}, getToken = async (_audience: string) => jwt) =>
+  against({ ...healthy, ...node }, vector.network_passphrase, (server: rpc.Server) =>
+    release({
+      rpc: server,
+      passphrase: vector.network_passphrase,
+      account: vector.account,
+      ruleId: vector.rule_id,
+      call,
+      feePayer,
+      getToken,
+    }),
   );
-  await vi.runAllTimersAsync();
-  return outcome;
-}
-
-beforeEach(() => {
-  requests = [];
-  vi.useFakeTimers({ now: NOW * 1000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
-// ---- Tests ----
 
 test('releases a contract with one token', async () => {
   const getToken = vi.fn(async () => jwt);
@@ -247,6 +121,7 @@ test('stops before asking for a token when more than the release would be signed
     [withInvocation(nested)],
     [withInvocation(other)],
     [ofTheFeePayer],
+    [entry, ofTheFeePayer],
   ];
   for (const auth of unexpected) {
     const getToken = vi.fn(async () => jwt);
@@ -344,7 +219,7 @@ const rejected = () => ({
 
 test('sends again while the node is busy', async () => {
   const busy = () => ({ status: 'TRY_AGAIN_LATER', ...ledgerTime() });
-  const send = () => (count('send') < 3 ? busy() : healthy.send());
+  const send = () => (count('send') < 3 ? busy() : { status: 'PENDING', ...ledgerTime() });
   const find = () => (count('send') < 3 ? missing() : included('SUCCESS'));
   expect((await run({ send, find })).receipt).toMatchObject({ ledger: 1234 });
   expect(new Set(sentTransactions().map((tx) => tx.toXdr())).size).toBe(1);
@@ -390,7 +265,7 @@ test('survives a node that fails now and then', async () => {
       return answer();
     };
   const node = Object.fromEntries(
-    Object.entries(healthy).map(([method, answer]) => [method, flaky(answer)]),
+    Object.entries(allAnswers(healthy)).map(([method, answer]) => [method, flaky(answer)]),
   );
   expect((await run(node)).receipt).toMatchObject({ ledger: 1234 });
 });

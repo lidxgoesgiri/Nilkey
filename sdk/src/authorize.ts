@@ -6,7 +6,10 @@ import {
   nativeToScVal,
   xdr,
 } from '@stellar/stellar-sdk';
-import { authDigest, releaseAudience } from './digest.ts';
+import { invocationOf } from './call.ts';
+import { authDigest, authPreimage, releaseAudience } from './digest.ts';
+
+const { scvBytes, scvMap, scvSymbol, scvU32, scvVec, scvVoid } = xdr.ScVal;
 
 /** Fetches a token from GitHub for an audience. */
 export type TokenSource = (audience: string) => Promise<string>;
@@ -35,28 +38,57 @@ export async function authorizeRelease(
   validUntilLedger: number,
   networkPassphrase: string,
 ): Promise<ReleaseAttempt & { entry: xdr.SorobanAuthorizationEntry }> {
+  const { account, ruleId, verifier, identity } = signer;
   const preimage = buildAuthorizationEntryPreimage(unsigned, validUntilLedger, networkPassphrase);
-  const digest = authDigest(signer.account, signer.ruleId, hash(preimage.toXdr()));
+  const digest = authDigest(account, ruleId, hash(preimage.toXdr()));
   const audience = releaseAudience(digest);
   const token = await signer.getToken(audience);
-  const sign = async () => ({ signatureScVal: authPayload(signer, token) });
+  const key = scvVec([scvSymbol('External'), new Address(verifier).toScVal(), scvBytes(identity)]);
+  const sign = async () => ({ signatureScVal: authPayload(ruleId, key, Buffer.from(token)) });
   const entry = await authorizeEntry(unsigned, sign, validUntilLedger, networkPassphrase);
-  return { entry, digest, audience, identity: signer.identity, token };
+  return { entry, digest, audience, identity, token };
 }
 
-/** The signature that `__check_auth` reads: the rule to use, and a token for its signer. */
-function authPayload({ ruleId, verifier, identity }: ReleaseSigner, token: string): xdr.ScVal {
-  const key = xdr.ScVal.scvVec([
-    xdr.ScVal.scvSymbol('External'),
-    new Address(verifier).toScVal(),
-    xdr.ScVal.scvBytes(identity),
-  ]);
-  const val = xdr.ScVal.scvBytes(Buffer.from(token));
-  return nativeToScVal(
+/**
+ * Tells the account that `owner` approves an authorization. The account takes nobody's word for
+ * that: it asks the owner, who signs the second entry.
+ */
+export async function delegateToOwner(
+  unsigned: xdr.SorobanAuthorizationEntry,
+  { account, ruleId, owner }: { account: string; ruleId: number; owner: string },
+  validUntilLedger: number,
+  networkPassphrase: string,
+): Promise<[ofAccount: xdr.SorobanAuthorizationEntry, unsigned: xdr.SorobanAuthorizationEntry]> {
+  const preimage = buildAuthorizationEntryPreimage(unsigned, validUntilLedger, networkPassphrase);
+  const question = authPreimage(account, ruleId, hash(preimage.toXdr()));
+  const key = scvVec([scvSymbol('Delegated'), new Address(owner).toScVal()]);
+  const sign = async () => ({ signatureScVal: authPayload(ruleId, key, new Uint8Array()) });
+  return [
+    await authorizeEntry(unsigned, sign, validUntilLedger, networkPassphrase),
+    new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
+        new xdr.SorobanAddressCredentials({
+          address: new Address(owner).toScAddress(),
+          nonce: crypto.getRandomValues(new BigInt64Array(1))[0] as bigint,
+          signatureExpirationLedger: validUntilLedger,
+          signature: scvVoid(),
+        }),
+      ),
+      rootInvocation: invocationOf({
+        contract: account,
+        function: '__check_auth',
+        args: [question],
+      }),
+    }),
+  ];
+}
+
+/** The signature that `__check_auth` reads: the rule to use, and what its signer has to show. */
+const authPayload = (ruleId: number, key: xdr.ScVal, proof: Uint8Array): xdr.ScVal =>
+  nativeToScVal(
     {
-      context_rule_ids: [xdr.ScVal.scvU32(ruleId)],
-      signers: xdr.ScVal.scvMap([new xdr.ScMapEntry({ key, val })]),
+      context_rule_ids: [scvU32(ruleId)],
+      signers: scvMap([new xdr.ScMapEntry({ key, val: scvBytes(proof) })]),
     },
     { type: { context_rule_ids: ['symbol'], signers: ['symbol'] } },
   );
-}

@@ -1,15 +1,15 @@
 import { Address, hash, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
 /**
- * What a token has to commit to: one authorization of one account under one rule.
- * `signaturePayload` is the hash the network passes to the account's `__check_auth`.
+ * What a signer of an account approves: one authorization under one rule. OpenZeppelin calls it
+ * `AuthDigestPreimage`. `signaturePayload` is the hash the network passes to `__check_auth`.
  */
-export function authDigest(
+export const authPreimage = (
   account: string,
   ruleId: number,
   signaturePayload: Uint8Array,
-): Uint8Array {
-  const preimage = nativeToScVal(
+): xdr.ScVal =>
+  nativeToScVal(
     {
       account: new Address(account),
       context_rule_ids: [xdr.ScVal.scvU32(ruleId)],
@@ -17,8 +17,13 @@ export function authDigest(
     },
     { type: { account: ['symbol'], context_rule_ids: ['symbol'], signature_payload: ['symbol'] } },
   );
-  return hash(preimage.toXdr());
-}
+
+/** What a token has to commit to. */
+export const authDigest = (
+  account: string,
+  ruleId: number,
+  signaturePayload: Uint8Array,
+): Uint8Array => hash(authPreimage(account, ruleId, signaturePayload).toXdr());
 
 /** The audience a release job asks GitHub to sign. */
 export const releaseAudience = (digest: Uint8Array): string =>
