@@ -23,8 +23,9 @@ export {
   type TokenClaims,
 } from './inspect.ts';
 export { fetchIssuerKeys, type IssuerKey } from './issuer-keys.ts';
-export { type Network, payWith, submit, type TransactionReceipt } from './node.ts';
+export { assemble, type Network, payWith, submit, type TransactionReceipt } from './node.ts';
 export { type EntrySigner, keypairSigner, type OwnerCallInput, ownerCall } from './owner.ts';
 export { type ReadInput, readContract } from './read.ts';
 export { type ReleaseInput, type ReleaseReceipt, release } from './release.ts';
+export { buildSetupPlan, contractAddress, type SetupInput, type SetupPlan } from './setup.ts';
 export { installedWasm, type UploadInput, uploadWasm } from './wasm.ts';

@@ -14,7 +14,10 @@
   "scripts": {
     "lint": "biome ci .",
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy": "node --env-file-if-exists=.env scripts/deploy.ts",
+    "verify:deployment": "node scripts/verify-deployment.ts",
+    "owner": "node --env-file-if-exists=.env scripts/owner.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

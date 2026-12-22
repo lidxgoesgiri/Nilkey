@@ -51496,22 +51496,22 @@ var init_assembled_transaction = __esm({
           );
         }
         const invokeContractArgs = invokeOp.func.value;
-        let contractAddress;
+        let contractAddress2;
         let functionName;
         try {
-          contractAddress = invokeContractArgs.contractAddress;
+          contractAddress2 = invokeContractArgs.contractAddress;
           functionName = invokeContractArgs.functionName.toString();
         } catch {
           throw new Error(
             "Could not extract contract address or method name from the transaction envelope."
           );
         }
-        if (!contractAddress || !functionName) {
+        if (!contractAddress2 || !functionName) {
           throw new Error(
             "Could not extract contract address or method name from the transaction envelope."
           );
         }
-        const xdrContractId = Address.fromScAddress(contractAddress).toString();
+        const xdrContractId = Address.fromScAddress(contractAddress2).toString();
         if (xdrContractId !== expectedContractId) {
           throw new Error(
             `Transaction envelope targets contract ${xdrContractId}, but this Client is configured for ${expectedContractId}.`

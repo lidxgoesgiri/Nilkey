@@ -1,0 +1,85 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { buildSetupPlan } from '@nilkey/sdk';
+import { expect, test } from 'vitest';
+import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
+import { passphrase } from './testnet.ts';
+
+const { contracts, owner, source_commit: commit } = deployment;
+/** The workflow that others get. */
+const planned = buildSetupPlan({
+  nilkey: {
+    ...{ network: 'testnet', passphrase, commit, accountWasm: contracts.demo_account.wasm_hash },
+    ...{ verifier: contracts.verifier.id, policy: contracts.policy.id },
+  },
+  identity: {
+    ...{ repositoryId: 1n, repositoryOwnerId: 1n, environment: 'production' },
+    ...{
+      workflowPath: 'octo/token/.github/workflows/release.yml',
+      ref: null,
+      workflowCommit: null,
+    },
+  },
+  ...{ cargoPackage: 'token', target: contracts.demo_app.id, owner, deployer: owner },
+  ...{ upgradeStyle: 'with_operator', adminArgument: null },
+}).workflow.yaml;
+
+const folder = new URL('../.github/workflows/', import.meta.url);
+const files = readdirSync(folder).map((name) => {
+  return { name, text: readFileSync(new URL(name, folder), 'utf8') };
+});
+const workflows = [...files, { name: 'a planned workflow', text: planned }].map((file) => {
+  const { name, text } = file;
+  const [head = '', body = ''] = text.split(/^jobs:\n/m);
+  const jobs = body.split(/^ {2}(?=\w)/m).slice(1);
+  return { name, text, head, jobs: jobs.map((job) => ({ id: job.split(':')[0], text: job })) };
+});
+
+test.each(workflows)('$name runs actions only at a full commit', ({ text }) => {
+  for (const [, action] of text.matchAll(/\buses: *(\S+)/g)) {
+    expect(action).toMatch(/^[\w.-]+(\/[\w.-]+)+@[0-9a-f]{40}$/);
+  }
+});
+
+test.each(workflows)('$name gives rights to single jobs', ({ head }) => {
+  expect(head).toMatch(/^permissions: \{( contents: read )?\}$/m);
+});
+
+const signers = workflows.flatMap(({ name, jobs }) =>
+  jobs
+    .filter(({ text }) => text.includes('id-token: write'))
+    .map(({ id, text }) => ({ job: `${name} ${id}`, text })),
+);
+
+test('knows every job that can ask GitHub for a token', () => {
+  expect(signers.map(({ job }) => job)).toEqual([
+    'ci.yml attest',
+    'demo-release.yml release',
+    'e2e.yml arena',
+    'e2e.yml wrong-workflow',
+    'key-watch.yml attest_verifier',
+    'key-watch.yml attest_rotation_verifier',
+    'rotate-keys.yml attest',
+    'a planned workflow release',
+  ]);
+});
+
+// Code that reaches such a job could sign a release, so it must not come from a registry or a cache.
+test.each(signers)('$job installs nothing', ({ text }) => {
+  expect(text).not.toMatch(/checkout|cache|setup-|npm|npx|cargo|curl/);
+});
+
+test('lets no package change the script that the jobs of e2e.yml sign with', () => {
+  const build = workflows.find(({ name }) => name === 'e2e.yml')?.jobs[0]?.text;
+  expect(build?.match(/npm ci.*/g)).toEqual(['npm ci --ignore-scripts']);
+});
+
+test('plans workflows with the versions of our own', () => {
+  const own = files.find(({ name }) => name === 'demo-release.yml')?.text;
+  for (const [action] of planned.matchAll(/\buses: .*/g)) expect(own).toContain(action);
+});
+
+test('rotates keys with the workflow that the contracts trust', () => {
+  const keyWatch = workflows.find(({ name }) => name === 'key-watch.yml')?.text ?? '';
+  const commits = [...keyWatch.matchAll(/rotate-keys\.yml@(\w+)/g)].map(([, commit]) => commit);
+  expect(commits).toEqual([deployment.rotation.commit, deployment.rotation.commit]);
+});
