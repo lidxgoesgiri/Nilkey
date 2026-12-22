@@ -20,7 +20,7 @@ use soroban_sdk::{
     contract, contractimpl,
     crypto::Hash,
     map,
-    testutils::{Address as _, EnvTestConfig, Ledger as _},
+    testutils::{storage::Instance as _, Address as _, EnvTestConfig, Ledger as _},
     xdr::{
         self, ContractEventBody, HashIdPreimage, HashIdPreimageSorobanAuthorization,
         InvokeContractArgs, Limits, ReadXdr, ScError, ScErrorCode, ScVal,
@@ -369,6 +369,17 @@ fn upgrades_a_contract_with_the_token_of_a_run() {
     }
 }
 
+/// The library extends the lifetime of the rules only.
+#[test]
+fn keeps_the_account_alive_for_30_days() {
+    let world = World::new();
+    assert!(world.upgrades_with(&[world.signed(1)]));
+    let ledgers = world
+        .env
+        .as_contract(&world.account, || world.env.storage().instance().get_ttl());
+    assert_eq!(ledgers, 30 * 17_280);
+}
+
 #[test]
 fn accepts_a_token_once() {
     let world = World::new();
@@ -666,6 +677,7 @@ fn deploys_only_with_valid_rules() {
     assert_eq!(refusal(|w| vec![w.rule(&w.app); 5]), [4201]);
 
     assert_eq!(refusal(|w| vec![w.rule(&w.account)]), [4202]);
+    assert_eq!(refusal(|w| vec![w.rule(&w.owner)]), [4202]);
     assert_eq!(refusal(|w| vec![w.rule(&w.verifier)]), [4202]);
     let last_is_the_policy = |w: &World| vec![w.rule(&w.app), w.rule(&w.policy)];
     assert_eq!(refusal(last_is_the_policy), [4202]);

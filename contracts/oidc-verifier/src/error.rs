@@ -57,4 +57,6 @@ pub enum VerifierError {
     ActivationTooEarly = 4034,
     /// The verifier was deployed without a rotation workflow, so its keys never change.
     RotationDisabled = 4035,
+    /// Proposed keys have to wait between ten minutes and thirty days.
+    InvalidActivationDelay = 4036,
 }

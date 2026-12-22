@@ -1,5 +1,7 @@
 //! The signing keys, and how the rotation workflow replaces them.
 
+use std::panic::catch_unwind;
+
 use soroban_sdk::{Address, IntoVal as _, Map, Symbol, Val};
 
 use super::*;
@@ -10,7 +12,7 @@ use crate::{
 
 /// The ledger time of a new verifier, and how long its proposals wait.
 const START: u64 = 1_798_000_030;
-const DELAY: u64 = 100;
+const DELAY: u64 = 600;
 
 #[derive(Deserialize)]
 pub struct KeySets {
@@ -37,6 +39,10 @@ struct World {
 
 impl World {
     fn new(contract: impl Register) -> Self {
+        Self::with_delay(contract, DELAY)
+    }
+
+    fn with_delay(contract: impl Register, delay: u64) -> Self {
         let env = test_env();
         let vectors = vectors();
         let sets = &vectors.key_sets;
@@ -48,7 +54,7 @@ impl World {
         let address = Address::from_str(&env, &sets.verifier);
         let keys = issuer_keys(&env, &vectors.issuer_keys);
         let rotation = Bytes::from_slice(&env, &unhex(&sets.rotation));
-        env.register_at(&address, contract, (keys, Some(rotation), DELAY));
+        env.register_at(&address, contract, (keys, Some(rotation), delay));
         Self {
             client: OidcVerifierClient::new(&env, &address),
             env,
@@ -179,6 +185,25 @@ fn does_not_deploy_with_a_rotation_workflow_that_can_change() {
         OidcVerifier,
         (issuer_keys(&env, &keys), Some(release), DELAY),
     );
+}
+
+/// Users need time to leave, and the keys must arrive before the issuer signs with them.
+#[test]
+fn deploys_only_with_a_wait_of_ten_minutes_to_thirty_days() {
+    let is_refused = |delay: u64| {
+        let deployment = catch_unwind(|| World::with_delay(OidcVerifier, delay));
+        let Err(panic) = deployment else {
+            return false;
+        };
+        let message = panic.downcast::<String>().unwrap();
+        assert!(message.contains("Error(Contract, #4036)"), "{message}");
+        true
+    };
+    let longest = 30 * 24 * 60 * 60;
+    assert!(!is_refused(600) && !is_refused(longest));
+    for delay in [0, 599, longest + 1, u64::MAX] {
+        assert!(is_refused(delay), "{delay} seconds");
+    }
 }
 
 // ---- Proposals ----

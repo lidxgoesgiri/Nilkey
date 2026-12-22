@@ -461,7 +461,7 @@ await propose('newer', null, [main], { issuedAfter: 20 });
 await propose('next_again', null, next, { issuedAfter: 30 });
 await propose('after_next', 4006, [stranger], {
   generation: 2,
-  issuedAfter: 130,
+  issuedAfter: 630,
   signer: stranger,
 });
 const sixteen = Array.from({ length: 16 }, (_, index) => unusedKey(`unused-${index}`));
