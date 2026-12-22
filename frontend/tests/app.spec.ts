@@ -2,12 +2,15 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import network from '../data/network.json' with { type: 'json' };
 import recorded from '../data/recorded.json' with { type: 'json' };
+import { REPO_PUBLIC } from '../lib/site';
 import { expect, fakeApi, problem, punched, test } from './kit';
 
 const NO_DATABASE = problem('database-unavailable', 503);
 const TICKET = '.nk-say .nk-ticket';
 /** What the recorded run approved, read from its token by hand. */
 const APPROVED = '484a5b60…86d53b';
+/** Behind everything on GitHub that a visitor cannot open. */
+const CLOSED = REPO_PUBLIC ? '' : ', in a private repository';
 
 /** Releases that differ from the recording in their numbers. */
 const releases = (from: number, count: number) =>
@@ -72,7 +75,7 @@ test.describe('demo contract', () => {
     expect(await punched(page, TICKET), 'no hole before the approval is known').toBe(0);
     await expect(approves(page)).toHaveText(APPROVED);
     await expect.poll(() => punched(page, TICKET)).toBe(21);
-    await expect(fact(page, 'Commit')).toHaveText('10aaaaa, in a private repository');
+    await expect(fact(page, 'Commit')).toHaveText(`10aaaaa${CLOSED}`);
     await expect(page.locator('.last a.nk-rel')).toHaveCount(3);
   });
 
@@ -274,9 +277,9 @@ test.describe('one release', () => {
     await expect(approves(page)).toHaveText(APPROVED);
     await expect.poll(() => punched(page, TICKET)).toBe(21);
     await expect(page.locator('.proofs .s')).toHaveText(Array(5).fill('Passed'));
-    await expect(fact(page, 'Commit')).toHaveText('a2aabaa, in a private repository');
-    await expect(fact(page, 'Run')).toHaveText('51001629575, in a private repository');
-    await expect(page.locator('main a[href*="github.com"]')).toHaveCount(0);
+    await expect(fact(page, 'Commit')).toHaveText(`a2aabaa${CLOSED}`);
+    await expect(fact(page, 'Run')).toHaveText(`51001629575${CLOSED}`);
+    await expect(page.locator('main dd a[href*="github.com"]')).toHaveCount(REPO_PUBLIC ? 2 : 0);
     await expect(page.getByRole('link', { name: 'Open in explorer' })).toHaveAttribute(
       'href',
       recorded.links.transaction,

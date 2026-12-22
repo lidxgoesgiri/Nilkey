@@ -49,6 +49,16 @@ export const TextLink = ({ href, className = '', children }: LinkProps) => (
   </Link>
 );
 
+/** For a browser without JavaScript: why the page keeps waiting. */
+export const NeedsScript = () => (
+  <noscript>
+    <p className="nk-small">
+      Reading from testnet needs JavaScript. The recorded release does not.{' '}
+      <TextLink href="/releases/recorded">See the recorded release</TextLink>
+    </p>
+  </noscript>
+);
+
 export const ExternalLink = ({ href, className = '', children }: LinkProps) => (
   <a className={`nk-link ${className}`} href={href} {...NEW_TAB}>
     {children}

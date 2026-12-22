@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { Button, Notice, TextLink, Wait } from '@/components/parts';
+import { Button, NeedsScript, Notice, TextLink, Wait } from '@/components/parts';
 import { Ticket } from '@/components/ticket';
 import { LATE, Trouble } from '@/components/trouble';
 import type { ReleaseDetail } from '@/lib/api';
@@ -33,6 +33,7 @@ export function LiveRelease({ id }: { id: string }) {
         <p className="nk-lead" role="status">
           {late ? LATE : 'Reading from testnet…'}
         </p>
+        <NeedsScript />
         <section className="nk-say nk-f-blue" aria-hidden="true">
           <div className="say">
             <Wait w="17ch" h="48px" />

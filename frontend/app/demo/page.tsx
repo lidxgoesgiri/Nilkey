@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Page } from '@/components/page';
-import { Chip } from '@/components/parts';
+import { Chip, NeedsScript } from '@/components/parts';
 import { EARLIER, NETWORK, RECORDED } from '@/lib/data';
 import { short } from '@/lib/format';
 import { Demo } from './demo';
@@ -27,6 +27,7 @@ export default function DemoPage() {
           A contract on Stellar testnet whose only admin is a release account. It accepts
           GitHub&apos;s signature instead of a stored key.
         </p>
+        <NeedsScript />
         <Demo
           app={contracts.demo_app}
           account={contracts.demo_account}

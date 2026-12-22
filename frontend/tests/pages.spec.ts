@@ -1,4 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
+import { REPO_PUBLIC } from '../lib/site';
 import { covered, expect, fakeApi, test } from './kit';
 
 const PAGES = [
@@ -34,6 +35,35 @@ for (const path of PAGES) {
     }
   });
 }
+
+for (const path of ['/demo', '/releases', '/releases/12'])
+  test(`without a script ${path} says what is missing`, async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(path);
+    await expect(page.locator('noscript p')).toContainText('Reading from testnet needs JavaScript');
+    await page.locator('noscript a').click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Release from run 51001629575',
+    );
+    await context.close();
+  });
+
+test('what needs our repository is there only when everyone can open it', async ({ page }) => {
+  await fakeApi(page);
+  await page.goto('/');
+  await expect(page.locator('footer li')).toHaveText(
+    REPO_PUBLIC ? ['Source code', 'Docs', 'API', 'Security'] : ['API'],
+  );
+  for (const [path, text] of [
+    ['/demo', 'See the workflow on GitHub'],
+    ['/lab', 'npm run demo'],
+    ['/releases/recorded', 'npm run demo'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('main').getByText(text), path).toHaveCount(REPO_PUBLIC ? 1 : 0);
+  }
+});
 
 test('a shared link shows the picture, and the tab shows the icon', async ({ request }) => {
   for (const path of PAGES) {

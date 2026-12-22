@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Page } from '@/components/page';
+import { NeedsScript } from '@/components/parts';
 import { EARLIER, NETWORK, RECORDED } from '@/lib/data';
 import { ReleasePages } from './list';
 
@@ -20,6 +21,7 @@ export default function ReleasesPage() {
         <p className="nk-lead">
           Every upgrade of the demo contract that GitHub approved, read from testnet.
         </p>
+        <NeedsScript />
         <ReleasePages
           account={NETWORK.contracts.demo_account.id}
           recorded={recorded}
