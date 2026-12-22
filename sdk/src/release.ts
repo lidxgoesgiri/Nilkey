@@ -31,12 +31,13 @@ export async function release(input: ReleaseInput): Promise<ReleaseReceipt> {
   const [verifier, identity] = await onlySigner(network, account, ruleId, 'External');
   const recorded = await network.simulate(Operation.invokeContractFunction(call), 'prepare');
   const { ofAccount, ofOthers } = authorizationsFor(recorded, account, call);
+  const [unsigned] = ofAccount;
   if (ofOthers.length > 0) {
     throw unexpectedAuthorization(`A workflow can only make a call that ${account} approves`);
   }
 
   const { entry, ...attempt } = await authorizeRelease(
-    ofAccount,
+    unsigned,
     { account, ruleId, verifier, identity, getToken: orTokenUnavailable(input.getToken) },
     recorded.latestLedger + SIGNATURE_LEDGERS,
     passphrase,

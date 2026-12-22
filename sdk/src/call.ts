@@ -21,25 +21,28 @@ export const invocationOf = (call: ContractCall) =>
     subInvocations: [],
   });
 
+type Entry = xdr.SorobanAuthorizationEntry;
+
 /**
- * The authorizations that a call needs, one of them from the account. The node lists them, so it
- * could slip in something else to sign. None of them may cover more than the call.
+ * The authorizations that a call needs. The account has to approve a call once, or twice when it
+ * gets a new owner. The node lists the authorizations, so it could slip in something else to sign:
+ * none of them may cover more than the call.
  */
 export function authorizationsFor(
   { result }: rpc.Api.SimulateTransactionSuccessResponse,
   account: string,
   call: ContractCall,
-): { ofAccount: xdr.SorobanAuthorizationEntry; ofOthers: xdr.SorobanAuthorizationEntry[] } {
+  approvals: 1 | 2 = 1,
+): { ofAccount: [Entry, ...Entry[]]; ofOthers: Entry[] } {
   const expected = invocationOf(call);
   const entries = result?.auth ?? [];
-  const isOfAccount = (entry: xdr.SorobanAuthorizationEntry) =>
-    inspectAuthEntry(entry).address === account;
-  const [ofAccount, ...repeated] = entries.filter(isOfAccount);
+  const isOfAccount = (entry: Entry) => inspectAuthEntry(entry).address === account;
+  const [first, ...more] = entries.filter(isOfAccount);
   const isExact = entries.every((entry) => entry.rootInvocation.equals(expected));
-  if (!ofAccount || repeated.length > 0 || !isExact) {
+  if (!first || 1 + more.length !== approvals || !isExact) {
     throw unexpectedAuthorization(`${call.function} must need ${account} to approve this call`);
   }
-  return { ofAccount, ofOthers: entries.filter((entry) => !isOfAccount(entry)) };
+  return { ofAccount: [first, ...more], ofOthers: entries.filter((entry) => !isOfAccount(entry)) };
 }
 
 export const unexpectedAuthorization = (expectation: string) =>

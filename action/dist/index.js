@@ -54427,16 +54427,16 @@ var invocationOf = (call) => new xdr_exports.SorobanAuthorizedInvocation({
   ),
   subInvocations: []
 });
-function authorizationsFor({ result }, account, call) {
+function authorizationsFor({ result }, account, call, approvals = 1) {
   const expected = invocationOf(call);
   const entries = result?.auth ?? [];
   const isOfAccount = (entry) => inspectAuthEntry(entry).address === account;
-  const [ofAccount, ...repeated] = entries.filter(isOfAccount);
+  const [first, ...more] = entries.filter(isOfAccount);
   const isExact = entries.every((entry) => entry.rootInvocation.equals(expected));
-  if (!ofAccount || repeated.length > 0 || !isExact) {
+  if (!first || 1 + more.length !== approvals || !isExact) {
     throw unexpectedAuthorization(`${call.function} must need ${account} to approve this call`);
   }
-  return { ofAccount, ofOthers: entries.filter((entry) => !isOfAccount(entry)) };
+  return { ofAccount: [first, ...more], ofOthers: entries.filter((entry) => !isOfAccount(entry)) };
 }
 var unexpectedAuthorization = (expectation) => new NilkeyError("unexpected_authorization", "prepare", `${expectation}, and nothing else`);
 var calls = {
@@ -54792,8 +54792,8 @@ var EXPLANATIONS = {
   ],
   4205: [
     "PolicyRequired",
-    "Without its last policy, the rule would allow every function.",
-    "Add the new policy first, or remove the whole rule."
+    "Without a policy, the rule would allow every function.",
+    "Name a policy when you add a rule. To replace one, add the new policy first."
   ],
   4301: [
     "NotAdmin",
@@ -54853,11 +54853,12 @@ async function release(input) {
   const [verifier, identity] = await onlySigner(network, account, ruleId, "External");
   const recorded = await network.simulate(Operation2.invokeContractFunction(call), "prepare");
   const { ofAccount, ofOthers } = authorizationsFor(recorded, account, call);
+  const [unsigned] = ofAccount;
   if (ofOthers.length > 0) {
     throw unexpectedAuthorization(`A workflow can only make a call that ${account} approves`);
   }
   const { entry, ...attempt } = await authorizeRelease(
-    ofAccount,
+    unsigned,
     { account, ruleId, verifier, identity, getToken: orTokenUnavailable(input.getToken) },
     recorded.latestLedger + SIGNATURE_LEDGERS,
     passphrase

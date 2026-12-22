@@ -9,6 +9,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { expect, test, vi } from 'vitest';
+import type { ContractCall } from './call.ts';
 import {
   address,
   against,
@@ -25,7 +26,7 @@ const PASSPHRASE = Networks.TESTNET;
 const account = 'CAD2WHJPTYKGGQUCXUM4J2SAJXAO6VHGOKK6IXOZKMBQN2YDCZ4Z27XY';
 const keypair = (seed: number) => Keypair.fromRawEd25519Seed(Buffer.alloc(32, seed));
 const owner = keypair(1);
-const revoke = {
+const revoke: ContractCall = {
   contract: account,
   function: 'remove_context_rule',
   args: [xdr.ScVal.scvU32(1)],
@@ -49,12 +50,19 @@ const invocation = (contract: string, functionName: string, args: xdr.ScVal[]) =
     subInvocations: [],
   });
 const revocation = invocation(revoke.contract, revoke.function, revoke.args);
-const askedOf = (id: string, rootInvocation = revocation) =>
+const newOwner = keypair(9);
+const handover: ContractCall = {
+  contract: account,
+  function: 'set_owner',
+  args: [address(newOwner.publicKey())],
+};
+const takeover = invocation(handover.contract, handover.function, handover.args);
+const askedOf = (id: string, rootInvocation = revocation, nonce = 5n) =>
   new xdr.SorobanAuthorizationEntry({
     credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(
       new xdr.SorobanAddressCredentials({
         address: new Address(id).toScAddress(),
-        nonce: 5n,
+        nonce,
         signatureExpirationLedger: 0,
         signature: scvVoid(),
       }),
@@ -69,10 +77,18 @@ const healthy = {
 const run = (
   node: Partial<FakeNode> = {},
   signEntry: EntrySigner = keypairSigner(PASSPHRASE, owner),
+  call = revoke,
 ) =>
   against({ ...healthy, ...node }, PASSPHRASE, (rpc) =>
-    ownerCall({ rpc, passphrase: PASSPHRASE, account, call: revoke, signEntry, feePayer }),
+    ownerCall({ rpc, passphrase: PASSPHRASE, account, call, signEntry, feePayer }),
   );
+
+/** Signs for the owner and for the new one, each with their own key. */
+const bothOwners = () =>
+  vi.fn<EntrySigner>(async (entry, validUntilLedger) => {
+    const signer = inspectAuthEntry(entry).address === newOwner.publicKey() ? newOwner : owner;
+    return keypairSigner(PASSPHRASE, signer)(entry, validUntilLedger);
+  });
 
 /** The authorizations of the only transaction that was sent. */
 function sentAuthorizations() {
@@ -89,16 +105,17 @@ function sentAuthorizations() {
   });
 }
 
-test('makes a call that the owner signs', async () => {
-  const { receipt } = await run();
-  expect(receipt).toMatchObject({ ledger: 1234, fee: 4_321_000n });
+type Authorization = ReturnType<typeof sentAuthorizations>[number];
 
-  const [ofAccount, ofOwner, ...others] = sentAuthorizations();
-  expect(others).toEqual([]);
-
+function expectApproval(
+  ofAccount: Authorization | undefined,
+  ofOwner: Authorization | undefined,
+  owner: Keypair,
+  call: xdr.SorobanAuthorizedInvocation,
+) {
   // The account learns that the owner approves this under rule 0.
   expect(ofAccount?.address).toBe(account);
-  expect(ofAccount?.invocation.equals(revocation)).toBe(true);
+  expect(ofAccount?.invocation.equals(call)).toBe(true);
   const signature = struct({
     context_rule_ids: scvVec([scvU32(0)]),
     signers: scvMap([
@@ -119,6 +136,34 @@ test('makes a call that the owner signs', async () => {
   expect(more).toEqual([]);
   expect(Buffer.from(signed.public_key)).toEqual(Buffer.from(owner.rawPublicKey()));
   expect(owner.verify(ofOwner?.payload ?? new Uint8Array(), signed.signature)).toBe(true);
+}
+
+test('makes a call that the owner signs', async () => {
+  const { receipt } = await run();
+  expect(receipt).toMatchObject({ ledger: 1234, fee: 4_321_000n });
+
+  const [ofAccount, ofOwner, ...others] = sentAuthorizations();
+  expect(others).toEqual([]);
+  expectApproval(ofAccount, ofOwner, owner, revocation);
+});
+
+test('hands the account over when the old and the new owner sign, in this order', async () => {
+  const twice = [askedOf(account, takeover, 6n), askedOf(account, takeover, 7n)];
+  await run({ record: () => simulated(scvVoid(), twice) }, bothOwners(), handover);
+
+  const [first, ofOwner, second, ofNewOwner, ...others] = sentAuthorizations();
+  expect(others).toEqual([]);
+  expectApproval(first, ofOwner, owner, takeover);
+  expectApproval(second, ofNewOwner, newOwner, takeover);
+});
+
+test('needs one approval for the `set_owner` of another contract', async () => {
+  const contract = 'CBKYA6QL7S3MO2QD77JQKOGRT5BIWE3FL3GPUYTGQU6TRFRUTATT5QNU';
+  const asked = askedOf(account, invocation(contract, handover.function, handover.args));
+  const call = { ...handover, contract };
+  const { error } = await run({ record: () => simulated(scvVoid(), [asked]) }, undefined, call);
+  expect(error).toBeUndefined();
+  expect(sentAuthorizations()).toHaveLength(2);
 });
 
 test('orders the signatures of an owner with several keys', async () => {
@@ -141,11 +186,7 @@ test('orders the signatures of an owner with several keys', async () => {
 });
 
 test('asks everyone who has to approve the call', async () => {
-  const newOwner = keypair(9);
-  const signEntry = vi.fn<EntrySigner>(async (entry, validUntilLedger) => {
-    const signer = inspectAuthEntry(entry).address === newOwner.publicKey() ? newOwner : owner;
-    return keypairSigner(PASSPHRASE, signer)(entry, validUntilLedger);
-  });
+  const signEntry = bothOwners();
   const both = [askedOf(newOwner.publicKey()), askedOf(account)];
   await run({ record: () => simulated(scvVoid(), both) }, signEntry);
 
@@ -166,22 +207,24 @@ test('leaves the approval of the fee payer to the signature of the transaction',
 });
 
 test('signs nothing when the node asks for approval of something else', async () => {
-  const takeover = invocation(account, 'set_owner', [address(feePayer.publicKey())]);
   const nested = new xdr.SorobanAuthorizedInvocation({
     function: revocation.function,
     subInvocations: [takeover],
   });
-  const unexpected = [
-    [],
-    [askedOf(owner.publicKey())],
-    [askedOf(account, takeover)],
-    [askedOf(account, nested)],
-    [askedOf(account), askedOf(owner.publicKey(), takeover)],
-    [askedOf(account), askedOf(account)],
+  const ofAccount = askedOf(account, takeover);
+  const unexpected: [ContractCall, xdr.SorobanAuthorizationEntry[]][] = [
+    [revoke, []],
+    [revoke, [askedOf(owner.publicKey())]],
+    [revoke, [ofAccount]],
+    [revoke, [askedOf(account, nested)]],
+    [revoke, [askedOf(account), askedOf(owner.publicKey(), takeover)]],
+    [revoke, [askedOf(account), askedOf(account)]],
+    [handover, [ofAccount]],
+    [handover, [ofAccount, ofAccount, ofAccount]],
   ];
-  for (const auth of unexpected) {
+  for (const [call, auth] of unexpected) {
     const signEntry = vi.fn(keypairSigner(PASSPHRASE, owner));
-    const { error } = await run({ record: () => simulated(scvVoid(), auth) }, signEntry);
+    const { error } = await run({ record: () => simulated(scvVoid(), auth) }, signEntry, call);
     expect(error).toMatchObject({ code: 'unexpected_authorization', stage: 'prepare' });
     expect(signEntry).not.toHaveBeenCalled();
   }

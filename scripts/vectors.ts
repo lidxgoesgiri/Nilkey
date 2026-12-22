@@ -213,7 +213,8 @@ const malformed: Record<string, string[]> = {
   empty_signature: [header, payload, ''],
   padded: [header, payload, `${signature}==`],
   leftover_bits: [header, payload, `${signature.slice(0, -1)}_`],
-  impossible_length: [header, payload, signature.slice(0, -1)],
+  // The header has 36 bytes and fills 48 characters, so the last `A` belongs to no byte.
+  impossible_length: [`${part(`{"alg":"RS256", "kid":"${main.kid}"}`)}A`, payload, signature],
   standard_base64: [header, payload, `+${signature.slice(1)}`],
   signature_of_255_bytes: [header, payload, part(Buffer.from(signature, 'base64url').subarray(1))],
   header_not_json: [part('RS256'), payload, signature],
@@ -275,6 +276,7 @@ await refuse(4009, 'audience_of_another_release', { aud: releaseAudience(new Uin
 await refuse(4009, 'audience_in_capitals', {
   aud: `nilkey:release:v1:${hex(hash).toUpperCase()}`,
 });
+await refuse(4009, 'audience_with_a_longer_hash', { aud: `nilkey:release:v1:${hex(hash)}00` });
 await refuse(4009, 'audience_of_a_key_change', { aud: `nilkey:keys:v1:${hex(hash)}` });
 await refuse(4010, 'another_repository', { repository_id: '1506644452' });
 // A contributor picks the workflow name. Its text must stay inside its own string.

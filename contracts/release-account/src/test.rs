@@ -99,6 +99,17 @@ impl CustomAccountInterface for Owner {
     }
 }
 
+/// A contract that can call others, but that cannot sign for a call of someone else.
+#[contract]
+struct Timelock;
+
+#[contractimpl]
+impl Timelock {
+    pub fn take_over(e: Env, account: Address) {
+        ReleaseAccountClient::new(&e, &account).set_owner(&e.current_contract_address());
+    }
+}
+
 /// A demo app whose admin is a release account. One workflow may upgrade it.
 struct World {
     env: Env,
@@ -165,6 +176,11 @@ impl World {
         let wasm = compiled("demo_app");
         self.env
             .register_at(&self.app, wasm.as_slice(), (&self.account,));
+    }
+
+    fn new_policy(&self) -> Address {
+        let wasm = compiled("release_policy");
+        self.env.register(wasm.as_slice(), ())
     }
 
     /// Lets the workflow of the vectors call `upgrade` on a contract.
@@ -240,6 +256,41 @@ impl World {
         context_rule_ids: &[u32],
         root_invocation: SorobanAuthorizedInvocation,
     ) -> SorobanAuthorizationEntry {
+        let signature = self.signature(signers, context_rule_ids);
+        entry(&self.account, 1, signature, root_invocation)
+    }
+
+    /// The approval of an owner: the account names the owner, and the owner answers the account.
+    fn approval(
+        &self,
+        owner: &Address,
+        nonce: i64,
+        call: &SorobanAuthorizedInvocation,
+    ) -> [SorobanAuthorizationEntry; 2] {
+        let env = &self.env;
+        let preimage = HashIdPreimage::SorobanAuthorization(HashIdPreimageSorobanAuthorization {
+            network_id: xdr::Hash(env.ledger().get().network_id),
+            nonce,
+            signature_expiration_ledger: EXPIRATION_LEDGER,
+            invocation: call.clone(),
+        });
+        let preimage = Bytes::from_slice(env, &preimage.to_xdr(Limits::none()).unwrap());
+        let question = AuthDigestPreimage {
+            account: self.account.clone(),
+            signature_payload: env.crypto().sha256(&preimage).to_bytes(),
+            context_rule_ids: soroban_sdk::vec![env, 0],
+        };
+        let answer = self.invocation(&self.account, "__check_auth", (question,));
+        let signer = (Signer::Delegated(owner.clone()), Bytes::new(env));
+        let signature = self.signature(&[signer], &[0]);
+        [
+            entry(&self.account, nonce, signature, call.clone()),
+            entry(owner, nonce, ScVal::Void, answer),
+        ]
+    }
+
+    /// What the release account reads as its signature.
+    fn signature(&self, signers: &[(Signer, Bytes)], context_rule_ids: &[u32]) -> ScVal {
         let mut payload = AuthPayload {
             signers: map![&self.env],
             context_rule_ids: soroban_sdk::Vec::from_slice(&self.env, context_rule_ids),
@@ -248,8 +299,7 @@ impl World {
             payload.signers.set(signer.clone(), signature.clone());
         }
         let payload: Val = payload.into_val(&self.env);
-        let signature = ScVal::try_from_val(&self.env, &payload).unwrap();
-        entry(&self.account, signature, root_invocation)
+        ScVal::try_from_val(&self.env, &payload).unwrap()
     }
 
     /// The errors behind the last call. Its caller only learns that an authorization failed.
@@ -279,13 +329,14 @@ impl World {
 
 fn entry(
     address: &Address,
+    nonce: i64,
     signature: ScVal,
     root_invocation: SorobanAuthorizedInvocation,
 ) -> SorobanAuthorizationEntry {
     SorobanAuthorizationEntry {
         credentials: SorobanCredentials::Address(SorobanAddressCredentials {
             address: address.into(),
-            nonce: 1,
+            nonce,
             signature_expiration_ledger: EXPIRATION_LEDGER,
             signature,
         }),
@@ -410,6 +461,90 @@ fn starts_with_an_owner_and_its_release_rules() {
     assert_eq!(release.valid_until, None);
 }
 
+/// Changes something in the account, and tells whether that worked.
+type Change = fn(&World) -> bool;
+
+#[test]
+fn changes_only_with_an_approval() {
+    let changes: [(&str, Change); 9] = [
+        ("set_owner", |world| {
+            let new_owner = Address::generate(&world.env);
+            world.account().try_set_owner(&new_owner).is_ok()
+        }),
+        ("add_context_rule", |world| {
+            let env = &world.env;
+            let target = ContextRuleType::CallContract(world.app.clone());
+            let name = soroban_sdk::String::from_str(env, "second");
+            let signer = Signer::External(world.verifier.clone(), world.identity());
+            let policies = map![env, (world.policy.clone(), world.calls().to_val())];
+            let signers = soroban_sdk::vec![env, signer];
+            let account = world.account();
+            let added = account.try_add_context_rule(&target, &name, &None, &signers, &policies);
+            added.is_ok()
+        }),
+        ("update_context_rule_name", |world| {
+            let name = soroban_sdk::String::from_str(&world.env, "other");
+            let account = world.account();
+            let updated = account.try_update_context_rule_name(&RELEASE_RULE, &name);
+            updated.is_ok()
+        }),
+        ("update_context_rule_valid_until", |world| {
+            let expiry = Some(EXPIRATION_LEDGER);
+            let account = world.account();
+            let updated = account.try_update_context_rule_valid_until(&RELEASE_RULE, &expiry);
+            updated.is_ok()
+        }),
+        ("remove_context_rule", |world| {
+            let removed = world.account().try_remove_context_rule(&RELEASE_RULE);
+            removed.is_ok()
+        }),
+        ("add_signer", |world| {
+            let signer = Signer::Delegated(Address::generate(&world.env));
+            world
+                .account()
+                .try_add_signer(&RELEASE_RULE, &signer)
+                .is_ok()
+        }),
+        ("remove_signer", |world| {
+            let account = world.account();
+            let signers = account.get_context_rule(&RELEASE_RULE).signer_ids;
+            let removed = account.try_remove_signer(&RELEASE_RULE, &signers.get_unchecked(0));
+            removed.is_ok()
+        }),
+        ("add_policy", |world| {
+            let calls = world.calls().to_val();
+            let account = world.account();
+            let added = account.try_add_policy(&RELEASE_RULE, &world.new_policy(), &calls);
+            added.is_ok()
+        }),
+        ("remove_policy", |world| {
+            let account = world.account();
+            let policy = account.get_policy_id(&world.policy);
+            account.try_remove_policy(&RELEASE_RULE, &policy).is_ok()
+        }),
+    ];
+    for (function, change) in changes {
+        let world = World::new();
+        world.env.mock_all_auths();
+        // The last policy of a rule cannot be removed.
+        let calls = world.calls().to_val();
+        let second = world.new_policy();
+        world.account().add_policy(&RELEASE_RULE, &second, &calls);
+
+        world.env.set_auths(&[]);
+        assert!(!change(&world), "{function} works without an approval");
+        let missing = ScError::Auth(ScErrorCode::InvalidAction);
+        assert!(
+            world.errors().contains(&missing),
+            "{function}: {:?}",
+            world.errors()
+        );
+
+        world.env.mock_all_auths();
+        assert!(change(&world), "{function}: {:?}", world.errors());
+    }
+}
+
 #[test]
 fn stops_releases_when_the_owner_removes_the_rule() {
     let world = World::new();
@@ -446,12 +581,34 @@ fn keeps_a_policy_on_every_release_rule() {
     let refused = account.try_remove_policy(&RELEASE_RULE, &old);
     assert_eq!(code(refused), 4205);
 
-    let wasm = compiled("release_policy");
-    let replacement = world.env.register(wasm.as_slice(), ());
+    let replacement = world.new_policy();
     account.add_policy(&RELEASE_RULE, &replacement, &world.calls().to_val());
     account.remove_policy(&RELEASE_RULE, &old);
     let policies = account.get_context_rule(&RELEASE_RULE).policies;
     assert_eq!(policies, soroban_sdk::vec![&world.env, replacement]);
+}
+
+#[test]
+fn adds_only_rules_that_have_a_policy() {
+    let world = World::new();
+    let env = &world.env;
+    env.mock_all_auths();
+    let name = soroban_sdk::String::from_str(env, "second");
+    let workflow = Signer::External(world.verifier.clone(), world.identity());
+    let signers = soroban_sdk::vec![env, workflow];
+    let add = |target, policies| {
+        let account = world.account();
+        account.try_add_context_rule(&target, &name, &None, &signers, &policies)
+    };
+
+    let app = ContextRuleType::CallContract(world.app.clone());
+    let every_contract = ContextRuleType::Default;
+    for target in [app.clone(), every_contract] {
+        assert_eq!(code(add(target, map![env])), 4205);
+    }
+    let calls = world.calls().to_val();
+    let added = add(app, map![env, (world.policy.clone(), calls)]);
+    assert_eq!(added.unwrap().unwrap().id, 2);
 }
 
 #[test]
@@ -460,36 +617,38 @@ fn changes_the_owner_when_the_old_and_the_new_one_sign() {
     let env = &world.env;
     let new_owner = env.register(Owner, ());
     let set_owner = world.invocation(&world.account, "set_owner", (&new_owner,));
+    let [old_rule, old_owner] = world.approval(&world.owner, 1, &set_owner);
+    let [new_rule, answer] = world.approval(&new_owner, 2, &set_owner);
+    let approvals = [old_rule, old_owner, new_rule, answer];
 
-    // The old owner signs a call of the account's `__check_auth`, the new one signs `set_owner`.
-    let preimage = HashIdPreimage::SorobanAuthorization(HashIdPreimageSorobanAuthorization {
-        network_id: xdr::Hash(env.ledger().get().network_id),
-        nonce: 1,
-        signature_expiration_ledger: EXPIRATION_LEDGER,
-        invocation: set_owner.clone(),
-    });
-    let preimage = Bytes::from_slice(env, &preimage.to_xdr(Limits::none()).unwrap());
-    let digest = AuthDigestPreimage {
-        account: world.account.clone(),
-        signature_payload: env.crypto().sha256(&preimage).to_bytes(),
-        context_rule_ids: soroban_sdk::vec![env, 0],
-    };
-    let check_auth = world.invocation(&world.account, "__check_auth", (digest,));
-    let owner = (Signer::Delegated(world.owner.clone()), Bytes::new(env));
-    let account = world.authorization(&[owner], &[0], set_owner.clone());
-    let old = entry(&world.owner, ScVal::Void, check_auth);
-    let new = entry(&new_owner, ScVal::Void, set_owner);
+    for missing in 0..approvals.len() {
+        let mut others = approvals.to_vec();
+        others.remove(missing);
+        env.set_auths(&others);
+        let result = world.account().try_set_owner(&new_owner);
+        assert!(result.is_err(), "without approval {missing}");
+    }
 
-    env.set_auths(&[account.clone(), old.clone()]);
-    assert!(world.account().try_set_owner(&new_owner).is_err());
-    env.set_auths(&[account.clone(), new.clone()]);
-    assert!(world.account().try_set_owner(&new_owner).is_err());
-
-    env.set_auths(&[account, old, new]);
+    env.set_auths(&approvals);
     world.account().set_owner(&new_owner);
     let signers = world.account().get_context_rule(&0).signers;
     let new_signer = Signer::Delegated(new_owner);
     assert_eq!(signers, soroban_sdk::vec![env, new_signer]);
+}
+
+/// A contract counts as signed for its own calls. That says nothing about the calls of others,
+/// and those are what an owner has to sign.
+#[test]
+fn refuses_an_owner_that_can_only_make_calls() {
+    let world = World::new();
+    let timelock = world.env.register(Timelock, ());
+    let set_owner = world.invocation(&world.account, "set_owner", (&timelock,));
+    let old = world.approval(&world.owner, 1, &set_owner);
+    let new = world.approval(&timelock, 2, &set_owner);
+
+    world.env.set_auths(&[old, new].concat());
+    let timelock = TimelockClient::new(&world.env, &timelock);
+    assert!(timelock.try_take_over(&world.account).is_err());
 }
 
 // ---- Deployment ----

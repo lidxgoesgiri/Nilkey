@@ -214,8 +214,8 @@ const EXPLANATIONS: Record<number, [name: string, title: string, fix: string]> =
   ],
   4205: [
     'PolicyRequired',
-    'Without its last policy, the rule would allow every function.',
-    'Add the new policy first, or remove the whole rule.',
+    'Without a policy, the rule would allow every function.',
+    'Name a policy when you add a rule. To replace one, add the new policy first.',
   ],
 
   4301: [
