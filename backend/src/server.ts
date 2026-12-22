@@ -6,6 +6,7 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import manifest from '../package.json' with { type: 'json' };
 import { attackRoutes } from './attacks/routes.ts';
 import { keyRoutes } from './keys/routes.ts';
+import { liveRoutes } from './live/routes.ts';
 import { answerWithProblem, Problem, ProblemSchema } from './platform/problems.ts';
 import { formats } from './platform/schemas.ts';
 import type { Services } from './platform/services.ts';
@@ -71,6 +72,7 @@ export function createServer(services: Services, options: FastifyServerOptions =
       api.register(attackRoutes, services);
       api.register(keyRoutes, services);
       api.register(releaseRoutes, { ...services, catchUp });
+      api.register(liveRoutes, { ...services, catchUp });
       api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: '/api/v1' },
