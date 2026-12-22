@@ -13,14 +13,16 @@ const workflow = readFileSync(
 const [, indented = ''] = workflow.split(/^ {8}run: \|\n/m);
 const script = indented.replaceAll(/^ {10}/gm, '');
 
-/** Stands in for GitHub: publishes `JWKS`, and answers a token request with its own address. */
+/** Stands in for GitHub: publishes `JWKS`, and signs a token about the address of the request. */
 const github = `globalThis.fetch = async (url, { headers }) => {
   console.error('request');
   if (url === 'https://token.actions.githubusercontent.com/.well-known/jwks') {
     return Response.json(JSON.parse(process.env.JWKS));
   }
   if (headers.authorization !== 'Bearer request-secret') return new Response('', { status: 401 });
-  return Response.json({ value: url });
+  const parts = [{ kid: process.env.SIGNING_KEY }, url].map((part) => JSON.stringify(part));
+  const encoded = parts.map((part) => Buffer.from(part).toString('base64url'));
+  return Response.json({ value: [...encoded, 'signature'].join('.') });
 };`;
 
 let directory: string;
@@ -31,8 +33,9 @@ afterEach(() => rmSync(directory, { recursive: true }));
 
 const { verifier, proposals } = vectors.key_sets;
 const inputs = { NETWORK: 'testnet', VERIFIER: verifier, GENERATION: '1' };
+const environment = { ...inputs, SIGNING_KEY: '' };
 
-function run(jwks: unknown[], change: Partial<typeof inputs> = {}) {
+function run(jwks: { kid?: string | undefined }[], change: Partial<typeof environment> = {}) {
   const file = join(directory, 'script');
   const output = join(directory, 'output');
   writeFileSync(file, script);
@@ -44,6 +47,7 @@ function run(jwks: unknown[], change: Partial<typeof inputs> = {}) {
       encoding: 'utf8',
       env: {
         ...inputs,
+        SIGNING_KEY: jwks.at(-1)?.kid,
         ...change,
         JWKS: JSON.stringify({ keys: jwks }),
         GITHUB_OUTPUT: output,
@@ -56,6 +60,14 @@ function run(jwks: unknown[], change: Partial<typeof inputs> = {}) {
   const outputs = Object.fromEntries(lines.map((line) => line.split(/=(.*)/s)));
   return { status, stderr, requests: stderr.split('request\n').length - 1, outputs };
 }
+
+/** What a run leaves that stopped after so many requests. */
+const stopped = (requests: number) => ({
+  status: 1,
+  stderr: expect.any(String),
+  requests,
+  outputs: {},
+});
 
 type Key = (typeof proposals)[number]['keys'][number];
 const jwk = ({ kid, modulus }: Key) => ({
@@ -83,7 +95,8 @@ describe('rotate-keys.yml', () => {
       const { status, stderr, outputs } = run(published, { GENERATION: `${expected.generation}` });
 
       expect(status, stderr).toBe(0);
-      const requested = new URL(Buffer.from(outputs.token, 'hex').toString());
+      const [, about = ''] = Buffer.from(outputs.token, 'hex').toString().split('.');
+      const requested = new URL(JSON.parse(Buffer.from(about, 'base64url').toString()));
       expect(requested.searchParams.get('audience')).toBe(audienceOf(expected));
       expect(JSON.parse(outputs.keys)).toEqual(
         expected.keys.map(({ kid_hash, modulus }) => ({ kid_hash, modulus })),
@@ -112,8 +125,15 @@ describe('rotate-keys.yml', () => {
   it('requests no token for a set that the contract refuses', () => {
     const published = [...proposal('sixteen_keys').keys, ...proposal('after_next').keys].map(jwk);
     for (const keys of [[], published]) {
-      expect(run(keys)).toMatchObject({ status: 1, requests: 1, outputs: {} });
+      expect(run(keys)).toEqual(stopped(1));
     }
+  });
+
+  // Such a set would refuse GitHub's next token, and with it every proposal that repairs the set.
+  it('proposes no set without the key that GitHub signs with', () => {
+    const published = proposal('next').keys.map(jwk);
+    const change = { SIGNING_KEY: 'a key that GitHub left out' };
+    expect(run(published, change)).toEqual(stopped(2));
   });
 
   it.each<Partial<typeof inputs>>([
@@ -130,6 +150,6 @@ describe('rotate-keys.yml', () => {
     { GENERATION: '4294967296' },
     { GENERATION: 'a[$(id)]' },
   ])('refuses %j before it makes a request', (change) => {
-    expect(run([], change)).toMatchObject({ status: 1, requests: 0, outputs: {} });
+    expect(run([], change)).toEqual(stopped(0));
   });
 });

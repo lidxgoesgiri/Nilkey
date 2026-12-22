@@ -44,7 +44,26 @@ describe('encodeIdentity', () => {
     ['a workflow path with a ref', { workflowPath: `${source.workflowPath}@refs/heads/main` }],
     ['an abbreviated commit', { workflowCommit: '57f7c4c' }],
     ['an empty environment', { environment: '' }],
+    ['an environment with a line break', { environment: 'production\n' }],
+    ['an environment that is not ASCII', { environment: 'produção' }],
   ])('refuses %s, because the contract could never match it', (_, change) => {
     expect(() => encodeIdentity({ ...source, ...change })).toThrow(RangeError);
+  });
+
+  // The contract compares no text with escapes, and these are what JSON encoders escape by default.
+  test.each([...'"\\`\'&+<>'])('refuses a name with %s, which GitHub may escape', (character) => {
+    const names = [
+      { environment: `a${character}b` },
+      { ref: `refs/heads/a${character}b` },
+      { workflowPath: `octo/token/.github/workflows/a${character}b.yml` },
+    ];
+    for (const name of names) {
+      expect(() => encodeIdentity({ ...source, ...name })).toThrow(RangeError);
+    }
+  });
+
+  test('takes every other printable character', () => {
+    const environment = ' !#$%()*,-./09:;=?@AZ[]^_az{|}~';
+    expect(encodeIdentity({ ...source, environment })).toHaveLength(135);
   });
 });

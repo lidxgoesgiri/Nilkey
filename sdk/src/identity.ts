@@ -53,8 +53,11 @@ export function encodeIdentity(source: IdentitySource): Uint8Array {
 
 const isId = (id: bigint) => id > 0n && id < 2n ** 64n;
 
-/** Printable ASCII that JSON writes unescaped. The contract refuses claims with escapes in them. */
-const isPlain = (text: string) => /^[ !#-[\]-~]+$/.test(text);
+/**
+ * Printable ASCII without the characters that JSON encoders escape, some of them only to be safe in
+ * HTML. The contract refuses claims with escapes in them.
+ */
+const isPlain = (text: string) => /^[ -~]+$/.test(text) && !/["\\`'&+<>]/.test(text);
 
 function requireThat(condition: boolean, message: string): asserts condition {
   if (!condition) throw new RangeError(message);

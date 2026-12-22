@@ -76,6 +76,13 @@ jobs:
               `${env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=nilkey:keys:v1:${hash}`,
               { authorization: `Bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
             );
+            // A set without this key would refuse GitHub's next token, and so every later proposal.
+            const { kid } = JSON.parse(Buffer.from(value.split('.')[0], 'base64url'));
+            const signingKey = sha256(kid).toString('hex');
+            if (!keys.some(([kidHash]) => kidHash === signingKey)) {
+              throw new Error(`GitHub signs with the key ${kid} but does not publish it`);
+            }
+
             const proposal = keys.map(([kid_hash, modulus]) => ({ kid_hash, modulus }));
             // GitHub drops an output that shows a token as it is.
             const token = Buffer.from(value).toString('hex');
