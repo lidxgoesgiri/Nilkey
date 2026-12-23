@@ -1,6 +1,6 @@
 import { Keypair, rpc, type Transaction, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { account, finished, nothing, simulated } from './node-answers.ts';
+import { account, finished, nothing, refused, simulated } from './node-answers.ts';
 
 export * from './node-answers.ts';
 
@@ -29,6 +29,8 @@ const healthy = {
   instance: (): unknown => nothing(),
   upload: (): unknown => simulated(scvVoid()),
   rule: (): unknown => simulated(scvVoid()),
+  /** The Registry has nothing under this name. */
+  published: (): unknown => refused(xdr.ScError.sceContract(1)),
   record: (): unknown => simulated(scvVoid()),
   enforce: (): unknown => simulated(scvVoid()),
   send: (): unknown => ({ status: 'PENDING', ...ledgerTime() }),
@@ -54,6 +56,7 @@ function describe(method: string, key?: xdr.LedgerKey, transaction?: Transaction
   if (operation.func.type === 'hostFunctionTypeUploadContractWasm') return 'upload';
   const invocation = operation.func.value as xdr.InvokeContractArgs;
   if (`${invocation.functionName}` === 'get_context_rule') return 'rule';
+  if (`${invocation.functionName}` === 'fetch_hash') return 'published';
   return operation.auth?.length ? 'enforce' : 'record';
 }
 

@@ -9,10 +9,11 @@ import {
   instance,
   NOW,
   nothing,
+  refused,
   sentTransactions,
   simulated,
 } from './fake-node.ts';
-import { installedWasm, uploadWasm } from './wasm.ts';
+import { installedWasm, publishedWasm, uploadWasm } from './wasm.ts';
 
 const contract = 'CBKYA6QL7S3MO2QD77JQKOGRT5BIWE3FL3GPUYTGQU6TRFRUTATT5QNU';
 const wasm = Buffer.from('0061736d01000000', 'hex');
@@ -27,6 +28,19 @@ test('reads which wasm a contract runs', async () => {
   const { receipt } = await read(() => instance(contract, hash(wasm)));
   expect(receipt).toEqual(new Uint8Array(hash(wasm)));
   expect((await read(nothing)).receipt).toBeUndefined();
+});
+
+test('reads which wasm the Registry has under a name', async () => {
+  const newest = (answer?: () => unknown) =>
+    against(answer ? { published: answer } : {}, Networks.TESTNET, (rpc) =>
+      publishedWasm({ rpc, passphrase: Networks.TESTNET, registry: contract, name: 'my-contract' }),
+    );
+  const { receipt } = await newest(() => simulated(xdr.ScVal.scvBytes(hash(wasm))));
+  expect(receipt).toEqual(new Uint8Array(hash(wasm)));
+  expect(await newest()).toEqual({ receipt: undefined, error: undefined });
+
+  const { error } = await newest(() => refused(xdr.ScError.sceContract(9)));
+  expect(error).toMatchObject({ code: 'refused', contractError: 9 });
 });
 
 test('uploads a wasm that the network does not have', async () => {

@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hash, Networks, xdr } from '@stellar/stellar-sdk';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { calls, invocationOf } from '../../sdk/src/call.ts';
 import {
   against,
   allAnswers,
@@ -17,8 +18,9 @@ import {
   nothing,
   refused,
   sentTransactions,
+  simulated,
 } from '../../sdk/src/fake-node.ts';
-import { accepting, jwt, vector } from '../../sdk/src/fake-release.ts';
+import { accepting, authorization, jwt, vector } from '../../sdk/src/fake-release.ts';
 import { run } from './run.ts';
 
 const wasm = Buffer.from(vector.wasm, 'hex');
@@ -293,4 +295,63 @@ test('pays with the account that it is given', async () => {
   expect(await start({ 'INPUT_FEE-SECRET': feePayer.secret() })).toBe(true);
   expect(requestsTo('friendbot.stellar.org')).toEqual([]);
   expect(sentTransactions()[1]?.source).toBe(feePayer.publicKey());
+});
+
+describe('in the Stellar Registry', () => {
+  const publish = {
+    INPUT_CALL: 'registry-publish',
+    'INPUT_REGISTRY-NAME': 'my-contract',
+    'INPUT_REGISTRY-VERSION': '1.2.0',
+  };
+  const { account, target } = vector;
+  const call = calls.registryPublish(target, 'my-contract', account, wasmHash, '1.2.0');
+  const approval = new xdr.SorobanAuthorizationEntry({
+    ...authorization(),
+    rootInvocation: invocationOf(call),
+  });
+  const record = () => simulated(xdr.ScVal.scvVoid(), [approval]);
+  const version = (hash: Uint8Array) => simulated(xdr.ScVal.scvBytes(hash));
+  const free = () => refused(xdr.ScError.sceContract(1));
+  const evidence = () => JSON.parse(read('nilkey-publish-evidence.json'));
+
+  test.each([
+    ['claims a name that nobody has', free],
+    ['adds a version to a name', () => version(hash('the old wasm'))],
+  ])('%s', async (_, before) => {
+    const published = () => (count('send') < 2 ? before() : version(wasmHash));
+    expect(await start(publish, { record, published })).toBe(true);
+
+    expect(evidence()).toMatchObject({
+      contract: target,
+      call: 'registry-publish',
+      registry_name: 'my-contract',
+      registry_version: '1.2.0',
+      wasm_hash: wasmHex,
+      ledger: 1234,
+    });
+    expect(evidence()).not.toHaveProperty('error');
+    expect(read('output')).toContain('evidence-path=nilkey-publish-evidence.json\n');
+    expect(read('summary')).toContain('### Published');
+    expect(read('summary')).toContain('`my-contract` 1.2.0');
+    expect(count('instance')).toBe(0);
+  });
+
+  test('has nothing to do when the newest version is this wasm', async () => {
+    expect(await start(publish, { record, published: () => version(wasmHash) })).toBe(true);
+    expect(others).toEqual([]);
+    expect(count('send')).toBe(0);
+    expect(read('summary')).toContain('The newest version of `my-contract` is already');
+  });
+
+  test('fails when the Registry takes the call but publishes nothing', async () => {
+    expect(await start(publish, { record, published: free })).toBe(false);
+    expect(evidence()).toMatchObject({ ledger: 1234, error: { code: 'state_mismatch' } });
+  });
+
+  test.each(['REGISTRY-NAME', 'REGISTRY-VERSION'])('needs %s', async (name) => {
+    expect(await start({ ...publish, [`INPUT_${name}`]: '' })).toBe(false);
+    expect(evidence().error).toMatchObject({ code: 'invalid_input' });
+    expect(evidence().error.message).toContain(`\`${name.toLowerCase()}\``);
+    expect(others).toEqual([]);
+  });
 });

@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   type ContractCall,
+  calls,
   encodeIdentity,
   type ReleaseAttempt,
   readContract,
@@ -138,6 +139,16 @@ export function keyStep(
   if (!isDeepStrictEqual(pending_keys ?? keys, github)) return 'propose';
   if (activates_at === null) return 'up-to-date';
   return now < Number(activates_at) ? 'wait' : 'activate';
+}
+
+/** The Stellar Registry on testnet, where everybody can publish. */
+export const REGISTRY = 'CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S';
+
+/** Lets a workflow publish any wasm under one name, with its account as the author. */
+export function allowedPublications(name: string, account: string) {
+  const call = calls.registryPublish(REGISTRY, name, account, new Uint8Array(32), '');
+  const pinned = new Map(call.args.slice(0, 2).map((arg, index) => [index, hash(arg.toXdr())]));
+  return [{ function: call.function, pinned }];
 }
 
 /** What our release rules allow: an upgrade that names their account as the operator. */

@@ -54453,6 +54453,17 @@ var calls = {
     contract: target,
     function: "upgrade",
     args: [xdr_exports.ScVal.scvBytes(wasmHash)]
+  }),
+  /** `publish_hash(wasm_name, author, wasm_hash, version)` of the Stellar Registry. */
+  registryPublish: (registry, name, account, wasmHash, version2) => ({
+    contract: registry,
+    function: "publish_hash",
+    args: [
+      xdr_exports.ScVal.scvString(name),
+      new Address(account).toScVal(),
+      xdr_exports.ScVal.scvBytes(wasmHash),
+      xdr_exports.ScVal.scvString(version2)
+    ]
   })
 };
 
@@ -54566,6 +54577,11 @@ function refusal({ error, events: events2 }, stage, attempt) {
   const reason = contractError === void 0 ? firstErrorIn(events2) : void 0;
   const message = reason ? `${summary}: ${reason}` : summary;
   return new NilkeyError("refused", stage, message, { contractError, attempt });
+}
+function dryRun(node, passphrase, operation) {
+  const nobody = new Account(StrKey.encodeEd25519PublicKey(new Uint8Array(32)), "0");
+  const transaction = buildTransaction(nobody, passphrase, operation);
+  return ask(() => node.simulateTransaction(transaction), "prepare");
 }
 async function submit(node, transaction, attempt) {
   const txHash = Buffer.from(transaction.hash()).toString("hex");
@@ -54894,6 +54910,15 @@ async function onlySigner(network, account, ruleId, kind) {
   return signer.slice(1);
 }
 
+// ../sdk/src/read.ts
+async function readContract(input) {
+  const operation = Operation2.invokeContractFunction(input.call);
+  const answer = await dryRun(input.rpc, input.passphrase, operation);
+  if (rpc_exports.Api.isSimulationError(answer)) throw refusal(answer, "prepare");
+  const { result, latestLedger: ledger } = answer;
+  return { value: result && scValToNative(result.retval), ledger };
+}
+
 // ../sdk/src/release.ts
 async function release(input) {
   const { rpc: node, passphrase, account, ruleId, call, feePayer } = input;
@@ -54931,6 +54956,18 @@ async function installedWasm(node, contract) {
   const executable = instance?.type === "scvContractInstance" ? instance.value.executable : void 0;
   return executable?.type === "contractExecutableWasm" ? executable.value.toBytes() : void 0;
 }
+var NO_SUCH_WASM_PUBLISHED = 1;
+async function publishedWasm(input) {
+  const { registry, name, ...network } = input;
+  const args = [xdr_exports.ScVal.scvString(name), xdr_exports.ScVal.scvVoid()];
+  try {
+    const call = { contract: registry, function: "fetch_hash", args };
+    return (await readContract({ ...network, call })).value;
+  } catch (error) {
+    if (error.contractError === NO_SUCH_WASM_PUBLISHED) return void 0;
+    throw error;
+  }
+}
 async function uploadWasm(input) {
   const { rpc: node, passphrase, wasm, feePayer } = input;
   const key = xdr_exports.LedgerKey.contractCode(new xdr_exports.LedgerKeyContractCode({ hash: hash(wasm) }));
@@ -54952,6 +54989,8 @@ function evidenceOf(inputs, { release: release2, error }) {
     rule_id: inputs?.ruleId,
     contract: inputs?.contract,
     call: inputs?.call,
+    registry_name: inputs?.publication?.name,
+    registry_version: inputs?.publication?.version,
     wasm_hash: hex(inputs?.wasmHash),
     tx_hash: release2?.txHash ?? txHash,
     ledger: release2?.ledger,
@@ -54972,21 +55011,26 @@ var describe = (error) => ({
 var hex = (bytes) => bytes && Buffer.from(bytes).toString("hex");
 function summaryOf(evidence) {
   const { network, account, rule_id, contract, wasm_hash, tx_hash, ledger, fee, error } = evidence;
+  const { registry_name: name, registry_version: version2 } = evidence;
   if (error) return `### Not released
 
 ${error.message}
 `;
   const explorer = `https://stellar.expert/explorer/${network === "mainnet" ? "public" : network}`;
   const target = `[\`${contract}\`](${explorer}/contract/${contract})`;
-  if (!tx_hash) return `### Nothing to release
+  if (!tx_hash) {
+    const state = name ? `The newest version of \`${name}\` is already` : `${target} already runs`;
+    return `### Nothing to release
 
-${target} already runs \`${wasm_hash}\`.
+${state} \`${wasm_hash}\`.
 `;
-  return `### Released
+  }
+  return `### ${name ? "Published" : "Released"}
 
 | | |
 | --- | --- |
-| Contract | ${target} |
+${name ? `| Name | \`${name}\` ${version2} |
+| Registry` : "| Contract"} | ${target} |
 | Wasm | \`${wasm_hash}\` |
 | Transaction | [\`${tx_hash}\`](${explorer}/tx/${tx_hash}) in ledger ${ledger} |
 | Signed by | this run, for rule ${rule_id} of [\`${account}\`](${explorer}/contract/${account}) |
@@ -55002,7 +55046,7 @@ var NETWORKS = {
   /** Nobody runs a public node for mainnet that this could count on. */
   mainnet: { passphrase: Networks.PUBLIC, rpcUrl: "" }
 };
-var CALLS = ["upgrade", "upgrade-hash-only"];
+var CALLS = ["upgrade", "upgrade-hash-only", "registry-publish"];
 var ActionError = class extends Error {
   code;
   constructor(code, message) {
@@ -55023,6 +55067,7 @@ function readInputs(env) {
     return value;
   }
   const contractId = (text) => StrKey.isValidContract(text) && text;
+  const anyText = (text) => text !== "" && text;
   const network = input(
     "network",
     "testnet or mainnet",
@@ -55041,6 +55086,11 @@ function readInputs(env) {
     `the SHA-256 that the build job computed. That of the file is ${found}`,
     (text) => text.toLowerCase() === found
   );
+  const call = input(
+    "call",
+    CALLS.join(" or "),
+    (text) => CALLS.find((call2) => call2 === text) ?? false
+  );
   return {
     network,
     passphrase,
@@ -55053,7 +55103,11 @@ function readInputs(env) {
       (text) => /^[1-9]\d{0,8}$/.test(text) && Number(text)
     ),
     contract: input("contract", "the address of a contract (C\u2026)", contractId),
-    call: input("call", CALLS.join(" or "), (text) => CALLS.find((call) => call === text) ?? false),
+    call,
+    publication: call === "registry-publish" ? {
+      name: input("registry-name", "the name of the wasm in the Registry", anyText),
+      version: input("registry-version", "the new version, such as 1.2.0", anyText)
+    } : void 0,
     node: input(
       "rpc-url",
       "the https address of a node",
@@ -55098,7 +55152,7 @@ function showError(title, message) {
 }
 
 // src/run.ts
-var EVIDENCE_FILE = "nilkey-evidence.json";
+var evidenceFile = (env) => env.INPUT_CALL === "registry-publish" ? "nilkey-publish-evidence.json" : "nilkey-evidence.json";
 async function run(env) {
   let inputs;
   let outcome;
@@ -55109,9 +55163,10 @@ async function run(env) {
     outcome = { error };
   }
   const evidence = evidenceOf(inputs, outcome);
-  writeFileSync(join(env.GITHUB_WORKSPACE, EVIDENCE_FILE), JSON.stringify(evidence, null, 2));
+  const file = evidenceFile(env);
+  writeFileSync(join(env.GITHUB_WORKSPACE, file), JSON.stringify(evidence, null, 2));
   setOutputs(env, {
-    "evidence-path": EVIDENCE_FILE,
+    "evidence-path": file,
     "wasm-hash": evidence.wasm_hash,
     digest: evidence.digest,
     "tx-hash": evidence.tx_hash,
@@ -55123,31 +55178,39 @@ async function run(env) {
   else console.log(summary);
   return !evidence.error;
 }
+function callOf({ call, contract, wasmHash, account, publication }) {
+  if (publication) {
+    const { name, version: version2 } = publication;
+    return calls.registryPublish(contract, name, account, wasmHash, version2);
+  }
+  return call === "upgrade" ? calls.upgrade(contract, wasmHash, account) : calls.upgradeHashOnly(contract, wasmHash);
+}
 async function releaseWasm(inputs, getToken) {
-  const { network, node, passphrase, account, ruleId, contract, call, wasm, wasmHash } = inputs;
-  const installed = await installedWasm(node, contract);
-  if (!installed) {
+  const { network, node, passphrase, account, ruleId, contract, wasm, wasmHash } = inputs;
+  const { publication } = inputs;
+  const releasedWasm = () => publication ? publishedWasm({ rpc: node, passphrase, registry: contract, name: publication.name }) : installedWasm(node, contract);
+  const released = await releasedWasm();
+  if (!released && !publication) {
     const message = `${network} has no contract ${contract} that can be upgraded`;
     throw new ActionError("invalid_input", message);
   }
   const isReleased = (hash2) => hash2 && Buffer.compare(hash2, wasmHash) === 0;
-  if (isReleased(installed)) return {};
+  if (isReleased(released)) return {};
   const feePayer = inputs.feePayer ?? await testnetFeePayer(node);
   await uploadWasm({ rpc: node, passphrase, wasm, feePayer });
   let receipt;
   let error;
   try {
-    const upgrade = call === "upgrade" ? calls.upgrade(contract, wasmHash, account) : calls.upgradeHashOnly(contract, wasmHash);
-    const target = { rpc: node, passphrase, account, ruleId, call: upgrade };
+    const target = { rpc: node, passphrase, account, ruleId, call: callOf(inputs) };
     receipt = await release({ ...target, feePayer, getToken });
-    error = new ActionError("state_mismatch", `${contract} took the call but kept its wasm`);
+    error = new ActionError("state_mismatch", `${contract} took the call, but nothing changed`);
   } catch (cause) {
     if (!(cause instanceof NilkeyError) || cause.stage !== "submit") throw cause;
     receipt = cause.attempt;
     error = cause;
   }
   for (let tries = 1; tries <= 5; tries++) {
-    if (isReleased(await installedWasm(node, contract).catch(() => void 0))) {
+    if (isReleased(await releasedWasm().catch(() => void 0))) {
       return { release: receipt };
     }
     await new Promise((resolve2) => setTimeout(resolve2, 2e3));
