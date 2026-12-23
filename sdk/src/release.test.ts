@@ -1,5 +1,12 @@
-import { Address, hash, type rpc, xdr } from '@stellar/stellar-sdk';
+import {
+  Address,
+  buildAuthorizationEntryPreimage,
+  hash,
+  type rpc,
+  xdr,
+} from '@stellar/stellar-sdk';
 import { expect, test, vi } from 'vitest';
+import { perchDigest, releaseAudience } from './digest.ts';
 import { NilkeyError } from './errors.ts';
 import {
   address,
@@ -34,7 +41,7 @@ const call = {
   ],
 };
 
-const { scvSymbol, scvVec } = xdr.ScVal;
+const { scvMap, scvString, scvSymbol, scvVec } = xdr.ScVal;
 
 const run = (node: Partial<FakeNode> = {}, getToken = async (_audience: string) => jwt) =>
   against({ ...accepting, ...node }, vector.network_passphrase, (server: rpc.Server) =>
@@ -76,6 +83,36 @@ test('releases a contract with one token', async () => {
     digest: new Uint8Array(Buffer.from(aud.slice(-64), 'hex')),
     token: jwt,
   });
+});
+
+/** What a Perch account tells about itself, as far as the SDK reads it. */
+const signs = (digest: string) => () =>
+  simulated(
+    scvMap([new xdr.ScMapEntry({ key: scvSymbol('auth_digest'), val: scvString(digest) })]),
+  );
+
+test('signs what a Perch account asks for', async () => {
+  const getToken = vi.fn(async () => jwt);
+  await run({ capabilities: signs('addr_oz_v1') }, getToken);
+
+  const preimage = buildAuthorizationEntryPreimage(authorization(), 60, vector.network_passphrase);
+  const digest = perchDigest(vector.account, vector.rule_id, hash(preimage.toXdr()));
+  expect(getToken.mock.calls).toEqual([[releaseAudience(digest)]]);
+  expect(sentTransactions()).toHaveLength(1);
+});
+
+test('stops before asking for a token when it is not clear what the account wants signed', async () => {
+  const getToken = vi.fn(async () => jwt);
+  const { error } = await run({ capabilities: signs('addr_oz_v9') }, getToken);
+  expect(error).toMatchObject({ code: 'account_unsupported', stage: 'prepare' });
+  expect(error.message).toContain('addr_oz_v9');
+
+  const down = () => {
+    throw new TypeError('fetch failed');
+  };
+  const { error: outage } = await run({ capabilities: down }, getToken);
+  expect(outage).toMatchObject({ code: 'rpc_unavailable', stage: 'prepare' });
+  expect(getToken).not.toHaveBeenCalled();
 });
 
 test('stops before asking for a token when more than the release would be signed', async () => {

@@ -7,7 +7,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { invocationOf } from './call.ts';
-import { authDigest, authPreimage, releaseAudience } from './digest.ts';
+import { type AuthDigest, authDigest, authPreimage, releaseAudience } from './digest.ts';
 
 const { scvBytes, scvMap, scvSymbol, scvU32, scvVec, scvVoid } = xdr.ScVal;
 
@@ -20,6 +20,8 @@ export interface ReleaseSigner {
   ruleId: number;
   verifier: string;
   identity: Uint8Array;
+  /** `perchDigest` for a Perch account. */
+  digestFor?: AuthDigest;
   getToken: TokenSource;
 }
 
@@ -38,9 +40,9 @@ export async function authorizeRelease(
   validUntilLedger: number,
   networkPassphrase: string,
 ): Promise<ReleaseAttempt & { entry: xdr.SorobanAuthorizationEntry }> {
-  const { account, ruleId, verifier, identity } = signer;
+  const { account, ruleId, verifier, identity, digestFor = authDigest } = signer;
   const preimage = buildAuthorizationEntryPreimage(unsigned, validUntilLedger, networkPassphrase);
-  const digest = authDigest(account, ruleId, hash(preimage.toXdr()));
+  const digest = digestFor(account, ruleId, hash(preimage.toXdr()));
   const audience = releaseAudience(digest);
   const token = await signer.getToken(audience);
   const key = scvVec([scvSymbol('External'), new Address(verifier).toScVal(), scvBytes(identity)]);

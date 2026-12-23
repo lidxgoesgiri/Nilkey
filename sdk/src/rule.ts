@@ -1,4 +1,5 @@
 import { Contract, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { type AuthDigest, authDigest, perchDigest } from './digest.ts';
 import { NilkeyError } from './errors.ts';
 import type { Network } from './node.ts';
 
@@ -28,4 +29,19 @@ export async function onlySigner<Kind extends keyof Signers>(
     throw new NilkeyError('rule_unsupported', 'prepare', message);
   }
   return signer.slice(1) as unknown as Signers[Kind];
+}
+
+/** How an account computes what its signers approve. Of the two kinds, only Perch accounts tell. */
+export async function digestOf(network: Network, account: string): Promise<AuthDigest> {
+  const read = new Contract(account).call('capabilities');
+  const answer = await network.simulate(read, 'prepare').catch((error) => {
+    // Accounts of OpenZeppelin have no such function.
+    if (error instanceof NilkeyError && error.code === 'refused') return undefined;
+    throw error;
+  });
+  const { auth_digest: name } = scValToNative(answer?.result?.retval ?? xdr.ScVal.scvVoid()) ?? {};
+  if (name === undefined) return authDigest;
+  if (name === 'addr_oz_v1') return perchDigest;
+  const message = `The signers of ${account} approve "${name}", which this version does not know`;
+  throw new NilkeyError('account_unsupported', 'prepare', message);
 }

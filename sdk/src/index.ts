@@ -6,7 +6,7 @@ export {
 } from './authorize.ts';
 export { type ContractCall, calls } from './call.ts';
 export { checkToken, type TokenCheck, type TokenVerdict } from './check-token.ts';
-export { authDigest, releaseAudience } from './digest.ts';
+export { type AuthDigest, authDigest, perchDigest, releaseAudience } from './digest.ts';
 export {
   NilkeyError,
   type NilkeyErrorCode,

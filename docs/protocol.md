@@ -46,6 +46,17 @@ Map {
 
 A token therefore fits one call. The network accepts each nonce once, and the SDK lets the approval end after 60 ledgers, which is about five minutes.
 
+### Perch accounts
+
+[Perch](https://github.com/stellar-registry/perch) is a smart account from the Stellar Registry project. It takes the same signature for another digest of the same three values:
+
+```text
+bound  = SHA256("perch/account/auth-addr-v1" || account (32 bytes) || signature_payload)
+digest = SHA256(bound || XDR(ScVal::Vec[U32(rule)]))
+```
+
+A Perch account names this digest `addr_oz_v1` in the answer of `capabilities()`. The SDK asks for it before each release. An account without that function gets the digest of OpenZeppelin, and one that names another digest gets no signature.
+
 ## Token checks
 
 The verifier stops at the first check that fails and reports its code. It reads no claim before it has verified the signature. It checks the times last, so an old token still shows which other rule it breaks.

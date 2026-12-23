@@ -3,7 +3,7 @@ import { authorizeRelease, type ReleaseAttempt, type TokenSource } from './autho
 import { authorizationsFor, type ContractCall, unexpectedAuthorization } from './call.ts';
 import { NilkeyError } from './errors.ts';
 import { messageOf, payWith, repeat, SIGNATURE_LEDGERS, type TransactionReceipt } from './node.ts';
-import { onlySigner } from './rule.ts';
+import { digestOf, onlySigner } from './rule.ts';
 
 export interface ReleaseInput {
   rpc: rpc.Server;
@@ -29,6 +29,7 @@ export async function release(input: ReleaseInput): Promise<ReleaseReceipt> {
   const network = await payWith(node, passphrase, feePayer);
 
   const [verifier, identity] = await onlySigner(network, account, ruleId, 'External');
+  const digestFor = await digestOf(network, account);
   const recorded = await network.simulate(Operation.invokeContractFunction(call), 'prepare');
   const { ofAccount, ofOthers } = authorizationsFor(recorded, account, call);
   const [unsigned] = ofAccount;
@@ -38,7 +39,14 @@ export async function release(input: ReleaseInput): Promise<ReleaseReceipt> {
 
   const { entry, ...attempt } = await authorizeRelease(
     unsigned,
-    { account, ruleId, verifier, identity, getToken: orTokenUnavailable(input.getToken) },
+    {
+      account,
+      ruleId,
+      verifier,
+      identity,
+      digestFor,
+      getToken: orTokenUnavailable(input.getToken),
+    },
     recorded.latestLedger + SIGNATURE_LEDGERS,
     passphrase,
   );

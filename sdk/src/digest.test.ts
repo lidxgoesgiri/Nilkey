@@ -1,6 +1,6 @@
 import { StrKey } from '@stellar/stellar-sdk';
 import { expect, test } from 'vitest';
-import { authDigest, releaseAudience } from './digest.ts';
+import { authDigest, perchDigest, releaseAudience } from './digest.ts';
 
 const account = StrKey.encodeContract(new Uint8Array(32).fill(0xaa));
 const signaturePayload = new Uint8Array(32).fill(0xbb);
@@ -21,6 +21,19 @@ test('hashes the account, the rule and the payload the way the account contract 
   const expected = Buffer.from(await crypto.subtle.digest('SHA-256', bytes));
 
   expect(Buffer.from(authDigest(account, 5, signaturePayload))).toEqual(expected);
+});
+
+test('hashes them the way a Perch account does', async () => {
+  const sha256 = async (preimage: string) => {
+    const bytes = Buffer.from(preimage.replaceAll(' ', ''), 'hex');
+    return Buffer.from(await crypto.subtle.digest('SHA-256', bytes));
+  };
+  const domain = Buffer.from('perch/account/auth-addr-v1').toString('hex');
+  const bound = await sha256(`${domain} ${'aa'.repeat(32)} ${'bb'.repeat(32)}`);
+  const ruleIds = '00000010 00000001 00000001 00000003 00000005';
+  const expected = await sha256(`${bound.toString('hex')} ${ruleIds}`);
+
+  expect(Buffer.from(perchDigest(account, 5, signaturePayload))).toEqual(expected);
 });
 
 test('names the digest in the audience that GitHub signs', () => {

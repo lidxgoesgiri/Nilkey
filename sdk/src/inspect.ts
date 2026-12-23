@@ -10,7 +10,7 @@ import {
   type xdr,
 } from '@stellar/stellar-sdk';
 import { type ContractCall, invocationOf } from './call.ts';
-import { authDigest, releaseAudience } from './digest.ts';
+import { type AuthDigest, authDigest, perchDigest, releaseAudience } from './digest.ts';
 import { encodeIdentity } from './identity.ts';
 import type { IssuerKey } from './issuer-keys.ts';
 
@@ -99,8 +99,14 @@ async function inspectEntry(
   const identity: Uint8Array = scValToNative(key)[2];
   const token = Buffer.from(scValToNative(proof)).toString();
   const preimage = buildAuthorizationEntryPreimage(entry, expiry, passphrase);
-  const digest = authDigest(account, ruleId, hash(preimage.toXdr()));
-  const inspected = await inspectToken({ token, identity, hash: digest, closedAt, issuerKeys });
+  const signaturePayload = hash(preimage.toXdr());
+  const inspect = (digestFor: AuthDigest) => {
+    const digest = digestFor(account, ruleId, signaturePayload);
+    return inspectToken({ token, identity, hash: digest, closedAt, issuerKeys });
+  };
+  // The transaction does not tell which kind of account it is. Both digests are for this call only.
+  const usual = await inspect(authDigest);
+  const inspected = usual.checks.audience ? usual : await inspect(perchDigest);
   const isExact = entry.rootInvocation.equals(invocationOf(call));
   const checks = { ...inspected.checks, call: isExact };
   return { ...inspected, account, ruleId, call, identity, token, checks };

@@ -54477,14 +54477,20 @@ var authPreimage = (account, ruleId, signaturePayload) => nativeToScVal(
   { type: { account: ["symbol"], context_rule_ids: ["symbol"], signature_payload: ["symbol"] } }
 );
 var authDigest = (account, ruleId, signaturePayload) => hash(authPreimage(account, ruleId, signaturePayload).toXdr());
+var perchDigest = (account, ruleId, signaturePayload) => {
+  const domain = Buffer.from("perch/account/auth-addr-v1");
+  const bound = hash(Buffer.concat([domain, StrKey.decodeContract(account), signaturePayload]));
+  const ruleIds = xdr_exports.ScVal.scvVec([xdr_exports.ScVal.scvU32(ruleId)]);
+  return hash(Buffer.concat([bound, ruleIds.toXdr()]));
+};
 var releaseAudience = (digest) => `nilkey:release:v1:${Buffer.from(digest).toString("hex")}`;
 
 // ../sdk/src/authorize.ts
 var { scvBytes, scvMap, scvSymbol, scvU32, scvVec, scvVoid } = xdr_exports.ScVal;
 async function authorizeRelease(unsigned, signer, validUntilLedger, networkPassphrase) {
-  const { account, ruleId, verifier, identity } = signer;
+  const { account, ruleId, verifier, identity, digestFor = authDigest } = signer;
   const preimage = buildAuthorizationEntryPreimage(unsigned, validUntilLedger, networkPassphrase);
-  const digest = authDigest(account, ruleId, hash(preimage.toXdr()));
+  const digest = digestFor(account, ruleId, hash(preimage.toXdr()));
   const audience = releaseAudience(digest);
   const token = await signer.getToken(audience);
   const key = scvVec([scvSymbol("External"), new Address(verifier).toScVal(), scvBytes(identity)]);
@@ -54909,6 +54915,18 @@ async function onlySigner(network, account, ruleId, kind) {
   }
   return signer.slice(1);
 }
+async function digestOf(network, account) {
+  const read = new Contract(account).call("capabilities");
+  const answer = await network.simulate(read, "prepare").catch((error) => {
+    if (error instanceof NilkeyError && error.code === "refused") return void 0;
+    throw error;
+  });
+  const { auth_digest: name } = scValToNative(answer?.result?.retval ?? xdr_exports.ScVal.scvVoid()) ?? {};
+  if (name === void 0) return authDigest;
+  if (name === "addr_oz_v1") return perchDigest;
+  const message = `The signers of ${account} approve "${name}", which this version does not know`;
+  throw new NilkeyError("account_unsupported", "prepare", message);
+}
 
 // ../sdk/src/read.ts
 async function readContract(input) {
@@ -54924,6 +54942,7 @@ async function release(input) {
   const { rpc: node, passphrase, account, ruleId, call, feePayer } = input;
   const network = await payWith(node, passphrase, feePayer);
   const [verifier, identity] = await onlySigner(network, account, ruleId, "External");
+  const digestFor = await digestOf(network, account);
   const recorded = await network.simulate(Operation2.invokeContractFunction(call), "prepare");
   const { ofAccount, ofOthers } = authorizationsFor(recorded, account, call);
   const [unsigned] = ofAccount;
@@ -54932,7 +54951,14 @@ async function release(input) {
   }
   const { entry, ...attempt } = await authorizeRelease(
     unsigned,
-    { account, ruleId, verifier, identity, getToken: orTokenUnavailable(input.getToken) },
+    {
+      account,
+      ruleId,
+      verifier,
+      identity,
+      digestFor,
+      getToken: orTokenUnavailable(input.getToken)
+    },
     recorded.latestLedger + SIGNATURE_LEDGERS,
     passphrase
   );
