@@ -89,6 +89,21 @@ test('confirms a release from what the network recorded', async () => {
   expect(claims).toMatchObject({ run_id: '51296768141', repository: 'lidxgoesgiri/Nilkey' });
 });
 
+test('confirms a release through a Perch account', async () => {
+  const { envelope, closed_at, issuer_keys } = readJson('releases/perch.json');
+  const { account, ruleId, checks } = await inspectRelease({
+    passphrase: Networks.TESTNET,
+    envelope,
+    closedAt: closed_at,
+    issuerKeys: keysOf(issuer_keys),
+  });
+  expect(checks).toEqual(allPassed);
+  expect({ account, ruleId }).toEqual({
+    account: 'CCMHM3XKBU5Q3QCU4LV5BK453PRCTRHMFG6Z4GTFS3YZ7PL5LIVFB7KY',
+    ruleId: 1,
+  });
+});
+
 const { operations } = TransactionBuilder.fromXdr(
   recorded.envelope,
   Networks.TESTNET,

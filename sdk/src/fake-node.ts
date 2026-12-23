@@ -29,6 +29,8 @@ const healthy = {
   instance: (): unknown => nothing(),
   upload: (): unknown => simulated(scvVoid()),
   rule: (): unknown => simulated(scvVoid()),
+  /** An account of OpenZeppelin has no such function. */
+  capabilities: (): unknown => refused(),
   /** The Registry has nothing under this name. */
   published: (): unknown => refused(xdr.ScError.sceContract(1)),
   record: (): unknown => simulated(scvVoid()),
@@ -56,6 +58,7 @@ function describe(method: string, key?: xdr.LedgerKey, transaction?: Transaction
   if (operation.func.type === 'hostFunctionTypeUploadContractWasm') return 'upload';
   const invocation = operation.func.value as xdr.InvokeContractArgs;
   if (`${invocation.functionName}` === 'get_context_rule') return 'rule';
+  if (`${invocation.functionName}` === 'capabilities') return 'capabilities';
   if (`${invocation.functionName}` === 'fetch_hash') return 'published';
   return operation.auth?.length ? 'enforce' : 'record';
 }
