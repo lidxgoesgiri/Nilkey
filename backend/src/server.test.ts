@@ -15,6 +15,13 @@ test('answers an unknown address with a problem', async () => {
   });
 });
 
+test('leads from its first address to the description of the API', async () => {
+  const app = testServer();
+  const { statusCode, headers } = await app.inject('/');
+  expect(statusCode).toBe(302);
+  expect((await app.inject(`${headers.location}`)).json()).toMatchObject({ openapi: '3.1.0' });
+});
+
 test('says which part of a request is wrong', async () => {
   const app = testServer();
   const body = { type: 'object', required: ['name'], properties: { name: { type: 'string' } } };
