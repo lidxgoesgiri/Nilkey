@@ -88,5 +88,7 @@ export const oddOf = (run: AttackRun, expected: Attack['expected']) =>
           `Expected ${expected.code}, got ${run.error.code}.`,
         ] as const);
 
+export const REUSED = 'The server reuses an answer for 30 seconds.';
+
 /** Nobody but us can open an issue while the repository is private. */
 export const REPORT = REPO_PUBLIC ? 'Please open an issue with the ledger number.' : '';

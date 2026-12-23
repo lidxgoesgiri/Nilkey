@@ -22,7 +22,10 @@ const SECONDS = (Date.parse(release.closed_at) - Date.parse(release.token.issued
 
 // From left to right each one gets one check further, and only the real release has a whole key
 const IN_ORDER = ATTACKS.map(({ id, title, description, expected, input }) => ({
-  ...{ id, title, description, expected },
+  id,
+  title,
+  description,
+  expected,
   rows: rowsOf(factsOf(input.token.claims)),
 })).sort((a, b) => checkOf(a.expected.code) - checkOf(b.expected.code));
 

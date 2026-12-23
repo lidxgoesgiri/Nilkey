@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useRef } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { InlineScript } from '@/components/inline-script';
 import { ButtonLink, ExternalLink, LabelButton, Named, Tag, TextLink } from '@/components/parts';
 import { type Row, rowsOf, SmallTicket, saidOf, Ticket } from '@/components/ticket';
@@ -10,6 +10,7 @@ import {
   differenceOf,
   oddOf,
   REPORT,
+  REUSED,
   type Rule,
   type Side,
   stateOf,
@@ -111,9 +112,11 @@ export function Hero({ attacks, rule, release, verifier }: Props) {
   const attack = find(id);
   const odd = run && attack && oddOf(run, attack.expected);
   const done = attacks.every((one) => asExpected(runs[one.id]));
+  const [asked, setAsked] = useState(false);
 
   /** A press can come from below the big place, or above it. */
   const press = (then: () => void) => {
+    setAsked(true);
     then();
     hero.current
       ?.querySelector('.show')
@@ -132,6 +135,9 @@ export function Hero({ attacks, rule, release, verifier }: Props) {
           </Fragment>
         ))
       : (odd && REPORT) || attack.description;
+  const sending = tally?.reused
+    ? REUSED
+    : `Sending ${attacks.length} attacks to the contract on testnet.`;
 
   return (
     // The script takes a class away before React comes
@@ -173,9 +179,7 @@ export function Hero({ attacks, rule, release, verifier }: Props) {
           <Tag>{attack || tally ? 'Simulated, no transaction' : `Recorded, ${release.day}`}</Tag>
           {tally ? (
             <>
-              <p key="all">
-                {`Sending ${attacks.length} attacks to the contract on testnet. ${tally.refused} refused so far.`}
-              </p>
+              <p key="all">{`${sending} ${tally.refused} refused so far.`}</p>
               {tally.last && <At run={tally.last} />}
             </>
           ) : (
@@ -230,9 +234,10 @@ export function Hero({ attacks, rule, release, verifier }: Props) {
           })}
         </ul>
         <p className="nk-small note">Testnet only. Not audited.</p>
-        {/* While all of them run it is quiet. The end is worth a word. */}
+        {/* Quiet while all of them run, and when the release is back because nobody answered.
+            The end of a whole run is worth a word. */}
         <p className="nk-sr" role="status">
-          {key > 0 && !tally && look !== 'is-asking' && (
+          {key > 0 && !tally && look !== 'is-asking' && (asked || attack || done) && (
             <span key={key}>
               {problem
                 ? textOf(problem.kind).join(' ')

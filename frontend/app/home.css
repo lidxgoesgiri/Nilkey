@@ -336,6 +336,8 @@
   @media (min-width: 900px) {
     .hero {
       --bar: 68px;
+      /* In a tall window the ticket would float in an empty field */
+      min-height: calc(min(100svh, 80vw) - var(--bar));
     }
     .hero .nk-wrap {
       --w: min(2200px, 100cqw - 2 * var(--nk-side));

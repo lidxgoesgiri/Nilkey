@@ -174,7 +174,34 @@ test('a press on an attack takes over from the run, and the page says what diffe
   await small(page, 'recorded').click();
   await expect(word(page)).toHaveText(RELEASE);
   await expect(line(page)).toContainText('This approval passed all 21 checks');
+  await expect(said(page)).toHaveText(
+    'Upgraded. Ledger 6398825. This approval passed all 21 checks, so the contract changed.',
+  );
   expect(sent(calls)).toHaveLength(before);
+});
+
+test('an answer that the server had already is not called a new one', async ({ page }) => {
+  // Again: the first one from memory, the second one new. The one after each is slow, so it can be read.
+  const again = (id: string, change: Partial<Reply>) => (call: number) => ({
+    body: answer(id),
+    ...(call > 1 && change),
+  });
+  const fresh = answer('unknown-key', { ran_at: '2026-12-23T09:31:00.000Z' });
+  await fakeApi(page, {
+    ...all(),
+    [path('unknown-key')]: again('unknown-key', { body: fresh, wait: 1200 }),
+    [path('forged-signature')]: again('forged-signature', { wait: 1200 }),
+  });
+  await fast(page);
+  await page.goto('/');
+  await expect(line(page)).toContainText('All 12 attacks were refused.', { timeout: 20_000 });
+  await button(page, 'Run them again').click();
+  await expect(line(page)).toContainText(
+    'The server reuses an answer for 30 seconds. 1 refused so far.',
+  );
+  await expect(line(page)).toContainText(
+    'Sending 12 attacks to the contract on testnet. 2 refused so far.',
+  );
 });
 
 test('every attack stops at its own check, with its own words', async ({ page }) => {
@@ -286,6 +313,26 @@ test('the number counts with the holes, and ends at the check that stops', async
   await expect(page.locator('.show .num b')).toHaveCSS('color', 'rgb(217, 45, 32)');
 });
 
+test('a refusal that names no single check opens no hole, and the number is 0', async ({
+  page,
+}) => {
+  // Check 4 and check 8 share this code
+  const error = { code: 4004, name: 'MalformedToken', message: 'Not a token.' };
+  await fakeApi(page, {
+    [path('replay')]: { body: answer('replay', { error, matches_expected: false }) },
+  });
+  await page.goto('/');
+  await running(page, '.deck button');
+  await small(page, 'replay').click();
+  await expect(word(page)).toHaveText(
+    'Refused, but not where we expected. Expected 4020, got 4004.',
+  );
+  await expect.poll(() => moving(page)).toBe(0);
+  expect(await punched(page, '.show')).toBe(0);
+  const number = page.locator('.show .num b');
+  expect(await number.evaluate((b) => getComputedStyle(b).getPropertyValue('--count'))).toBe('0');
+});
+
 test('while the visitor reads further down nothing is sent, and then it goes on', async ({
   page,
 }) => {
@@ -299,7 +346,9 @@ test('while the visitor reads further down nothing is sent, and then it goes on'
   expect(before).toBeLessThan(6);
   await page.waitForTimeout(1500);
   expect(sent(calls)).toHaveLength(before);
-  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  // The way back up of most people. It renders the page again.
+  await page.locator('.nk-bar .nk-logo').click();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(line(page)).toContainText('All 12 attacks were refused.', { timeout: 20_000 });
   expect(sent(calls)).toEqual(IDS);
 });
@@ -316,6 +365,7 @@ test('in a window that is lower than the big ticket the run waits until it is th
   await page.waitForTimeout(1000);
   expect(sent(calls)).toEqual(['alg-none']);
   await expect(word(page)).toHaveText(RELEASE);
+  await expect(button(page, 'Run 12 attacks')).toBeVisible();
   await scrollInto(page, '.show', 0.5);
   await expect(word(page)).toContainText('Refused');
 });
@@ -330,9 +380,24 @@ test('a server that has to wake up: the run starts by itself when it answers', a
   await expect(page.locator('.hero')).not.toHaveClass(/is-opening/);
   await expect(word(page)).toHaveText(RELEASE);
   await expect(button(page, 'Run 12 attacks')).toBeVisible();
+  await page.locator('.nk-bar .nk-logo').click();
   await expect(line(page)).toContainText('Sending 12 attacks');
   await expect(line(page)).toContainText('1 refused so far.');
   expect(sent(calls).filter((id) => id === 'alg-none')).toHaveLength(1);
+});
+
+test('a visitor who asks for less motion before the first answer gets no run', async ({ page }) => {
+  const calls = await fakeApi(page, {
+    ...all(),
+    [path('alg-none')]: { body: answer('alg-none'), wait: 2500 },
+  });
+  await fast(page);
+  await page.goto('/');
+  await expect(page.locator('.hero')).not.toHaveClass(/is-opening/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(3500);
+  expect(sent(calls)).toEqual(['alg-none']);
+  await expect(button(page, 'Run 12 attacks')).toBeVisible();
 });
 
 test.describe('nobody asked for the first run, so a failure in it says nothing', () => {
@@ -365,6 +430,7 @@ test.describe('nobody asked for the first run, so a failure in it says nothing',
     await expect(line(page)).toContainText('This approval passed all 21 checks');
     await expect(button(page, 'Run 12 attacks')).toBeVisible();
     await expect(page.locator('.hero').getByText('Too many requests')).toHaveCount(0);
+    await expect(said(page)).toHaveText('');
     expect(sent(calls)).toHaveLength(5);
   });
 });
@@ -394,7 +460,8 @@ test('without a connection, and when it is back', async ({ page, context }) => {
   await page.goto('/');
   await running(page, '.deck button');
   await context.setOffline(true);
-  await page.route('**/api/v1/**', (route) => route.abort(), { times: 1 });
+  // Only the attack: the page also asks for the health, and that can come late
+  await page.route('**/api/v1/attacks/**', (route) => route.abort(), { times: 1 });
   await small(page, 'rerun').click();
   await expect(word(page)).toHaveText(
     'You are offline. This page continues when the connection is back.',
@@ -438,7 +505,7 @@ test('a slow answer after a press: the page says so', async ({ page }) => {
 test('an answer that we do not expect is never called refused', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const other = { code: 4010, name: 'RepositoryMismatch', message: 'The run was elsewhere.' };
-  await fakeApi(page, {
+  const calls = await fakeApi(page, {
     ...all(),
     [path('rerun')]: {
       body: answer('rerun', { outcome: 'accepted', error: null, matches_expected: false }),
@@ -457,12 +524,14 @@ test('an answer that we do not expect is never called refused', async ({ page })
   expect(await punched(page, '.show')).toBe(11);
   await expect(page.locator('.show .is-wrong')).toHaveCount(0);
 
-  // Ten of twelve is not "all"
+  // All of them: the first such answer ends the run, and stays on screen
   await button(page, 'Run 12 attacks').click();
-  await expect(line(page)).toContainText('10 refused so far.', { timeout: 15_000 });
-  await expect(word(page)).toHaveText(RELEASE, { timeout: 5000 });
-  await expect(line(page)).toContainText('This approval passed all 21 checks');
-  await expect(button(page, 'Run 12 attacks')).toBeVisible();
+  await expect(button(page, 'Stop')).toBeVisible();
+  await expect(button(page, 'Run 12 attacks')).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(700);
+  await expect(word(page)).toHaveText('The contract accepted this token. That should not happen.');
+  await expect(line(page)).toContainText('Please open an issue with the ledger number.');
+  expect(sent(calls).at(-1)).toBe('rerun');
 });
 
 test('the opening punches the 21 holes in order, and the number counts them', async ({ page }) => {

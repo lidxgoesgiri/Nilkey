@@ -33,8 +33,10 @@ const look = (page: Page) =>
     const size = (el: Element) => Number.parseFloat(getComputedStyle(el).fontSize);
     const ticket = box(one('.show > .nk-ticket'));
     const end = Math.round(box(one('.hero')).bottom);
-    if (w >= 900 && h >= 650 && Math.abs(end - h) > (w < 1100 ? 24 : 1))
-      out.push(`the first screen ends at ${end} of ${h}`);
+    // In a tall window the ticket would float in an empty field
+    const full = Math.min(h, Math.round(0.8 * w));
+    if (w >= 900 && h >= 650 && Math.abs(end - full) > (w < 1100 ? 24 : 1))
+      out.push(`the first screen ends at ${end}, not at ${full}`);
     if (w < 640 && h > 600 && ticket.bottom > h)
       out.push(`the big ticket ends at ${Math.round(ticket.bottom)} of ${h}`);
     const line = one('.line');
@@ -111,6 +113,7 @@ for (const [width, height] of [
     [1280, 650],
     [1100, 700],
     [1024, 768],
+    [1024, 1366],
     [900, 800],
     [768, 1024],
     [640, 900],

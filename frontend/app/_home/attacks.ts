@@ -1,6 +1,6 @@
 import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { asExpected } from '@/lib/answer';
+import { asExpected, stateOf } from '@/lib/answer';
 import { type Answer, type AttackRun, ask, type Problem } from '@/lib/api';
 import { calm, useRetry, whenSeen } from '@/lib/hooks';
 
@@ -18,7 +18,8 @@ export type Card = {
   run?: AttackRun;
   problem?: Problem;
 };
-type Tally = { refused: number; last?: AttackRun };
+/** `reused`: the server had the last answer already. */
+type Tally = { refused: number; last?: AttackRun; reused?: boolean };
 type Reply = Promise<Partial<Answer<AttackRun>>>;
 
 /** The opening and the run after it play once in a visit. This survives a change of page, the storage a reload. */
@@ -76,7 +77,9 @@ function fly(ticket: Element, slot: Element, duration: number, home?: boolean) {
 }
 
 /** Sends attacks to testnet and moves their tickets. `hero` contains the big place and the row. */
-export function useAttacks(attacks: { id: string }[], hero: RefObject<HTMLElement | null>) {
+export function useAttacks(list: { id: string }[], hero: RefObject<HTMLElement | null>) {
+  // A click on the logo renders the page again with a new copy of the list. That must not end the run.
+  const [attacks] = useState(list);
   const [opening, setOpening] = useState(!opened);
   const [cards, setCards] = useState<Card[]>([{ key: 0, id: RELEASE, look: '', gap: 0 }]);
   const [runs, setRuns] = useState(kept);
@@ -122,7 +125,8 @@ export function useAttacks(attacks: { id: string }[], hero: RefObject<HTMLElemen
         setRuns({ ...kept });
       }
       if (shown.current.key !== key) return;
-      const look = problem ? '' : 'is-judging';
+      // Without the number of a check there is nothing to count
+      const look = stateOf(run) ? 'is-judging' : '';
       flushSync(() =>
         setCards((all) =>
           all.map((one) => (one.key === key ? { ...one, look, run, problem } : one)),
@@ -155,12 +159,15 @@ export function useAttacks(attacks: { id: string }[], hero: RefObject<HTMLElemen
         if (first && (await reply).problem) break;
         if (!goesOn()) return;
         // The next request goes out when this answer is there, never two at once
-        next = reply.then(({ data }) => send(data && goesOn() ? attacks[i + 1]?.id : undefined));
+        next = reply.then(({ data }) =>
+          send(asExpected(data) && goesOn() ? attacks[i + 1]?.id : undefined),
+        );
+        const before = kept[id]?.ran_at;
         const pace = PACE[Math.min(i, 2) as 0 | 1 | 2];
         const run = await play(id, reply, pace);
         if (!goesOn()) return;
-        if (!run) return stop(); // What went wrong stays on the ticket
-        setTally((was) => was && { refused: was.refused + (asExpected(run) ? 1 : 0), last: run });
+        if (!asExpected(run)) return stop(); // What went wrong stays on the ticket
+        setTally({ refused: i + 1, last: run, reused: run?.ran_at === before });
         await pause(calm() ? 600 : pace.rest);
       }
       if (!goesOn()) return;
@@ -183,9 +190,10 @@ export function useAttacks(attacks: { id: string }[], hero: RefObject<HTMLElemen
         sessionStorage.setItem(KEY, '1');
       } catch {} // Without storage all of it plays again after a reload
       await pause(450);
-      const { problem } = await first;
+      if ((await first).problem) return;
+      await seen(section.querySelector('.show') as Element);
       // A visitor who pressed something has taken over
-      if (here && !problem && !shown.current.key && !sweep.current) runAll(first);
+      if (here && !calm() && !shown.current.key && !sweep.current) runAll(first);
     };
     if (opened || calm() || played()) setOpening(false);
     else if (hero.current) start(hero.current);

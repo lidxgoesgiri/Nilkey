@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon';
 import { FactTable, LabelButton, Value } from '@/components/parts';
 import { type Row, rowsOf, Ticket } from '@/components/ticket';
 import { LATE, Trouble } from '@/components/trouble';
-import { asExpected, differenceOf, type Rule, stateOf } from '@/lib/answer';
+import { asExpected, differenceOf, REUSED, type Rule, stateOf } from '@/lib/answer';
 import { type Attack, type AttackRun, ask, type Problem } from '@/lib/api';
 import { time } from '@/lib/format';
 import { calm, useLate, useMedia, useRetry } from '@/lib/hooks';
@@ -268,9 +268,7 @@ function Answer({ run, reused, attack, recordedRun }: AnswerProps) {
               {reused && (
                 <>
                   <br />
-                  <span className="nk-small nk-muted">
-                    The server reuses an answer for 30 seconds.
-                  </span>
+                  <span className="nk-small nk-muted">{REUSED}</span>
                 </>
               )}
             </>,

@@ -7,8 +7,15 @@ import { Icon } from './icon';
 import { Tag } from './parts';
 import { Ticket } from './ticket';
 
+/** On the home page the router stays where it is, so the logo takes the visitor to the top. */
 export const Logo = () => (
-  <Link className="nk-logo" href="/">
+  <Link
+    className="nk-logo"
+    href="/"
+    onNavigate={() => {
+      if (location.pathname === '/') scrollTo(0, 0);
+    }}
+  >
     <Ticket state={21} className="is-mini" hidden />
     Nilkey
   </Link>
