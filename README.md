@@ -138,7 +138,26 @@ The transaction keeps the token, so everyone can check a release years later wit
 
 ## Use it for your contract
 
-Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`. Ask the API for a plan, run its commands and commit a workflow of 15 lines. [Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
+Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`. Ask the API for a plan, run its commands and commit the workflow that it writes for you:
+
+```yaml
+name: release
+on: { workflow_dispatch: }
+permissions: {}
+jobs:
+  release:
+    # The release account trusts this workflow only at this commit.
+    uses: lidxgoesgiri/Nilkey/.github/workflows/release.yml@8d8d57decbbff1360b99d200eeecc1281145c2fb
+    permissions: { contents: read, id-token: write, attestations: write }
+    with:
+      environment: "production"
+      account: C...
+      contract: C...
+      call: upgrade-hash-only
+      package: "token"
+```
+
+[Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
 
 The same run can [publish the wasm in the Stellar Registry](docs/install.md#publish-in-the-stellar-registry), with a second rule and still without a key.
 

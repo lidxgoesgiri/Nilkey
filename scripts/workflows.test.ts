@@ -16,7 +16,8 @@ const [planned, plannedCall] = [
       ...{ verifier: contracts.verifier.id, policy: contracts.policy.id },
     },
     identity: {
-      ...{ repositoryId: 1n, repositoryOwnerId: 1n, environment: 'production', ref: null },
+      ...{ repositoryId: 1n, repositoryOwnerId: 1n },
+      ...{ environment: 'production', ref: 'refs/heads/main' },
       ...workflow,
     },
     ...{ workflowFile: 'release.yml', cargoPackage: 'token' },
@@ -106,6 +107,12 @@ test('calls the shared workflow with inputs that it has', () => {
     [...text.matchAll(new RegExp(`^ {6}([\\w-]+):${more}`, 'gm'))].map(([, name]) => name);
   expect(namesOf(inputs)).toEqual(expect.arrayContaining(namesOf(call)));
   expect(namesOf(call)).toEqual(expect.arrayContaining(namesOf(inputs, '.* required: true')));
+});
+
+test('shows the planned call in the README', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const call = plannedCall.slice(plannedCall.indexOf('name:'));
+  expect(readme).toContain(call.replaceAll(/\bC[A-Z2-7]{55}\b/g, 'C...'));
 });
 
 test('installs packages without their scripts where it builds what the jobs of e2e.yml run', () => {
