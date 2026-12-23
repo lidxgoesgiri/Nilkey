@@ -1,6 +1,13 @@
 # Releases the arena contract on testnet, then attacks it with real tokens of the same kind.
 name: e2e
-on: { workflow_dispatch: }
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "revoked: the owner has removed the rule, so the arena has to refuse"
+        type: choice
+        options: [arena, revoked]
+        default: arena
 permissions: {}
 concurrency: { group: e2e, cancel-in-progress: false }
 jobs:
@@ -24,7 +31,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: e2e }
-      - run: node e2e.mjs arena
+      - run: node e2e.mjs "$SUITE"
+        env: { SUITE: "${{ inputs.suite }}" }
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: evidence-arena, path: evidence }

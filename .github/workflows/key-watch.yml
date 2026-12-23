@@ -1,7 +1,10 @@
 # Gives the verifiers the signing keys that GitHub publishes. Nobody approves this by hand: a
 # verifier takes keys only with a token of rotate-keys.yml, at the commit it was deployed with.
 name: key-watch
-on: { workflow_dispatch: }
+on:
+  workflow_dispatch:
+  # GitHub stops this after 60 days without activity in the repository.
+  schedule: [{ cron: "23 * * * *" }]
 permissions: {}
 concurrency: { group: key-watch, cancel-in-progress: false }
 jobs:
