@@ -4,7 +4,7 @@ import { encodeIdentity, type IdentitySource } from './identity.ts';
 /** Our workflow that builds and releases for other repositories, at the commit that a rule trusts. */
 export const SHARED_WORKFLOW = {
   workflowPath: 'lidxgoesgiri/Nilkey/.github/workflows/release.yml',
-  workflowCommit: 'a5492abeafac9f8dd1f2371cda580f067e83b1c5',
+  workflowCommit: '1fe9858ceba1d94edc1eec573ed8122dec7d3f0f',
 };
 
 export interface SetupInput {
@@ -186,7 +186,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: wasm }
-      - uses: lidxgoesgiri/Nilkey/action@4f8b26d693e3a8671868a246d8eacdc73d9368d8
+      - uses: lidxgoesgiri/Nilkey/action@4f09da4966503f158ba93e37428ca6b69c92b0c2
         with:
           network: ${input.nilkey.network}
           account: ${account}
