@@ -4,7 +4,8 @@
  *
  *   arena             a release of the arena contract, then three attacks on it
  *   revoked           the same workflow after `npm run owner -- revoke`
- *   wrong-workflow    this workflow tries to release the demo contract, which is not its own
+ *   wrong-workflow    this workflow tries to release the demo contract, which is not its own, first
+ *                     with a node that refuses it and then in a transaction that fails
  *
  * What each of them did goes to evidence/, in the same form as the action writes it.
  */
@@ -24,7 +25,8 @@ import { Address, hash, Operation, xdr } from '@stellar/stellar-sdk';
 import { evidenceOf } from '../action/src/evidence.ts';
 import { type Runner, tokenSource } from '../action/src/runner.ts';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
-import { node, passphrase } from './testnet.ts';
+import { invocationOf } from '../sdk/src/call.ts';
+import { node, passphrase, sendUnasked } from './testnet.ts';
 
 const { contracts, rules } = deployment;
 const getToken = tokenSource(process.env as Runner);
@@ -66,6 +68,26 @@ const releaseOf = (signer: keyof typeof rules, call: ContractCall) => {
   const [account, ruleId] = [contracts[signer].id, rules[signer].id];
   return release({ rpc: node, passphrase, account, ruleId, call, feePayer, getToken });
 };
+
+/** Lets this run approve a call that somebody else could send. */
+async function approve(signer: keyof typeof rules, call: ContractCall) {
+  const network = await payWith(node, passphrase, feePayer);
+  const operation = Operation.invokeContractFunction(call);
+  const { result, latestLedger } = await network.simulate(operation, 'prepare');
+  const [unsigned] = result?.auth ?? [];
+  if (!unsigned) throw new Error(`${call.function} needs no approval`);
+  const { id: ruleId, identity } = rules[signer];
+  const verifier = contracts.verifier.id;
+  return authorizeRelease(
+    unsigned,
+    {
+      ...{ account: contracts[signer].id, ruleId, verifier, getToken },
+      identity: Buffer.from(identity, 'hex'),
+    },
+    latestLedger + 60,
+    passphrase,
+  );
+}
 
 /** The same contract with the number of this run in it, so that there is something to release. */
 function stamped(wasm: Uint8Array): Uint8Array {
@@ -115,31 +137,10 @@ async function arena() {
     call: downgrade,
     // GitHub approves one wasm, and the approval is sent with the hash of another.
     async run() {
+      const { entry, ...attempt } = await approve('arena_account', upgrade);
+      const rootInvocation = invocationOf(downgrade);
+      const auth = [new xdr.SorobanAuthorizationEntry({ ...entry, rootInvocation })];
       const network = await payWith(node, passphrase, feePayer);
-      const approvalOf = async (call: ContractCall) => {
-        const operation = Operation.invokeContractFunction(call);
-        const { result, latestLedger } = await network.simulate(operation, 'prepare');
-        const [unsigned] = result?.auth ?? [];
-        if (!unsigned) throw new Error(`${call.function} needs no approval`);
-        return { unsigned, latestLedger };
-      };
-      const { unsigned, latestLedger } = await approvalOf(upgrade);
-      const { rootInvocation } = (await approvalOf(downgrade)).unsigned;
-      const { id: ruleId, identity } = rules.arena_account;
-      const { entry, ...attempt } = await authorizeRelease(
-        unsigned,
-        {
-          account,
-          ruleId,
-          verifier: contracts.verifier.id,
-          identity: Buffer.from(identity, 'hex'),
-          getToken,
-        },
-        latestLedger + 60,
-        passphrase,
-      );
-      const { credentials } = entry;
-      const auth = [new xdr.SorobanAuthorizationEntry({ credentials, rootInvocation })];
       const operation = Operation.invokeContractFunction({ ...downgrade, auth });
       return { ...(await network.send(operation, attempt)), ...attempt };
     },
@@ -159,18 +160,32 @@ async function arena() {
   });
 }
 
-/** Asks for a release that has to be refused. */
-const refused = (name: string, refusal: string, of: 'arena' | 'demo') => async () => {
+/** A release that has to be refused. */
+function refused(name: string, refusal: string, of: 'arena' | 'demo'): Scenario {
   const { id, wasm_hash } = contracts[`${of}_app`];
   const signer = `${of}_account` as const;
   const call = calls.upgrade(id, Buffer.from(wasm_hash, 'hex'), contracts[signer].id);
-  await play({ name, refusal, signer, call, run: () => releaseOf(signer, call) });
-};
+  return { name, refusal, signer, call, run: () => releaseOf(signer, call) };
+}
 
-const suites: Record<string, () => Promise<void>> = {
+async function wrongWorkflow() {
+  const attack = refused('other-workflow', 'WorkflowMismatch (4013)', 'demo');
+  await play(attack);
+  await play({
+    ...attack,
+    name: 'other-workflow-sent',
+    // The node saw that coming. Nobody asks it now, so everyone can see the refusal on the chain.
+    async run() {
+      const { entry, ...attempt } = await approve(attack.signer, attack.call);
+      return { ...(await sendUnasked(attack.call, entry, feePayer, attempt)), ...attempt };
+    },
+  });
+}
+
+const suites: Record<string, () => Promise<unknown>> = {
   arena,
-  revoked: refused('revoked', 'ContextRuleNotFound (3000)', 'arena'),
-  'wrong-workflow': refused('other-workflow', 'WorkflowMismatch (4013)', 'demo'),
+  revoked: () => play(refused('revoked', 'ContextRuleNotFound (3000)', 'arena')),
+  'wrong-workflow': wrongWorkflow,
 };
 const suite = suites[process.argv[2] ?? ''];
 if (!suite) throw new Error(`Usage: e2e ${Object.keys(suites).join(' | ')}`);

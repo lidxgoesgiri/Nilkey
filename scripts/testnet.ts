@@ -1,6 +1,24 @@
 import { isDeepStrictEqual } from 'node:util';
-import { type ContractCall, encodeIdentity, readContract } from '@nilkey/sdk';
-import { Address, hash, Networks, rpc, xdr } from '@stellar/stellar-sdk';
+import {
+  type ContractCall,
+  encodeIdentity,
+  type ReleaseAttempt,
+  readContract,
+  submit,
+} from '@nilkey/sdk';
+import {
+  Address,
+  FeeBumpTransaction,
+  hash,
+  inspectAuthEntry,
+  type Keypair,
+  Networks,
+  Operation,
+  rpc,
+  SorobanDataBuilder,
+  TransactionBuilder,
+  xdr,
+} from '@stellar/stellar-sdk';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
 import { ask } from '../sdk/src/node.ts';
 
@@ -53,6 +71,52 @@ export async function newestRelease(account: string) {
   }
   return undefined;
 }
+
+/**
+ * Sends a call without asking a node first, so that the network itself has to refuse it. A node
+ * gives no resources for a call that fails. This takes those of the last release of the account.
+ */
+export async function sendUnasked(
+  call: ContractCall,
+  entry: xdr.SorobanAuthorizationEntry,
+  feePayer: Keypair,
+  attempt?: ReleaseAttempt,
+) {
+  const { address, nonce } = inspectAuthEntry(entry);
+  if (address === null || nonce === null) throw new Error('No account approves this call');
+  const event = await newestRelease(address);
+  const last = event && (await ask(() => node.getTransaction(event.txHash), 'prepare'));
+  if (last?.status !== 'SUCCESS') throw new Error(`The node has no release of ${address}`);
+
+  const envelope = TransactionBuilder.fromXdr(last.envelopeXdr, passphrase);
+  const { ext } = (envelope instanceof FeeBumpTransaction ? envelope.innerTransaction : envelope)
+    .tx;
+  if (ext.type !== 'sorobanData') throw new Error(`${event?.txHash} calls no contract`);
+  const resources = new SorobanDataBuilder(ext.value);
+  const written = resources.getReadWrite().filter((key) => !isNonce(key));
+  const ownNonce = xdr.LedgerKey.contractData(
+    new xdr.LedgerKeyContractData({
+      contract: new Address(address).toScAddress(),
+      key: xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce })),
+      durability: xdr.ContractDataDurability.temporary,
+    }),
+  );
+
+  const payer = await ask(() => node.getAccount(feePayer.publicKey()), 'prepare');
+  const transaction = new TransactionBuilder(payer, {
+    fee: '100000',
+    networkPassphrase: passphrase,
+  })
+    .addOperation(Operation.invokeContractFunction({ ...call, auth: [entry] }))
+    .setSorobanData(resources.setReadWrite([...written, ownNonce]).build())
+    .setTimeout(120)
+    .build();
+  transaction.sign(feePayer);
+  return submit(node, transaction, attempt);
+}
+
+const isNonce = (key: xdr.LedgerKey) =>
+  key.type === 'contractData' && key.value.key.type === 'scvLedgerKeyNonce';
 
 /** The answer of `key_set`. */
 export interface KeySet {

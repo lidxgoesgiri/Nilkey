@@ -1,8 +1,18 @@
+import {
+  inspectAuthEntry,
+  Keypair,
+  Networks,
+  type Transaction,
+  TransactionBuilder,
+  xdr,
+} from '@stellar/stellar-sdk';
 import { expect, test } from 'vitest';
 import { node, stubNetwork } from '../backend/src/testkit/network.ts';
 import { event } from '../backend/src/testkit/releases.ts';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
-import { newestRelease } from './testnet.ts';
+import { account, diagnostic, finished } from '../sdk/src/node-answers.ts';
+import recorded from '../testdata/releases/github.json' with { type: 'json' };
+import { newestRelease, sendUnasked } from './testnet.ts';
 
 /** The limits of a node that has these ledgers. It looks through 10,000 for each question. */
 const [oldestLedger, latestLedger] = [1_000, 100_000];
@@ -29,4 +39,66 @@ test.each([
   });
   const release = await newestRelease(deployment.contracts.demo_account.id);
   expect(release?.ledger).toBe(found);
+});
+
+test('sends a call that no node would send', async () => {
+  const demo = deployment.contracts.demo_account.id;
+  const feePayer = Keypair.random();
+  const parse = (envelope: string) =>
+    TransactionBuilder.fromXdr(envelope, Networks.TESTNET) as Transaction;
+  const authIn = ({ operations: [operation] }: Transaction) =>
+    operation?.type === 'invokeHostFunction' ? (operation.auth ?? []) : [];
+  const resourcesOf = ({ tx }: Transaction) =>
+    (tx.ext.value as xdr.SorobanTransactionData).resources;
+  const nonceIn = (transaction: Transaction) =>
+    resourcesOf(transaction).footprint.readWrite.flatMap((key) =>
+      key.type === 'contractData' && key.value.key.type === 'scvLedgerKeyNonce'
+        ? [key.value.key.value.nonce]
+        : [],
+    );
+
+  const last = parse(recorded.envelope);
+  const [approval] = authIn(last);
+  if (approval?.credentials.type !== 'sorobanCredentialsAddressV2') throw new Error('no approval');
+  const credentials = xdr.SorobanCredentials.sorobanCredentialsAddressV2(
+    new xdr.SorobanAddressCredentials({ ...approval.credentials.value, nonce: 7n }),
+  );
+  const entry = new xdr.SorobanAuthorizationEntry({ ...approval, credentials });
+
+  let sent = '';
+  const time = { latestLedger, latestLedgerCloseTime: `${Math.floor(Date.now() / 1000)}` };
+  stubNetwork({
+    'soroban-testnet.stellar.org': node({
+      getHealth: () => ({ status: 'healthy', oldestLedger, latestLedger }),
+      getEvents: () => ({ events: [event(1, 99_999)], latestLedger, cursor: '' }),
+      getLedgerEntries: () => account(feePayer),
+      sendTransaction: ({ transaction }: { transaction: string }) => {
+        sent = transaction;
+        return { status: 'PENDING', ...time };
+      },
+      getTransaction: ({ hash }: { hash: string }) =>
+        hash === event(1).txHash
+          ? finished('SUCCESS', recorded.envelope)
+          : {
+              ...{ ...finished('FAILED', sent), ...time },
+              diagnosticEventsXdr: [diagnostic(xdr.ScError.sceContract(4013))],
+            },
+    }),
+  });
+
+  const call = { contract: deployment.contracts.demo_app.id, function: 'upgrade', args: [] };
+  const refused = sendUnasked(call, entry, feePayer);
+  await expect(refused).rejects.toMatchObject({ code: 'submit_failed', contractError: 4013 });
+
+  const transaction = parse(sent);
+  expect(transaction.source).toBe(feePayer.publicKey());
+  expect(authIn(transaction).map((one) => inspectAuthEntry(one).nonce)).toEqual([7n]);
+  expect(inspectAuthEntry(entry).address).toBe(demo);
+  // Everything that the last release read, and the nonce of this approval instead of the old one
+  expect(nonceIn(transaction)).toEqual([7n]);
+  const { footprint, ...limits } = resourcesOf(transaction);
+  const { footprint: before, ...sameLimits } = resourcesOf(last);
+  expect(limits).toEqual(sameLimits);
+  expect(footprint.readOnly).toEqual(before.readOnly);
+  expect(footprint.readWrite).toHaveLength(before.readWrite.length);
 });

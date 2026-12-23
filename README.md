@@ -113,7 +113,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 
 [`testnet.json`](contracts/deployments/testnet.json) has the other four, which exist for tests, and the hash of each wasm.
 
-[Evidence](evidence/README.md) has the runs that used these contracts on 23 December 2026: five upgrades without a stored key, one of them in [another repository](https://github.com/lidxgoesgiri/nilkey-example), and eight refusals. [`demo-release.yml`](.github/workflows/demo-release.yml) upgrades the demo contract again every Monday and Thursday.
+[Evidence](evidence/README.md) has the runs that used these contracts on 23 December 2026: five upgrades without a stored key, one of them in [another repository](https://github.com/lidxgoesgiri/nilkey-example), and eight refusals. [`demo-release.yml`](.github/workflows/demo-release.yml) has a schedule that upgrades the demo contract again every Monday and Thursday.
 
 ## How a release works
 
@@ -146,8 +146,8 @@ Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `
 |---|---|
 | Contracts | On testnet, built from commit [`ac20a5c`](https://github.com/lidxgoesgiri/Nilkey/commit/ac20a5cc6a6f3d94faca245e59a8aa0113e47918). `npm run verify:deployment` compares them with this repository. |
 | Attacks | The contract on testnet answers each one. Seven of the twelve tokens are as GitHub signed them for our own runs, and we changed the other five. The node simulates the call, so there is no transaction. |
-| Releases | Five by workflow runs, with a transaction for each in the [evidence](evidence/README.md#releases) |
-| Workflows | All of them run on GitHub. `demo-release.yml` and `key-watch.yml` also run on a schedule. |
+| Releases | By workflow runs. The [evidence](evidence/README.md#releases) has the first five, with a transaction for each. |
+| Workflows | All of them have run on GitHub, started by hand. `demo-release.yml` and `key-watch.yml` also have a schedule, which has not started a run yet. |
 | New signing keys | A token of GitHub [changed the keys](evidence/README.md#new-signing-keys) of a verifier that exists for this test. The verifier of the demo still has its first keys, because GitHub has not changed them since. |
 | Installation | [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#how-it-was-installed) followed the plan of our API and then released a new version |
 | API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/attacks). It has no database and no GitHub token yet, so the lists of releases and the live releases answer 503 there. `npm run dev` lists the releases. |
