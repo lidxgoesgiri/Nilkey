@@ -1,3 +1,4 @@
+import { SHARED_WORKFLOW } from '@nilkey/sdk';
 import { Address, Contract, hash, Keypair, xdr } from '@stellar/stellar-sdk';
 import { expect, test, vi } from 'vitest';
 import deployment from '../../../contracts/deployments/testnet.json' with { type: 'json' };
@@ -90,6 +91,7 @@ function stubWorld({ github, functions = { upgrade, set_admin }, missing = [] }:
 }
 
 test('plans how a repository gets the right to release a contract', async () => {
+  const { workflowPath, workflowCommit } = SHARED_WORKFLOW;
   stubWorld();
   const response = await plan();
   expect(response.statusCode).toBe(200);
@@ -101,13 +103,16 @@ test('plans how a repository gets the right to release a contract', async () => 
     warnings: [],
   });
   expect(identity).toEqual({
-    hex: expect.stringMatching(/^010000000000000000004d0000000000000007[0-9a-f]{232}$/),
+    hex: expect.stringMatching(
+      new RegExp(`^010001000000000000004d0000000000000007[0-9a-f]{192}${workflowCommit}$`),
+    ),
     fields: {
       repository: 'Octo/Token',
       repository_id: '77',
       repository_owner_id: '7',
       environment: 'production',
-      workflow: 'release.yml',
+      workflow: workflowPath,
+      workflow_commit: workflowCommit,
       ref: 'refs/heads/main',
     },
   });
@@ -119,6 +124,28 @@ test('plans how a repository gets the right to release a contract', async () => 
   expect(commands[0]).toContain(`--policy ${policy.id}`);
   expect(commands[2]).toContain(`--new_admin ${account}`);
   expect(workflow.path).toBe('.github/workflows/release.yml');
+  expect(workflow.yaml).toContain(`uses: ${workflowPath}@${workflowCommit}\n`);
+});
+
+test('trusts the workflow of a repository that builds in its own way', async () => {
+  stubWorld();
+  const { identity, workflow } = (await plan({ own_build: true })).json();
+  expect(identity.hex).toMatch(/^010000.*0{40}$/);
+  expect(identity.fields).toMatchObject({
+    workflow: 'Octo/Token/.github/workflows/release.yml',
+    workflow_commit: null,
+  });
+  expect(workflow.path).toBe('.github/workflows/release.yml');
+  expect(workflow.yaml).toContain('stellar contract build --locked --package token');
+});
+
+test.each([
+  [false, '`directory`'],
+  [true, 'working-directory'],
+])('says how to build in another folder, with own_build %s', async (own_build, setting) => {
+  stubWorld({ github: { '/contents/Cargo.toml?ref=main': undefined } });
+  const [warning] = (await plan({ own_build })).json().warnings;
+  expect(warning.message).toContain(setting);
 });
 
 test('gives our own workflow the identity that is on the network', async () => {
@@ -137,6 +164,7 @@ test('gives our own workflow the identity that is on the network', async () => {
     // GitHub ignores capitals, but the contract does not.
     repository: workflow.repository.toUpperCase(),
     workflow_file: workflow.file,
+    own_build: true,
     environment: workflow.environment,
     target,
   });
@@ -146,7 +174,7 @@ test('gives our own workflow the identity that is on the network', async () => {
 test('lets every tag release when that is asked for', async () => {
   stubWorld();
   const { identity, workflow, warnings } = (await plan({ ref: { kind: 'any_tag' } })).json();
-  expect(identity.hex).toMatch(/^010100/);
+  expect(identity.hex).toMatch(/^010101/);
   expect(identity.fields.ref).toBeNull();
   expect(workflow.yaml).toContain('tags:');
   expect(warnings).toMatchObject([{ code: 'any_tag_allows_old_versions' }]);
@@ -240,6 +268,7 @@ test.each([
   ['repository', 'token'],
   ['workflow_file', '../release.yml'],
   ['workflow_file', 'release.sh'],
+  ['own_build', 'maybe'],
   ['ref', branch('main && echo')],
   ['ref', { kind: 'tag', name: 'v1' }],
   ['environment', 'pro duction'],

@@ -360,7 +360,7 @@ function Rule({ values, fresh }: { values: Values; fresh: FieldId | undefined })
         Accept a release only from {at('repository', ',')} on {at('branch', '.')}
       </p>
       <p className="nk-sentence is-app">
-        The job must come from {at('workflow_file')} and run in {at('environment', '.')}
+        The job must come from <Chip>Nilkey's release.yml</Chip> and run in {at('environment', '.')}
       </p>
       <p className="nk-sentence is-app">
         It may call only <Chip>upgrade</Chip> on {at('target', '.')}

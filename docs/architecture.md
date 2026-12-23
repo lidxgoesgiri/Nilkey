@@ -12,6 +12,7 @@ Nilkey puts a release account between a workflow and your contract. The account 
 | Demo contract | [`contracts/demo-app`](../contracts/demo-app) | Something to upgrade |
 | SDK | [`sdk`](../sdk) | Builds identities, sends releases, signs for the owner, checks a release again |
 | Action | [`action`](../action) | Runs the SDK in the job that signs |
+| Shared workflow | [`release.yml`](../.github/workflows/release.yml) | Builds and releases a contract for any repository that calls it |
 | API | [`backend`](../backend) | Lists releases, replays attacks, starts the demo workflow, plans an installation |
 | Website | [`frontend`](../frontend) | Runs the attacks, shows releases and plans an installation, all through the API |
 | Scripts | [`scripts`](../scripts) | Deployment, demo, end-to-end test, new signing keys |
@@ -39,9 +40,21 @@ A second step of the job can [publish the wasm in the Stellar Registry](install.
 
 ## Why two jobs
 
-Whatever runs in a job with `id-token: write` can sign a release. A compiler runs the code of your dependencies, so it must not run there. The job `release` gets the finished wasm, installs nothing and runs actions that are pinned to a commit. [`workflows.test.ts`](../scripts/workflows.test.ts) checks this for our workflows and for the one that we generate for you.
+Whatever runs in a job with `id-token: write` can sign a release. A compiler runs the code of your dependencies, so it must not run there. The job `release` gets the finished wasm, installs nothing and runs actions that are pinned to a commit. [`workflows.test.ts`](../scripts/workflows.test.ts) checks this for our workflows and for those in a plan.
 
 A bad dependency can still change the wasm in the first job. [Security](security.md#limits) says what helps.
+
+## The shared workflow
+
+A rule trusts one workflow file. A plan offers two kinds:
+
+| | `release.yml` of Nilkey | A file in your repository |
+|---|---|---|
+| The rule pins | The file at one commit | The name of the file and its branch |
+| Your repository has | 15 lines that call it | All the steps, for you to change |
+| A changed file | Gets `WorkflowCommitMismatch` until the owner adds a rule for it | Releases, once it is on the branch |
+
+With `release.yml`, a release also shows that the wasm was [built from the commit](security.md#what-a-release-proves) that the token names. Its jobs run in your repository and wait for your reviewers. GitHub's token names both sides: your repository, branch and commit, and the file and commit of the workflow that you call. Another job of your repository gets `WorkflowMismatch`, also in the same environment.
 
 ## New signing keys
 

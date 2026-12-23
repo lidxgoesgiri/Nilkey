@@ -69,7 +69,9 @@ test('the numbers that somebody typed are those of the README', () => {
 test('the form asks for what the API asks for, in the same form', async () => {
   const { paths } = await get('/openapi.json');
   const body = paths['/api/v1/setup-plans'].post.requestBody.content['application/json'].schema;
-  const { ref, ...others } = body.properties;
+  // docs/install.md explains `own_build`. The form is for those who do not need it.
+  const { ref, own_build, ...others } = body.properties;
+  expect(own_build).toMatchObject({ type: 'boolean', default: false });
   const wanted = { ...others, branch: ref.anyOf[0].properties.name };
   expect(FIELDS.map(({ id }) => id).sort()).toEqual(Object.keys(wanted).sort());
   for (const { id, ok } of FIELDS) {

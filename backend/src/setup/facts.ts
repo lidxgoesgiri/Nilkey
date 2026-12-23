@@ -65,9 +65,15 @@ interface Warning {
 export async function findWarnings(
   { node, githubToken }: Services,
   { full_name, default_branch }: Repository,
-  wanted: { branch: string | null; environment: string; workflow_file: string; owner: string },
+  wanted: {
+    branch: string | null;
+    environment: string;
+    workflow_file: string;
+    own_build: boolean;
+    owner: string;
+  },
 ): Promise<Warning[]> {
-  const { branch, environment, workflow_file, owner } = wanted;
+  const { branch, environment, workflow_file, own_build, owner } = wanted;
   const source = branch ?? default_branch;
   const about = <T>(path: string) => github<T>(githubToken, `${full_name}/${path}`);
   const file = (path: string) => about(`contents/${path}?ref=${encodeURIComponent(source)}`);
@@ -115,7 +121,7 @@ export async function findWarnings(
     [
       Boolean(head) && !manifest,
       'cargo_toml_not_at_root',
-      'The workflow builds in the root of the repository, where there is no Cargo.toml. Set the working-directory of the build step.',
+      `The workflow builds in the root of the repository, where there is no Cargo.toml. ${own_build ? 'Set the working-directory of the build step.' : 'Add `directory` to its inputs, with the folder that has one.'}`,
     ],
     [!ownerExists, 'owner_not_found', `Testnet does not know the owner ${owner}.`],
   ];

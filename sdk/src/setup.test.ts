@@ -1,6 +1,6 @@
 import { Networks } from '@stellar/stellar-sdk';
 import { describe, expect, test } from 'vitest';
-import { buildSetupPlan, type SetupInput } from './setup.ts';
+import { buildSetupPlan, type SetupInput, SHARED_WORKFLOW } from './setup.ts';
 
 const TARGET = 'CDLLECEDOTZUMUEJ2QPJABF5CNLAVUAPWMROZPJCYSGS7GJIFTWVC2IB';
 const OWNER = 'GAGDUF27DCWELP6JCWG47JGVBXPTFQXRBXLBT2AABZSIUIS2RGE5IK4W';
@@ -23,6 +23,7 @@ const input: SetupInput = {
     ref: 'refs/heads/main',
     workflowCommit: null,
   },
+  workflowFile: 'demo-release.yml',
   cargoPackage: 'demo-app',
   target: TARGET,
   upgradeStyle: 'with_operator',
@@ -41,6 +42,9 @@ const IDENTITY =
   '0100000000000059cd91e3000000000ddfc671e8dc3f181cbf11d0e6d55c619e8ed6bb54115177bb6c0be7f3fe1113' +
   '6d0aa0d1391a6ada888261918b542154ae7b3a24025f56d6e02f6d69bd4a9080f831725bf921bd05e68b03740c450e' +
   '565e0e6173e546193170b2dd404ddb6f153e9b5bf30000000000000000000000000000000000000000';
+
+/** The same, with the workflow that all repositories can call. */
+const shared: SetupInput = { ...input, identity: { ...input.identity, ...SHARED_WORKFLOW } };
 
 const commands = (change: Partial<SetupInput> = {}) =>
   buildSetupPlan({ ...input, ...change }).steps.map(({ command }) => command);
@@ -81,9 +85,10 @@ describe('buildSetupPlan', () => {
       { ...input, target: POLICY },
       { ...input, owner: VERIFIER },
       { ...input, identity: { ...input.identity, ref: null } },
+      shared,
       { ...input, deployer: 'GAZYBX2DOCKGHIRXAVBEEX5V623IZDGNVPVNNWYG63T6GUH2FI2IPDGT' },
     ].map((other) => buildSetupPlan(other).account);
-    expect(new Set(accounts).size).toBe(5);
+    expect(new Set(accounts).size).toBe(6);
   });
 
   test('leaves the calls of an owner that is a contract to its wallet', () => {
@@ -94,7 +99,28 @@ describe('buildSetupPlan', () => {
     expect(commands({ adminArgument: null })[2]).toBeNull();
   });
 
-  test('writes the workflow that the identity stands for', () => {
+  test('calls the shared workflow at the commit that the identity pins', () => {
+    const { workflowPath, workflowCommit } = SHARED_WORKFLOW;
+    const { account, identity, workflow } = buildSetupPlan({ ...shared, workflowFile: 'ship.yml' });
+    expect(Buffer.from(identity.slice(115)).toString('hex')).toBe(workflowCommit);
+    expect(workflow.path).toBe('.github/workflows/ship.yml');
+    expect(workflow.yaml).toContain('\non: { workflow_dispatch: }\n');
+    expect(workflow.yaml).toContain(
+      [
+        '',
+        `    uses: ${workflowPath}@${workflowCommit}`,
+        '    permissions: { contents: read, id-token: write, attestations: write }',
+        '    with:',
+        '      environment: "testnet-release"',
+        `      account: ${account}`,
+        `      contract: ${TARGET}`,
+        '      package: "demo-app"',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  test('writes a workflow with every step for a repository that builds in its own way', () => {
     const { path, yaml } = buildSetupPlan(input).workflow;
     expect(path).toBe('.github/workflows/demo-release.yml');
     expect(yaml).toContain('\non: { workflow_dispatch: }\n');
@@ -115,10 +141,10 @@ describe('buildSetupPlan', () => {
     expect(yaml).not.toContain('call:');
   });
 
-  test('starts with a tag when every tag may release', () => {
+  test.each([input, shared])('starts with a tag when every tag may release', (plan) => {
     const { yaml } = buildSetupPlan({
-      ...input,
-      identity: { ...input.identity, ref: null },
+      ...plan,
+      identity: { ...plan.identity, ref: null },
     }).workflow;
     expect(yaml).toContain("\non: { push: { tags: ['v*'] } }\n");
   });
@@ -126,7 +152,9 @@ describe('buildSetupPlan', () => {
   test('fits a contract whose upgrade takes only the hash', () => {
     const change = { upgradeStyle: 'hash_only' } as const;
     expect(commands(change)[0]).toContain('"calls":[{"function":"upgrade","pinned":{}}]');
-    const { yaml } = buildSetupPlan({ ...input, ...change }).workflow;
-    expect(yaml).toContain('\n          call: upgrade-hash-only\n');
+    for (const plan of [input, shared]) {
+      const { yaml } = buildSetupPlan({ ...plan, ...change }).workflow;
+      expect(yaml).toMatch(/\n +call: upgrade-hash-only\n/);
+    }
   });
 });

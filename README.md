@@ -138,7 +138,7 @@ The transaction keeps the token, so everyone can check a release years later wit
 
 ## Use it for your contract
 
-Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`. Ask the API for a plan, run its commands and commit one workflow file. [Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
+Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`. Ask the API for a plan, run its commands and commit a workflow of 15 lines. [Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
 
 The same run can [publish the wasm in the Stellar Registry](docs/install.md#publish-in-the-stellar-registry), with a second rule and still without a key.
 
@@ -167,7 +167,7 @@ Rent comes on top and changes with the network. A release pays for the rules, th
 ## Limits
 
 - **Permission to upgrade is full control.** New code can change the admin or move funds. Nilkey removes the key that someone can steal. The people who review the GitHub environment still decide what gets released.
-- **A release proves which run asked for it.** It does not prove that the wasm comes from that commit.
+- **A release proves which run asked for it.** With the [shared workflow](docs/architecture.md#the-shared-workflow) it also shows that the run built the wasm from its commit. Only a second build shows that the build was right.
 - **You trust GitHub**, and the admins of your repository.
 - **The token stays public**, with the names of the repository and of the GitHub user who started the run.
 

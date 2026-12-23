@@ -1711,6 +1711,11 @@ paths:
                   description: The name of the file in .github/workflows
                   examples:
                     - release.yml
+                own_build:
+                  type: boolean
+                  default: false
+                  description: Whether the repository builds with steps of its own. Then the rule
+                    trusts `workflow_file`, not the shared workflow of Nilkey.
                 ref:
                   anyOf:
                     - type: object
@@ -1808,6 +1813,7 @@ paths:
                           - repository_owner_id
                           - environment
                           - workflow
+                          - workflow_commit
                           - ref
                         properties:
                           repository:
@@ -1820,6 +1826,13 @@ paths:
                             type: string
                           workflow:
                             type: string
+                            description: The file that the job must come from
+                          workflow_commit:
+                            anyOf:
+                              - type: string
+                              - type: "null"
+                            description: The commit of that file. Without it, the file comes from the source
+                              itself.
                           ref:
                             anyOf:
                               - type: string

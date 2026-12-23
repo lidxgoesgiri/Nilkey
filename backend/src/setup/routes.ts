@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
-import { buildSetupPlan } from '@nilkey/sdk';
+import { buildSetupPlan, SHARED_WORKFLOW } from '@nilkey/sdk';
 import { StrKey } from '@stellar/stellar-sdk';
 import { Type } from 'typebox';
 import { deployment, hex, PASSPHRASE } from '../platform/chain.ts';
@@ -23,6 +23,13 @@ const Wanted = Type.Object({
     description: 'The name of the file in .github/workflows',
     examples: ['release.yml'],
   }),
+  own_build: Type.Optional(
+    Type.Boolean({
+      default: false,
+      description:
+        'Whether the repository builds with steps of its own. Then the rule trusts `workflow_file`, not the shared workflow of Nilkey.',
+    }),
+  ),
   ref: Type.Union(
     [
       Type.Object({
@@ -64,7 +71,10 @@ const Plan = Type.Object({
       repository_id: Type.String(),
       repository_owner_id: Type.String(),
       environment: Type.String(),
-      workflow: Type.String(),
+      workflow: Type.String({ description: 'The file that the job must come from' }),
+      workflow_commit: Nullable(Type.String(), {
+        description: 'The commit of that file. Without it, the file comes from the source itself.',
+      }),
       ref: Nullable(Type.String(), { description: 'Without it, every tag is fine' }),
     }),
   }),
@@ -115,7 +125,14 @@ export const setupRoutes: FastifyPluginAsyncTypebox<Services> = async (app, serv
       },
     },
     async ({ body }) => {
-      const { target, owner, deployer = owner, environment, workflow_file } = body;
+      const {
+        target,
+        owner,
+        deployer = owner,
+        environment,
+        workflow_file,
+        own_build = false,
+      } = body;
       if (owner === target) {
         throw invalid(
           'owner',
@@ -128,7 +145,7 @@ export const setupRoutes: FastifyPluginAsyncTypebox<Services> = async (app, serv
       const branch = body.ref.kind === 'branch' ? body.ref.name : null;
       const collect = async () => {
         const repository = await findRepository(services.githubToken, body.repository);
-        const wanted = { branch, environment, workflow_file, owner };
+        const wanted = { branch, environment, workflow_file, own_build, owner };
         const [contract, warnings] = await Promise.all([
           describeTarget(services.node, target),
           findWarnings(services, repository, wanted),
@@ -142,16 +159,20 @@ export const setupRoutes: FastifyPluginAsyncTypebox<Services> = async (app, serv
       }
 
       const ref = branch && `refs/heads/${branch}`;
+      const ownPath = `${repository.full_name}/.github/workflows/${workflow_file}`;
+      const workflow = own_build
+        ? { workflowPath: ownPath, workflowCommit: null }
+        : SHARED_WORKFLOW;
       const { identity, ruleId, ...plan } = buildSetupPlan({
         nilkey,
         identity: {
           repositoryId: BigInt(repository.id),
           repositoryOwnerId: BigInt(repository.owner.id),
           environment,
-          workflowPath: `${repository.full_name}/.github/workflows/${workflow_file}`,
           ref,
-          workflowCommit: null,
+          ...workflow,
         },
+        workflowFile: workflow_file,
         cargoPackage: body.cargo_package,
         ...{ target, owner, deployer, ...contract },
       });
@@ -160,7 +181,8 @@ export const setupRoutes: FastifyPluginAsyncTypebox<Services> = async (app, serv
         repository_id: `${repository.id}`,
         repository_owner_id: `${repository.owner.id}`,
         environment,
-        workflow: workflow_file,
+        workflow: workflow.workflowPath,
+        workflow_commit: workflow.workflowCommit,
         ref,
       };
       return {

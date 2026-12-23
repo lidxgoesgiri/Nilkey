@@ -6,14 +6,16 @@ Nobody has audited Nilkey. Use it on testnet.
 
 GitHub states that a run of one workflow file, in one environment of one repository, asked for exactly this call. The token also names the commit.
 
-It does not prove that the wasm comes from that commit. A build can go wrong or be tampered with, and only a second build shows that. In a public repository, our workflows also publish a [GitHub attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) of the wasm. It ties the file to the run that built it, and `stellar contract info build` looks it up.
+When the rule trusts the [shared workflow](architecture.md#the-shared-workflow), the release also shows where the wasm comes from. That file builds the commit of the run and signs only the result, so nobody can put another wasm in its place.
+
+A build can still go wrong. It runs the code of your dependencies, and an admin of your repository can [send it to another machine](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#defining-runner-labels). Only a second build shows that. In a public repository, our workflows also publish a [GitHub attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) of the wasm. It ties the file to the run that built it, and `stellar contract info build` looks it up.
 
 ## Who you trust
 
 - **GitHub**, for its signing keys and for what it says about a run.
 - **The admins of your repository.** They decide who can push to the release branch and who approves the environment.
 - **The owner of the release account**, who can change every rule.
-- **Everything that runs in the job that signs.** Our workflows run only pinned actions there and install nothing.
+- **Everything that runs in the job that signs.** Our workflows run only pinned actions there and install nothing. Your rule pins the commit of the shared workflow, so we cannot change it for you.
 - **The code of `rotate-keys.yml` at one commit**, for new signing keys. Nobody can change that commit, us included.
 
 You do not have to trust our API. It has no Stellar key, and you can check every release that it shows against the network. A setup plan decides who can release your contract, so [make it on your own computer](install.md#your-own-server) when that contract matters.
@@ -27,6 +29,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 | Forge a token, edit a claim, switch the algorithm | The verifier checks the RSA signature before it reads a claim | `refuses_every_changed_byte`, `accepts_exactly_the_valid_wycheproof_signatures` |
 | Use the token of a fork, or of a new repository with the old name | GitHub's numeric ids | Case `another_repository`, `another_owner` |
 | Use another workflow, branch or environment of the same repository | Checks 13 to 16 of the [protocol](protocol.md#token-checks) | Case `another_workflow`, `another_branch`, `another_environment` |
+| Change the shared workflow, or release a wasm that it did not build | A rule pins the commit of that file, and the file signs only its own build | Case `pinned_workflow_at_another_commit` |
 | Copy a token from a log or from the network | A token names one call and one nonce | `accepts_a_token_once`, `accepts_a_token_only_for_its_call_and_rule` |
 | Run an old release again to bring back old code | Only the first attempt of a run counts | Case `second_attempt` |
 | Start the release from outside with `pull_request_target` or `workflow_run` | Four events are allowed | Case `event_pull_request_target`, `event_workflow_run` |
@@ -60,7 +63,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 
 **The RPC node.** The SDK refuses to sign when the node asks for anything besides the intended call. It does take the current ledger and the fee from the node. A dishonest node could keep an approval of the owner and use it months later. Use a node that you trust, and keep little money on the account that pays the fees.
 
-**Moving repositories.** After you rename or transfer your repository, its tokens stop to match and the owner has to add a new rule. The same holds for Nilkey: our verifiers accept new signing keys only from `lidxgoesgiri/Nilkey`, so this repository has to stay where it is.
+**Moving repositories.** After you transfer your repository, its tokens stop to match and the owner has to add a new rule. A new name has the same effect when the rule trusts a file in your repository. The same holds for Nilkey: our verifiers accept new signing keys only from `lidxgoesgiri/Nilkey`, so this repository has to stay where it is.
 
 **New signing keys.** [`key-watch.yml`](../.github/workflows/key-watch.yml) looks for them every hour. GitHub can be late with that: on 23 December 2026 the first scheduled run came seven hours after its time. Until the verifier has a new key, it refuses the releases that GitHub signs with it (4006). GitHub stops that schedule after 60 days without activity in this repository, and then somebody has to start the workflow. An active key has to sign for the next set. If GitHub replaced all of its keys at once, the verifier could not follow. Owners would then add a rule with a new verifier. If GitHub withdraws a key while it waits, anyone can still activate it until the next proposal removes it.
 
