@@ -1,3 +1,4 @@
+import { AxeBuilder } from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
 import attacks from '../data/attacks.json' with { type: 'json' };
 import network from '../data/network.json' with { type: 'json' };
@@ -130,6 +131,14 @@ export const reportTogether = (page: Page) =>
       }
     };
   });
+
+/** The faults against WCAG 2.2 AA that a machine can find. */
+export async function faults(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  return violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.target).join(', ')}`);
+}
 
 /** How far a page can be scrolled to the side. It should not. */
 export const sideways = (page: Page) =>

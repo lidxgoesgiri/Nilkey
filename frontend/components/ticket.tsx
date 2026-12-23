@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 import { CHECKS, nameOf, type State } from '@/lib/checks';
 import { short } from '@/lib/format';
 import type { Facts } from '@/lib/token';
@@ -31,15 +31,32 @@ type Props = {
   marks?: Record<string, string | undefined>;
   /** For the tickets that only decorate. */
   hidden?: boolean;
+  style?: CSSProperties;
+  /** More on the paper, next to the facts and the key. */
+  children?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 };
 
 /** A token as a ticket: four facts, and a hole for each of the 21 checks. The holes form a key. */
-export function Ticket({ rows, state = 0, className = '', edge, marks, hidden, ref }: Props) {
+export function Ticket({
+  rows,
+  state = 0,
+  className = '',
+  edge,
+  marks,
+  hidden,
+  style,
+  children,
+  ref,
+}: Props) {
   const refused = typeof state === 'object' ? state.refused : 0;
   const passed = typeof state === 'object' ? state.refused - 1 : state;
   return (
-    <div ref={ref} className={`nk-ticket ${className}`} style={vars({ '--n': refused || 22 })}>
+    <div
+      ref={ref}
+      className={`nk-ticket ${className}`}
+      style={{ ...vars({ '--n': refused || 22 }), ...style }}
+    >
       {edge && (
         <>
           <svg className="nk-edge nk-edge-l" viewBox="0 0 690 276" aria-hidden="true">
@@ -79,6 +96,7 @@ export function Ticket({ rows, state = 0, className = '', edge, marks, hidden, r
             />
           ))}
         </div>
+        {children}
       </div>
     </div>
   );
