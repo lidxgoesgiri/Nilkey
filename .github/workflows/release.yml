@@ -72,7 +72,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "wasm-${{ inputs.contract }}" }
       # Another job of the run could replace the artifact, but not this hash.
-      - uses: lidxgoesgiri/Nilkey/action@4f8b26d693e3a8671868a246d8eacdc73d9368d8
+      - uses: lidxgoesgiri/Nilkey/action@4f09da4966503f158ba93e37428ca6b69c92b0c2
         with:
           network: testnet
           account: ${{ inputs.account }}
@@ -83,7 +83,7 @@ jobs:
           call: ${{ inputs.call }}
       # In the registry `unverified` of testnet, where everybody can publish.
       - if: inputs.registry-name
-        uses: lidxgoesgiri/Nilkey/action@4f8b26d693e3a8671868a246d8eacdc73d9368d8
+        uses: lidxgoesgiri/Nilkey/action@4f09da4966503f158ba93e37428ca6b69c92b0c2
         with:
           network: testnet
           account: ${{ inputs.account }}
