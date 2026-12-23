@@ -170,7 +170,7 @@ Rent comes on top and changes with the network. A release pays for the rules, th
 
 - [OpenZeppelin Stellar Contracts](https://github.com/OpenZeppelin/stellar-contracts) 0.8.0 (MIT) gives the release account its rules, signers and policies.
 - [Wycheproof](https://github.com/C2SP/wycheproof) (Apache-2.0) supplies the RSA test vectors.
-- [Knos](https://github.com/drexthealpha/Knos) (MIT) checks GitHub's signature on Solana and NEAR to pay for work, and [knos-oidc-rotate](https://github.com/drexthealpha/knos-oidc-rotate) replaces GitHub's keys with tokens of one pinned workflow. Our key rotation follows the same idea.
+- [Knos](https://github.com/drexthealpha/Knos) (MIT) checks GitHub's signature on Solana and NEAR to pay for work. It [takes new keys of GitHub](https://github.com/drexthealpha/Knos/blob/6a6ad218086a3109e412e9ed416e3dee64d14238/docs/reference/OIDC.md#the-trust-root-of-the-second-deployment) only with a token of one pinned workflow. Our key rotation follows the same idea.
 - [FreeCodeFund](https://docs.freecodefund.xyz/concepts/oidc) (Apache-2.0) checks GitHub tokens on EVM chains to link a repository to its maintainer.
 
 In these projects a token proves a fact to a contract. In Nilkey the token is the signature of a Stellar account and approves one exact call. We copied no code from Knos or FreeCodeFund.
