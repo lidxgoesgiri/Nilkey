@@ -1,0 +1,12 @@
+# Only what the website is built from.
+/*
+!/app
+!/components
+!/data
+!/lib
+!/styles
+!/next.config.ts
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+.env*

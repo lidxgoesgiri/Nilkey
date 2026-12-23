@@ -6,7 +6,7 @@
       "*.ts",
       "{sdk,action,backend,scripts}/**/*.{ts,json}",
       "frontend/**/*.{ts,tsx,css,json}",
-      "!frontend/{.next,data,next-env.d.ts,test-results}"
+      "!frontend/{.next,.vercel,data,next-env.d.ts,test-results}"
     ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },

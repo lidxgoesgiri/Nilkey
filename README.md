@@ -4,7 +4,7 @@
 
 Testnet only. Not audited.
 
-[Install](docs/install.md) · [How it works](docs/architecture.md) · [Protocol](docs/protocol.md) · [Security](docs/security.md) · [API](api/openapi.yaml)
+[Website](https://nilkey.vercel.app) · [Install](docs/install.md) · [How it works](docs/architecture.md) · [Protocol](docs/protocol.md) · [Security](docs/security.md) · [API](api/openapi.yaml)
 
 ## Why
 
@@ -64,6 +64,8 @@ curl http://localhost:3000/api/v1/releases
 It reads the releases from testnet and keeps them in a database inside the process. The list is empty until the first release of the [contracts below](#see-it-on-the-network).
 
 ### Website
+
+It is online at [nilkey.vercel.app](https://nilkey.vercel.app). To run it yourself:
 
 ```bash
 cd frontend
@@ -145,7 +147,7 @@ Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `
 | New signing keys | Changed on testnet with keys that we made for the test. No token of GitHub has done it yet. |
 | Installation | The plan for this repository gives the identity that is on testnet. No other repository has followed a plan yet. |
 | API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/attacks). It has no database and no GitHub token yet, so the lists of releases and the live releases answer 503 there. `npm run dev` lists the releases. |
-| Website | Not online yet. The attacks and the plans come from the API when you ask for them. The release that it shows is a recording, and says so. |
+| Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks and the plans come from the API when you ask for them. The release that it shows is a recording, and says so. |
 
 Only the tests use made-up data.
 
