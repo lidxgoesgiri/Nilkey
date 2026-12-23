@@ -83,7 +83,7 @@ npm run build
 npm start
 ```
 
-Open http://localhost:3001. Run an attack and see at which check the contract stops, look at a release, or make a plan for your own contract. The website asks the API at nilkey-api.vercel.app, so nothing else has to run.
+Open http://localhost:3001. The first screen sends 12 attacks to the contract on testnet, as simulations without a transaction, and shows at which check each one stops. Read the same attacks check by check in the Lab, look at a release, or make a plan for your own contract. The website asks the API at nilkey-api.vercel.app, so nothing else has to run.
 
 ### Environment variables
 
