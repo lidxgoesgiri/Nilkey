@@ -30,6 +30,8 @@ curl https://nilkey-api.vercel.app/api/v1/setup-plans -o plan.json \
 
 Add `"deployer": "G..."` when another account sends the first transaction. An owner that is a contract needs this. With `{ "kind": "any_tag" }` as the `ref`, each pushed tag releases. Read the [limits](security.md#limits) before you choose that.
 
+The plan has a short workflow for your repository. It calls [`release.yml`](../.github/workflows/release.yml) of Nilkey, which builds your contract with `stellar contract build` and releases it. When your build needs other steps, add `"own_build": true`. You then get all the steps to change, and the release account trusts the file in your repository. [Architecture](architecture.md#the-shared-workflow) compares the two.
+
 This prints the plan and writes the workflow file. It stops when there is a file with that name already:
 
 ```bash
@@ -62,7 +64,8 @@ The run shows the code of the contract and what to do. These are the usual reaso
 |---|---|
 | 4006 `UnknownKey` | GitHub signs with a new key that the verifier does not have yet |
 | 4012 `EnvironmentMismatch` | The job names another environment, or none |
-| 4013 `WorkflowMismatch` | The workflow file or the repository has a new name |
+| 4013 `WorkflowMismatch` | The rule trusts another workflow file |
+| 4014 `WorkflowCommitMismatch` | Your workflow calls `release.yml` at another commit than the plan |
 | 4015 `RefMismatch` | The run started from another branch |
 | 4017 `RerunNotAllowed` | Somebody pressed "Re-run". Start a new run. |
 
@@ -108,7 +111,7 @@ curl -s https://nilkey-api.vercel.app/api/v1/network
 stellar contract extend --network testnet --source <any funded key> --wasm-hash <hash> --ledgers-to-extend 1555200
 ```
 
-**Rename the repository, the workflow file or the environment.** The rule names them, so releases stop. Ask for a new plan, create its release account, and move the contract there with the script above.
+**Rename the environment, release from another branch, or call a newer `release.yml`.** The rule names these, so releases stop. Ask for a new plan, create its release account, and move the contract there with the script above. Your repository and your workflow file can get a new name, unless you build with steps of your own.
 
 **An owner that is a contract** signs in its own way. Give `ownerCall()` a `signEntry` that lets your wallet sign the entry it gets.
 
@@ -122,23 +125,17 @@ The run that upgrades your contract can also publish the wasm in the [Stellar Re
 npm run owner -- allow-publish --account C... --rule 1 --name my-contract
 ```
 
-The command prints the number of the new rule. To stop the workflow later, revoke both. In the job `release`, add this step after the upgrade, and upload `nilkey-*.json` as the evidence, because each step writes its own file:
+The command prints the number of the new rule. To stop the workflow later, revoke both. Add three inputs to your workflow, below `package`:
 
 ```yaml
-      - uses: lidxgoesgiri/Nilkey/action@4f8b26d693e3a8671868a246d8eacdc73d9368d8
-        with:
-          network: testnet
-          account: C... the release account
-          rule-id: 2
-          contract: CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S
-          wasm: contract.wasm
-          wasm-sha256: ${{ needs.build.outputs.sha256 }}
-          call: registry-publish
-          registry-name: my-contract
-          registry-version: 0.1.${{ github.run_number }}
+      registry-name: my-contract
+      registry-version: 0.1.${{ github.run_number }}
+      registry-rule-id: 2
 ```
 
-This address is the registry `unverified` on testnet. Everybody can publish there, and a name belongs to the first author who uses it. [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example/blob/main/.github/workflows/release.yml) has the whole file.
+With steps of your own, add a second step after the upgrade instead, as in [`release.yml`](../.github/workflows/release.yml), and upload `nilkey-*.json` as the evidence, because each step writes its own file.
+
+The wasm goes to the registry `unverified` on testnet. Everybody can publish there, and a name belongs to the first author who uses it. [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example/blob/main/.github/workflows/release.yml) has the whole file.
 
 When the Registry refuses, the run shows a code of the Registry: 3 when somebody else has the name, 8 when the version is not higher than the last one, 11 when the Registry has this wasm already.
 

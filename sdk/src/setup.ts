@@ -1,6 +1,12 @@
 import { Address, hash, StrKey, xdr } from '@stellar/stellar-sdk';
 import { encodeIdentity, type IdentitySource } from './identity.ts';
 
+/** Our workflow that builds and releases for other repositories, at the commit that a rule trusts. */
+export const SHARED_WORKFLOW = {
+  workflowPath: 'lidxgoesgiri/Nilkey/.github/workflows/release.yml',
+  workflowCommit: '8d8d57decbbff1360b99d200eeecc1281145c2fb',
+};
+
 export interface SetupInput {
   /** What is on the network already. */
   nilkey: {
@@ -11,8 +17,13 @@ export interface SetupInput {
     /** The hash of the wasm of a release account. */
     accountWasm: string;
   };
-  /** The workflow that gets the right to release. */
+  /**
+   * The workflow that gets the right to release. With `SHARED_WORKFLOW` the repository only calls it.
+   * Otherwise the plan contains every step, so that the repository can build in its own way.
+   */
   identity: IdentitySource;
+  /** The name of the file in `.github/workflows` that starts a release. */
+  workflowFile: string;
   /** The package that the workflow builds. */
   cargoPackage: string;
   /** The contract that it upgrades. */
@@ -49,8 +60,8 @@ export function buildSetupPlan(input: SetupInput): SetupPlan {
   const identity = encodeIdentity(input.identity);
   const salt = hash(`nilkey:setup:v1:${target}:${owner}:${hex(identity)}`);
   const account = contractAddress(nilkey.passphrase, deployer, salt);
-  const path = input.identity.workflowPath.split('/').slice(2).join('/');
-  const { ref } = input.identity;
+  const path = `.github/workflows/${input.workflowFile}`;
+  const { ref, workflowCommit } = input.identity;
 
   const operator = hash(new Address(account).toScVal().toXdr());
   const pinned = input.upgradeStyle === 'with_operator' ? { 1: hex(operator) } : {};
@@ -104,7 +115,7 @@ export function buildSetupPlan(input: SetupInput): SetupPlan {
         command: null,
       },
     ],
-    workflow: { path, yaml: workflow(input, account) },
+    workflow: { path, yaml: head(input) + (workflowCommit ? call : ownSteps)(input, account) },
   };
 }
 
@@ -122,12 +133,29 @@ export function contractAddress(passphrase: string, deployer: string, salt: Uint
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
 const lines = (...parts: string[]) => parts.join(' \\\n  ');
 
-const workflow = (input: SetupInput, account: string) => `\
-# Builds the contract and upgrades it on ${input.nilkey.network}. The run itself signs the upgrade, so there is no key
+const head = ({ nilkey, identity }: SetupInput) => `\
+# Builds the contract and upgrades it on ${nilkey.network}. The run itself signs the upgrade, so there is no key
 # to store, neither here nor in the settings of the repository.
 name: release
-on: ${input.identity.ref ? '{ workflow_dispatch: }' : "{ push: { tags: ['v*'] } }"}
+on: ${identity.ref ? '{ workflow_dispatch: }' : "{ push: { tags: ['v*'] } }"}
 permissions: {}
+`;
+
+const call = ({ identity, target, upgradeStyle, cargoPackage }: SetupInput, account: string) => `\
+jobs:
+  release:
+    # The release account trusts this workflow only at this commit.
+    uses: ${identity.workflowPath}@${identity.workflowCommit}
+    permissions: { contents: read, id-token: write, attestations: write }
+    with:
+      environment: "${identity.environment}"
+      account: ${account}
+      contract: ${target}
+${upgradeStyle === 'hash_only' ? '      call: upgrade-hash-only\n' : ''}\
+      package: "${cargoPackage}"
+`;
+
+const ownSteps = (input: SetupInput, account: string) => `\
 concurrency: { group: release, cancel-in-progress: false }
 jobs:
   build:

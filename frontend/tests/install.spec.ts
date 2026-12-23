@@ -72,7 +72,7 @@ test.describe('the form', () => {
     const sentences = rule(page).locator('p');
     await expect(sentences).toHaveText([
       'Accept a release only from not filled in yet, on main.',
-      'The job must come from release.yml and run in production.',
+      "The job must come from Nilkey's release.yml and run in production.",
       'It may call only upgrade on not filled in yet.',
     ]);
     const long = `octo/${'token-with-a-long-name-'.repeat(2)}end`;
@@ -104,7 +104,7 @@ test.describe('the form', () => {
     await expect(rule(page).locator('.nk-chip')).toHaveText([
       'octo/token',
       'main',
-      'release.yml',
+      "Nilkey's release.yml",
       'production',
       'upgrade',
       'CCE2UYBY…3XILKT',

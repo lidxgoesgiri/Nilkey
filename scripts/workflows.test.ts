@@ -1,33 +1,40 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { buildSetupPlan } from '@nilkey/sdk';
+import { buildSetupPlan, SHARED_WORKFLOW } from '@nilkey/sdk';
 import { expect, test } from 'vitest';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
 import { passphrase, REGISTRY } from './testnet.ts';
 
 const { contracts, owner } = deployment;
-/** The workflow that others get. */
-const planned = buildSetupPlan({
-  nilkey: {
-    ...{ network: 'testnet', passphrase, accountWasm: contracts.demo_account.wasm_hash },
-    ...{ verifier: contracts.verifier.id, policy: contracts.policy.id },
-  },
-  identity: {
-    ...{ repositoryId: 1n, repositoryOwnerId: 1n, environment: 'production' },
-    ...{
-      workflowPath: 'octo/token/.github/workflows/release.yml',
-      ref: null,
-      workflowCommit: null,
+/** What others get: a call of our workflow, or every step for those who build in their own way. */
+const [planned, plannedCall] = [
+  { workflowPath: 'octo/token/.github/workflows/release.yml', workflowCommit: null },
+  SHARED_WORKFLOW,
+].map((workflow) => {
+  const plan = buildSetupPlan({
+    nilkey: {
+      ...{ network: 'testnet', passphrase, accountWasm: contracts.demo_account.wasm_hash },
+      ...{ verifier: contracts.verifier.id, policy: contracts.policy.id },
     },
-  },
-  ...{ cargoPackage: 'token', target: contracts.demo_app.id, owner, deployer: owner },
-  ...{ upgradeStyle: 'with_operator', adminArgument: null },
-}).workflow.yaml;
+    identity: {
+      ...{ repositoryId: 1n, repositoryOwnerId: 1n, environment: 'production', ref: null },
+      ...workflow,
+    },
+    ...{ workflowFile: 'release.yml', cargoPackage: 'token' },
+    ...{ target: contracts.demo_app.id, owner, deployer: owner },
+    ...{ upgradeStyle: 'hash_only', adminArgument: null },
+  });
+  return plan.workflow.yaml;
+}) as [string, string];
 
 const folder = new URL('../.github/workflows/', import.meta.url);
 const files = readdirSync(folder).map((name) => {
   return { name, text: readFileSync(new URL(name, folder), 'utf8') };
 });
-const workflows = [...files, { name: 'a planned workflow', text: planned }].map((file) => {
+const plans = [
+  { name: 'a planned workflow', text: planned },
+  { name: 'a planned call', text: plannedCall },
+];
+const workflows = [...files, ...plans].map((file) => {
   const { name, text } = file;
   const [head = '', body = ''] = text.split(/^jobs:\n/m);
   const jobs = body.split(/^ {2}(?=\w)/m).slice(1);
@@ -65,6 +72,7 @@ test('knows every job that can ask GitHub for a token', () => {
     'release.yml release',
     'rotate-keys.yml attest',
     'a planned workflow release',
+    'a planned call release',
   ]);
 });
 
@@ -91,18 +99,28 @@ test('signs for other repositories only what it built itself, and from the commi
   expect(hashes).toEqual(['needs.build.outputs.sha256', 'needs.build.outputs.sha256']);
 });
 
+test('calls the shared workflow with inputs that it has', () => {
+  const file = files.find(({ name }) => name === 'release.yml')?.text ?? '';
+  const [inputs = '', call = ''] = [file.split('permissions:')[0], plannedCall.split('with:')[1]];
+  const namesOf = (text: string, more = '') =>
+    [...text.matchAll(new RegExp(`^ {6}([\\w-]+):${more}`, 'gm'))].map(([, name]) => name);
+  expect(namesOf(inputs)).toEqual(expect.arrayContaining(namesOf(call)));
+  expect(namesOf(call)).toEqual(expect.arrayContaining(namesOf(inputs, '.* required: true')));
+});
+
 test('installs packages without their scripts where it builds what the jobs of e2e.yml run', () => {
   const build = workflows.find(({ name }) => name === 'e2e.yml')?.jobs[0]?.text;
   expect(build?.match(/npm ci.*/g)).toEqual(['npm ci --ignore-scripts']);
 });
 
-test('plans workflows, and explains them, with the versions of our own', () => {
-  const own = files.find(({ name }) => name === 'demo-release.yml')?.text;
-  const guide = readFileSync(new URL('../docs/install.md', import.meta.url), 'utf8');
-  const actions = [planned, guide].map((text) => text.match(/\buses: .*/g) ?? []);
+test('gives others the same versions that our own release uses', () => {
+  const [own, shared] = ['demo-release.yml', 'release.yml'].map(
+    (name) => files.find((file) => file.name === name)?.text ?? '',
+  );
+  const actions = [planned, shared].map((text) => text?.match(/\buses: .*/g) ?? []);
   expect(actions.map((all) => all.filter((action) => !own?.includes(action)))).toEqual([[], []]);
-  expect(actions.map((all) => all.length)).toEqual([7, 1]);
-  expect(guide).toContain(`contract: ${REGISTRY}`);
+  expect(actions.map((all) => all.length)).toEqual([7, 8]);
+  expect(shared).toContain(`contract: ${REGISTRY}`);
 });
 
 test('rotates keys with the workflow that the contracts trust', () => {
