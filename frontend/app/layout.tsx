@@ -16,6 +16,8 @@ const mono = Martian_Mono({
   axes: ['wdth'],
   variable: '--font-martian-mono',
   preload: false,
+  // The one of Next.js is much wider. A monospace font of the system has about the same width.
+  adjustFontFallback: false,
 });
 
 const { VERCEL_PROJECT_PRODUCTION_URL: domain } = process.env;

@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { REPO_PUBLIC } from '../lib/site';
-import { covered, expect, fakeApi, test } from './kit';
+import { covered, expect, fakeApi, problem, sideways, test } from './kit';
 
 const PAGES = [
   ...['/', '/lab', '/demo', '/releases', '/releases/recorded', '/releases/12', '/install'],
@@ -35,6 +35,18 @@ for (const path of PAGES) {
     }
   });
 }
+
+test('before the fonts come, no page is wider than a phone', async ({ page }) => {
+  await fakeApi(page, { 'GET /releases': problem('database-unavailable', 503) });
+  await page.route('**/*.woff2', (route) => route.abort());
+  for (const path of PAGES) {
+    await page.goto(path);
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await sideways(page), `${path}, ${width} px`).toBe(0);
+    }
+  }
+});
 
 for (const path of ['/demo', '/releases', '/releases/12'])
   test(`without a script ${path} says what is missing`, async ({ browser }) => {
