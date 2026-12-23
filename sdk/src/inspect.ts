@@ -1,4 +1,5 @@
 import {
+  Address,
   buildAuthorizationEntryPreimage,
   FeeBumpTransaction,
   hash,
@@ -18,8 +19,11 @@ export interface ReleaseRecord {
   passphrase: string;
   /** The transaction. Someone else may have sent it, with a copy of the authorization. */
   envelope: xdr.TransactionEnvelope | string;
-  /** The `release_authorized` event of the policy. */
-  event: Pick<rpc.Api.EventResponse, 'topic' | 'value'>;
+  /**
+   * The `release_authorized` event of the policy, which nodes keep for a week. Without it, the call
+   * has to be the one that the transaction makes itself.
+   */
+  event?: Pick<rpc.Api.EventResponse, 'topic' | 'value'>;
   /** When the ledger closed, in seconds. */
   closedAt: number;
   issuerKeys: Pick<IssuerKey, 'kidHash' | 'modulus'>[];
@@ -35,25 +39,34 @@ export interface InspectedRelease extends InspectedToken {
   checks: InspectedToken['checks'] & { call: boolean };
 }
 
+/** What an authorization has to be for. An event also tells the account and its rule. */
+interface Expected {
+  account?: string;
+  ruleId?: number;
+  call: ContractCall;
+}
+
 /**
  * Checks a release again, without the contracts that let it pass. It throws when the transaction has
- * no authorization that belongs to the event.
+ * no authorization of a workflow, or none that belongs to the event.
  */
 export async function inspectRelease(record: ReleaseRecord): Promise<InspectedRelease> {
-  const event = readEvent(record.event);
+  const { auth, call } = operationIn(record);
+  const expected: Expected | undefined = record.event ? readEvent(record.event) : call && { call };
   // The network ignores entries that no call needs, so whoever sent this may have added some.
   const results = await Promise.allSettled(
-    authorizationsIn(record).map((entry) => inspectEntry(entry, event, record)),
+    expected ? auth.map((entry) => inspectEntry(entry, expected, record)) : [],
   );
   const found = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
   const release =
     found.find(({ checks }) => Object.values(checks).every((passed) => passed)) ?? found[0];
   if (release) return release;
-  const { ruleId, account } = event;
-  throw new Error(`The transaction has no authorization of rule ${ruleId} of ${account}`);
+  const { account, ruleId } = expected ?? {};
+  const who = account ? `rule ${ruleId} of ${account}` : 'a workflow';
+  throw new Error(`The transaction has no authorization of ${who}`);
 }
 
-function readEvent({ topic, value }: ReleaseRecord['event']) {
+function readEvent({ topic, value }: NonNullable<ReleaseRecord['event']>) {
   const [, account, contract] = topic.map((part) => scValToNative(part));
   const { context_rule_id, function: name, args } = fieldsOf(value);
   if (!context_rule_id || !name || args?.type !== 'scvVec') throw new Error('Not a release event');
@@ -65,20 +78,23 @@ function readEvent({ topic, value }: ReleaseRecord['event']) {
   return { account, ruleId: scValToNative(context_rule_id), call };
 }
 
-/** Checks the token in one authorization. It throws when that is not for this rule. */
+/** Checks the token in one authorization. It throws when that is not of a workflow, or of this rule. */
 async function inspectEntry(
   entry: xdr.SorobanAuthorizationEntry,
-  { account, ruleId, call }: ReturnType<typeof readEvent>,
+  { call, ...expected }: Expected,
   { passphrase, closedAt, issuerKeys }: ReleaseRecord,
 ): Promise<InspectedRelease> {
-  const { address, signatureExpirationLedger: expiry, signers } = inspectAuthEntry(entry);
+  const { address: account, signatureExpirationLedger: expiry, signers } = inspectAuthEntry(entry);
   const payload = fieldsOf(signers[0]?.rawSignature);
-  const rules = payload.context_rule_ids && scValToNative(payload.context_rule_ids);
+  // A workflow signs for one call, so it names one rule.
+  const [ruleId, ...more] = payload.context_rule_ids ? scValToNative(payload.context_rule_ids) : [];
   const [key, proof] =
     entriesOf(payload.signers).find(([key]) => scValToNative(key)[0] === 'External') ?? [];
-  if (address !== account || `${rules}` !== `${ruleId}` || expiry === null || !key || !proof) {
+  const isOfRule = ruleId === (expected.ruleId ?? ruleId) && more.length === 0;
+  if (!account || account !== (expected.account ?? account) || !isOfRule) {
     throw new Error('Not an authorization of this rule');
   }
+  if (expiry === null || !key || !proof) throw new Error('Not an authorization of a workflow');
 
   const identity: Uint8Array = scValToNative(key)[2];
   const token = Buffer.from(scValToNative(proof)).toString();
@@ -90,13 +106,22 @@ async function inspectEntry(
   return { ...inspected, account, ruleId, call, identity, token, checks };
 }
 
-function authorizationsIn({ envelope, passphrase }: ReleaseRecord) {
+/** A transaction that calls a contract has no other operation. */
+function operationIn({ envelope, passphrase }: ReleaseRecord): {
+  auth: xdr.SorobanAuthorizationEntry[];
+  call?: ContractCall;
+} {
   const transaction = TransactionBuilder.fromXdr(envelope, passphrase);
   const { operations } =
     transaction instanceof FeeBumpTransaction ? transaction.innerTransaction : transaction;
-  return operations.flatMap((operation) =>
-    operation.type === 'invokeHostFunction' ? (operation.auth ?? []) : [],
-  );
+  const [operation] = operations;
+  if (operation?.type !== 'invokeHostFunction') return { auth: [] };
+  const { func, auth = [] } = operation;
+  // A constructor can release too. Only the event tells which call that was.
+  if (func.type !== 'hostFunctionTypeInvokeContract') return { auth };
+  const { contractAddress, functionName, args } = func.value;
+  const contract = Address.fromScAddress(contractAddress).toString();
+  return { auth, call: { contract, function: `${functionName}`, args: [...args] } };
 }
 
 const entriesOf = (map?: xdr.ScVal) =>
