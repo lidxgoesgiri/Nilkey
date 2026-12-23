@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import {
   Account,
   Address,
+  Asset,
   hash,
   Networks,
   Operation,
@@ -231,4 +232,33 @@ test('is not misled by authorizations that the network ignored', async () => {
 test('needs an authorization of the account', async () => {
   const envelope = sentByOthers().toEnvelope();
   await expect(inspectRelease({ ...release, envelope })).rejects.toThrow(/no authorization/);
+});
+
+// Nodes forget an event after a week. The transaction stays in the archives.
+const { event: _, ...transaction } = release;
+
+test('reads a release from the transaction alone', async () => {
+  expect(await inspectRelease(transaction)).toEqual(await inspectRelease(release));
+});
+
+test('does not take a copied authorization for a release', async () => {
+  const envelope = sentByOthers(entry).toEnvelope();
+  const { checks } = await inspectRelease({ ...transaction, envelope });
+  expect(failedChecks(checks)).toEqual(['call']);
+});
+
+test('finds no release in a transaction that only sends money', async () => {
+  const payment = Operation.payment({
+    ...{ destination: feePayer.publicKey(), asset: Asset.native(), amount: '1' },
+  });
+  const source = new Account(feePayer.publicKey(), '1');
+  const envelope = new TransactionBuilder(source, {
+    fee: '100',
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(payment)
+    .setTimeout(0)
+    .build()
+    .toEnvelope();
+  await expect(inspectRelease({ ...transaction, envelope })).rejects.toThrow(/no authorization/);
 });
