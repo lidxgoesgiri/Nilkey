@@ -101,8 +101,6 @@ type Props = {
   late?: boolean;
   again: () => void;
   recorded: Release;
-  /** Says that the recording ran on contracts that are not in use anymore. */
-  earlier: string;
   /** The number of placeholders. */
   rows: number;
   /** What to do when there is no release yet. */
@@ -117,12 +115,12 @@ export const Releases = (props: Props) => (
 );
 
 function State(props: Props) {
-  const { data, problem, late, again, recorded, earlier, rows, action } = props;
+  const { data, problem, late, again, recorded, rows, action } = props;
   if (problem?.kind === 'database-unavailable')
     return (
       <>
         <Notice title="This server has no database, so it cannot list releases." className="nk-in">
-          This one is a recording from {date(recorded.closed_at)}. {earlier}
+          This one is a recording from {date(recorded.closed_at)}.
         </Notice>
         <Table>
           <Row release={recorded} recorded arrived={1} />

@@ -32,8 +32,11 @@ test('the website has the recorded release', async () => {
   const { id } = release.event;
   stubNetwork({ 'node.test': nodeWith([{ ...event(1), id, txHash: release.tx_hash }]) });
   await get('/releases');
+  const recorded = await get(`/releases/${id}`);
+  // The website shows it as a release of the contracts in use.
+  expect(recorded.account).toBe((await get('/network')).contracts.demo_account.id);
   // The node of the tests puts it into another ledger.
-  await expectFile('recorded', { ...(await get(`/releases/${id}`)), ledger: release.ledger });
+  await expectFile('recorded', { ...recorded, ledger: release.ledger });
 });
 
 test('the website has the addresses and the rule of the demo', async () => {

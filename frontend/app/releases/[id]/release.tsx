@@ -13,11 +13,9 @@ type Props = {
   release: ReleaseDetail;
   /** This is the release that we recorded. */
   recorded?: boolean;
-  /** Says that it ran on contracts that are not in use anymore. */
-  earlier?: string;
 };
 
-export function ReleaseView({ release, recorded, earlier }: Props) {
+export function ReleaseView({ release, recorded }: Props) {
   const { call, source, links, record, ledger, closed_at, tx_hash } = release;
   const wasm = call.args.find((arg) => arg.type === 'bytes');
   const text = JSON.stringify(record, null, 2);
@@ -49,8 +47,8 @@ export function ReleaseView({ release, recorded, earlier }: Props) {
           </ButtonLink>
           {recorded && (
             <p className="nk-muted">
-              A recording from {date(closed_at)}. {earlier} The transaction is on testnet, so you
-              can check it yourself.
+              A recording from {date(closed_at)}. The transaction is on testnet, so you can check it
+              yourself.
             </p>
           )}
         </div>

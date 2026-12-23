@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Page } from '@/components/page';
 import { NeedsScript } from '@/components/parts';
-import { EARLIER, NETWORK, RECORDED } from '@/lib/data';
+import { NETWORK, RECORDED } from '@/lib/data';
 import { ReleasePages } from './list';
 
 export const metadata: Metadata = {
@@ -22,11 +22,7 @@ export default function ReleasesPage() {
           Every upgrade of the demo contract that GitHub approved, read from testnet.
         </p>
         <NeedsScript />
-        <ReleasePages
-          account={NETWORK.contracts.demo_account.id}
-          recorded={recorded}
-          earlier={EARLIER}
-        />
+        <ReleasePages account={NETWORK.contracts.demo_account.id} recorded={recorded} />
       </div>
     </Page>
   );

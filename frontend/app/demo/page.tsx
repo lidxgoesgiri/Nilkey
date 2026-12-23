@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Page } from '@/components/page';
 import { Chip, NeedsScript } from '@/components/parts';
-import { EARLIER, NETWORK, RECORDED } from '@/lib/data';
+import { NETWORK, RECORDED } from '@/lib/data';
 import { short } from '@/lib/format';
 import { Demo } from './demo';
 
@@ -33,7 +33,6 @@ export default function DemoPage() {
           rule={rule}
           recorded={recorded}
           recordedHash={RECORDED.facts.hash}
-          earlier={EARLIER}
         >
           <section>
             <h2 className="nk-heading">Who may release it</h2>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Page } from '@/components/page';
-import { EARLIER, RECORDED } from '@/lib/data';
+import { RECORDED } from '@/lib/data';
 import { LiveRelease } from './live';
 import { ReleaseView } from './release';
 
@@ -21,7 +21,7 @@ export default async function ReleasePage({ params }: Props) {
     <Page here="Releases" className="nk-app">
       <div className="nk-wrap">
         {id === 'recorded' ? (
-          <ReleaseView release={RECORDED.release} recorded earlier={EARLIER} />
+          <ReleaseView release={RECORDED.release} recorded />
         ) : (
           <LiveRelease id={id} />
         )}

@@ -7,11 +7,11 @@ import { Trouble } from '@/components/trouble';
 import { ask, type Problem, type Release, type ReleaseList } from '@/lib/api';
 import { useRead, useRetry } from '@/lib/hooks';
 
-type Props = { account: string; recorded: Release; earlier: string };
+type Props = { account: string; recorded: Release };
 /** What `Load more` added. */
 type Rest = { items: Release[]; next?: string | null; busy?: boolean; problem?: Problem };
 
-export function ReleasePages({ account, recorded, earlier }: Props) {
+export function ReleasePages({ account, recorded }: Props) {
   const path = `/releases?account=${account}&limit=${FIRST}`;
   const first = useRead<ReleaseList>(path);
   const [rest, set] = useState<Rest>({ items: [] });
@@ -56,7 +56,6 @@ export function ReleasePages({ account, recorded, earlier }: Props) {
           first.again();
         }}
         recorded={recorded}
-        earlier={earlier}
         rows={5}
         action={<ButtonLink href="/releases/recorded">See the recorded release</ButtonLink>}
       />
