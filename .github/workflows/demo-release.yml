@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: wasm }
-      - uses: lidxgoesgiri/Nilkey/action@0a2f309b48083a4ad37bc470c2289515e3d8d444
+      - uses: lidxgoesgiri/Nilkey/action@4f8b26d693e3a8671868a246d8eacdc73d9368d8
         with:
           network: testnet
           account: ${{ needs.build.outputs.account }}

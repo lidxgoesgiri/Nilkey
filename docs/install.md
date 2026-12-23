@@ -114,6 +114,34 @@ stellar contract extend --network testnet --source <any funded key> --wasm-hash 
 
 **An admin that has to accept.** Some contracts hand over in two steps. Start the transfer with the old admin, then let the owner call the function that accepts it with the script above.
 
+## Publish in the Stellar Registry
+
+The run that upgrades your contract can also publish the wasm in the [Stellar Registry](https://stellarscaffold.org/docs/registry), where others deploy it by its name. The owner allows this with a second rule. It covers one name, and your release account as the author:
+
+```bash
+npm run owner -- allow-publish --account C... --rule 1 --name my-contract
+```
+
+The command prints the number of the new rule. To stop the workflow later, revoke both. In the job `release`, add this step after the upgrade, and upload `nilkey-*.json` as the evidence, because each step writes its own file:
+
+```yaml
+      - uses: lidxgoesgiri/Nilkey/action@4f8b26d693e3a8671868a246d8eacdc73d9368d8
+        with:
+          network: testnet
+          account: C... the release account
+          rule-id: 2
+          contract: CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S
+          wasm: contract.wasm
+          wasm-sha256: ${{ needs.build.outputs.sha256 }}
+          call: registry-publish
+          registry-name: my-contract
+          registry-version: 0.1.${{ github.run_number }}
+```
+
+This address is the registry `unverified` on testnet. Everybody can publish there, and a name belongs to the first author who uses it. [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example/blob/main/.github/workflows/release.yml) has the whole file.
+
+When the Registry refuses, the run shows a code of the Registry: 3 when somebody else has the name, 8 when the version is not higher than the last one, 11 when the Registry has this wasm already.
+
 ## Your own server
 
 A plan decides who can release your contract. To get it without our server, run these in a clone of Nilkey and send the request of step 2 to `http://localhost:3000`:

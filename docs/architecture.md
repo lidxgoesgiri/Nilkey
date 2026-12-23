@@ -35,6 +35,8 @@ The account uses the rules, signers and policies of OpenZeppelin's `stellar-acco
 
 [Protocol](protocol.md) has the bytes and every check. An account without rights over anything pays the fee. On testnet the action creates one for each run.
 
+A second step of the job can [publish the wasm in the Stellar Registry](install.md#publish-in-the-stellar-registry). It works in the same way, with another rule and a token of its own.
+
 ## Why two jobs
 
 Whatever runs in a job with `id-token: write` can sign a release. A compiler runs the code of your dependencies, so it must not run there. The job `release` gets the finished wasm, installs nothing and runs actions that are pinned to a commit. [`workflows.test.ts`](../scripts/workflows.test.ts) checks this for our workflows and for the one that we generate for you.
