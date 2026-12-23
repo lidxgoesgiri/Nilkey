@@ -54,7 +54,7 @@ A rule trusts one workflow file. A plan offers two kinds:
 | Your repository has | 15 lines that call it | All the steps, for you to change |
 | A changed file | Gets `WorkflowCommitMismatch` until the owner adds a rule for it | Releases, once it is on the branch |
 
-With `release.yml`, a release also shows that the wasm was [built from the commit](security.md#what-a-release-proves) that the token names. Its jobs run in your repository and wait for your reviewers. GitHub's token names both sides: your repository, branch and commit, and the file and commit of the workflow that you call. Another job of your repository gets `WorkflowMismatch`, also in the same environment.
+With `release.yml`, a release also shows that the wasm was [built from the commit](security.md#what-a-release-proves) that the token names. Its jobs run in your repository and wait for your reviewers. GitHub's token names both sides: your repository, branch and commit, and the file and commit of the workflow that you call. Another job of your repository gets [`WorkflowMismatch`](../evidence/README.md#refusals), also in the same environment.
 
 ## New signing keys
 

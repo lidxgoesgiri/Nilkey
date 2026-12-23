@@ -8,7 +8,15 @@ GitHub states that a run of one workflow file, in one environment of one reposit
 
 When the rule trusts the [shared workflow](architecture.md#the-shared-workflow), the release also shows where the wasm comes from. That file builds the commit of the run and signs only the result, so nobody can put another wasm in its place.
 
-A build can still go wrong. It runs the code of your dependencies, and an admin of your repository can [send it to another machine](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#defining-runner-labels). Only a second build shows that. In a public repository, our workflows also publish a [GitHub attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) of the wasm. It ties the file to the run that built it, and `stellar contract info build` looks it up.
+A build can still go wrong. It runs the code of your dependencies, and an admin of your repository can [send it to another machine](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#defining-runner-labels). Only a second build shows that. In a public repository, our workflows also publish a [GitHub attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) of the wasm. It ties the file to the run that built it, and `stellar contract info build` looks it up. The GitHub CLI also checks which workflow signed it. For version 4 of nilkey-example:
+
+```bash
+stellar contract fetch --network testnet --out-file contract.wasm \
+  --wasm-hash b13f66a7b296ca48d182fb29ac262ff8a6cafdff4e9122da7b64fb1db3a249ce
+gh attestation verify contract.wasm --repo lidxgoesgiri/nilkey-example \
+  --signer-workflow lidxgoesgiri/Nilkey/.github/workflows/release.yml \
+  --signer-digest 8d8d57decbbff1360b99d200eeecc1281145c2fb
+```
 
 ## Who you trust
 
@@ -22,7 +30,7 @@ You do not have to trust our API. It has no Stellar key, and you can check every
 
 ## Attacks
 
-Each test below is in the `test` files of [`contracts/`](../contracts). The names in the last column without a test are cases of [`testdata/vectors.json`](../testdata/vectors.json). Workflow runs on GitHub also tried [eight attacks on testnet](../evidence/README.md#refusals).
+Each test below is in the `test` files of [`contracts/`](../contracts). The names in the last column without a test are cases of [`testdata/vectors.json`](../testdata/vectors.json). Workflow runs on GitHub also tried [ten attacks on testnet](../evidence/README.md#refusals).
 
 | Attack | What stops it | Test or case |
 |---|---|---|

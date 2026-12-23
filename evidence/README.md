@@ -16,8 +16,12 @@ Each row is one call, signed with a token of its own. Neither repository stores 
 | The arena, after its owner had [stopped and restored](#the-owner-stops-a-workflow) the workflow | [51396044104](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51396044104) | [`a79640c2…`](https://stellar.expert/explorer/testnet/tx/a79640c2376952bec6b69356340856329b0cc671b6ab9aa2a45a0d8cdc8e771c) | [`arena-release-2`](testnet/arena-release-2.json) |
 | The contract of the other repository, a second time | [51403108942](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51403108942) | [`b429e9e9…`](https://stellar.expert/explorer/testnet/tx/b429e9e9bfcde9bb6c9ba00cfc9053e8ea1bf58f9d642560ac9d587802e2ac45) | [`example-release-2`](testnet/example-release-2.json) |
 | The wasm of that contract, in the [Stellar Registry](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example) as `nilkey-example` 0.1.2 | the same | [`9b5c1273…`](https://stellar.expert/explorer/testnet/tx/9b5c1273fa51bb28c966ec53f203f60a9c06c60481872437a649452fd497ed28) | [`example-publish`](testnet/example-publish.json) |
+| The contract of the other repository, a third time, by the [shared workflow](../docs/architecture.md#the-shared-workflow) | [51413483659](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51413483659) | [`719ccabe…`](https://stellar.expert/explorer/testnet/tx/719ccabe8f6e3486ebb832ad5210b49e950769b29b49114fda362f5a26e66852) | [`example-release-3`](testnet/example-release-3.json) |
+| The wasm of that contract, as `nilkey-example` 0.1.5 | the same | [`c6b66512…`](https://stellar.expert/explorer/testnet/tx/c6b66512e5d7f6a399f1cf2f69f44c3c4a42fb4190e4870650deba5c4a4f35ed) | [`example-publish-2`](testnet/example-publish-2.json) |
 
 The owner of the release account had [allowed this workflow to publish](https://stellar.expert/explorer/testnet/tx/a96e1f03f64733010ba99d37e1ea760fd264312450dfc1eda3a5dd1bd28d3a52) with a second rule, only under this name.
+
+For the last two rows, the contract has a [new release account](https://stellar.expert/explorer/testnet/tx/e429421e3d68f8728455c4fbdcb82be7d0f6ef054198acf4d83906a2d2bd3e27). It trusts only the shared workflow, at one commit.
 
 ## Refusals
 
@@ -28,6 +32,8 @@ A node tries each call before anybody sends it, so a refused call costs nothing 
 | Upgrade the demo contract from another repository | 4010 `RepositoryMismatch` | [51300247837](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51300247837) | [`other-repository`](testnet/other-repository.json) |
 | Release with another workflow file | 4013 `WorkflowMismatch` | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`other-workflow`](testnet/other-workflow.json) |
 | The same, sent without asking a node first | 4013 `WorkflowMismatch`, in the failed transaction [`4ae1db29…`](https://stellar.expert/explorer/testnet/tx/4ae1db297994793253e8e6fe5ff658da8edb6e0aa76bbe1c3894e3872eae4367) | [51396044104](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51396044104) | [`other-workflow-sent`](testnet/other-workflow-sent.json) |
+| Release with a job of its own, when the rule names the shared workflow | 4013 `WorkflowMismatch` | [51413489600](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51413489600) | [`example-own-job`](testnet/example-own-job.json) |
+| Release from another environment | 4012 `EnvironmentMismatch` | [51409795313](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51409795313) | [`other-environment`](testnet/other-environment.json) |
 | Release from another branch | 4015 `RefMismatch` | [51295025844](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295025844) | [`other-branch`](testnet/other-branch.json) |
 | Run a finished release again | 4017 `RerunNotAllowed` | [51295457114, attempt 2](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295457114/attempts/2) | [`rerun`](testnet/rerun.json) |
 | Swap the wasm after the run has signed | 4009 `AudienceMismatch` | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`arena-swapped-wasm`](testnet/arena-swapped-wasm.json) |
