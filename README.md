@@ -25,7 +25,7 @@ npm ci
 npm run demo
 ```
 
-The demo uses the contracts on testnet and takes a few seconds:
+The demo uses the contracts on testnet and takes a few seconds. On 23 December 2026 it printed:
 
 ```text
 Attacks on the contract that checks tokens, CBW7SDPGKWEY5Y2NK5UG52QYCVBC7KCGZCL4FDCN56KRTT72AEV6PIVM
@@ -35,21 +35,25 @@ ok     Edited token                rejected 4007 SignatureInvalid
 ok     Borrowed key name           rejected 4007 SignatureInvalid
 ok     Unknown key                 rejected 4006 UnknownKey
 ok     No signature required       rejected 4005 UnsupportedAlgorithm
+ok     Another repository          rejected 4010 RepositoryMismatch
 ok     Another environment         rejected 4012 EnvironmentMismatch
 ok     Another workflow            rejected 4013 WorkflowMismatch
+ok     Another branch              rejected 4015 RefMismatch
+ok     Second attempt              rejected 4017 RerunNotAllowed
 ok     Approval for another call   rejected 4009 AudienceMismatch
 ok     Replay                      rejected 4020 TokenExpired
 
-The release of https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575, checked without the contracts
+The newest release on testnet, checked without the contracts
+https://github.com/lidxgoesgiri/Nilkey/actions/runs/51296768141
 
 ok     signature                   GitHub signed the token of the run
 ok     audience                    The token is for this call and no other
 ok     identity                    The run is of the workflow that may release
 ok     time                        The token was valid when the ledger closed
 ok     call                        The transaction made the call that the run signed
-ok     transaction                 Testnet has it in ledger 6380272
+ok     contract                    The contract names the same run and commit
 
-https://stellar.expert/explorer/testnet/tx/872d504797b4a703f0981ed8988d9a33ada425948f5278b8e8cf90219aa2b06d
+https://stellar.expert/explorer/testnet/tx/b4dda414cb9ad82945339b9f227fb6ffe644673d7c88ab78f046d1c9a0418020
 ```
 
 It exits with 0 when every line says `ok`.
@@ -61,7 +65,7 @@ curl -X POST http://localhost:3000/api/v1/attacks/forged-signature/runs
 curl http://localhost:3000/api/v1/releases
 ```
 
-It reads the releases from testnet and keeps them in a database inside the process. The list is empty until the first release of the [contracts below](#see-it-on-the-network).
+It reads the releases of the last seven days from testnet and keeps them in a database inside the process.
 
 ### Website
 
@@ -91,7 +95,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 
 | Command | What it does |
 |---|---|
-| `npm run demo` | Runs the attacks and checks one release again |
+| `npm run demo` | Runs the attacks and checks the newest release again |
 | `npm run dev` | Starts the API |
 | `npm test` | Tests the SDK, the action, the API and the workflows |
 | `npm test` in `frontend/` | Builds the website and tests it in Chrome, which has to be installed |
@@ -109,7 +113,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 
 [`testnet.json`](contracts/deployments/testnet.json) has the other four, which exist for tests, and the hash of each wasm.
 
-One release so far: [run 51001629575](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575) upgraded a contract on 22 December 2026 with transaction [`872d5047…`](https://stellar.expert/explorer/testnet/tx/872d504797b4a703f0981ed8988d9a33ada425948f5278b8e8cf90219aa2b06d). It used an earlier deployment. The contracts in the table have had no release yet.
+[Evidence](evidence/README.md) has the runs that used these contracts on 23 December 2026: five upgrades without a stored key, one of them in [another repository](https://github.com/lidxgoesgiri/nilkey-example), and eight refusals. [`demo-release.yml`](.github/workflows/demo-release.yml) upgrades the demo contract again every Monday and Thursday.
 
 ## How a release works
 
@@ -130,22 +134,22 @@ sequenceDiagram
     A-->>C: upgrade(new_wasm_hash)
 ```
 
-The transaction keeps the token, so everyone can check a release years later with GitHub's public key and without our contracts. `npm run demo` does this for one release, with the key that GitHub publishes.
+The transaction keeps the token, so everyone can check a release years later with GitHub's public key and without our contracts. `npm run demo` does this for the newest release, with the key that GitHub publishes.
 
 ## Use it for your contract
 
-Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`. Ask the API for a plan, run its commands and commit one workflow file. [Install Nilkey](docs/install.md) has the steps.
+Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`. Ask the API for a plan, run its commands and commit one workflow file. [Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
 
 ## What is real
 
 | Part | State |
 |---|---|
 | Contracts | On testnet, built from commit [`ac20a5c`](https://github.com/lidxgoesgiri/Nilkey/commit/ac20a5cc6a6f3d94faca245e59a8aa0113e47918). `npm run verify:deployment` compares them with this repository. |
-| Attacks | The contract on testnet answers each one. They start from tokens that GitHub signed for our own runs. The node simulates the call, so there is no transaction. |
-| Releases | One, on the earlier deployment |
-| Workflows | `demo-release.yml`, `e2e.yml`, `key-watch.yml` and `rotate-keys.yml` have not run on GitHub yet |
-| New signing keys | Changed on testnet with keys that we made for the test. No token of GitHub has done it yet. |
-| Installation | The plan for this repository gives the identity that is on testnet. No other repository has followed a plan yet. |
+| Attacks | The contract on testnet answers each one. Seven of the twelve tokens are as GitHub signed them for our own runs, and we changed the other five. The node simulates the call, so there is no transaction. |
+| Releases | Five by workflow runs, with a transaction for each in the [evidence](evidence/README.md#releases) |
+| Workflows | All of them run on GitHub. `demo-release.yml` and `key-watch.yml` also run on a schedule. |
+| New signing keys | A token of GitHub [changed the keys](evidence/README.md#new-signing-keys) of a verifier that exists for this test. The verifier of the demo still has its first keys, because GitHub has not changed them since. |
+| Installation | [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#how-it-was-installed) followed the plan of our API and then released a new version |
 | API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/attacks). It has no database and no GitHub token yet, so the lists of releases and the live releases answer 503 there. `npm run dev` lists the releases. |
 | Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks and the plans come from the API when you ask for them. The release that it shows is a recording, and says so. |
 
@@ -153,7 +157,7 @@ Only the tests use made-up data.
 
 ## Costs
 
-The release above used 36 million instructions, 9% of what a transaction may use. It cost 0.0025 XLM without rent, and the ledger closed four seconds after GitHub issued the token.
+The [third release](evidence/README.md#releases) used 36 million instructions, 9% of what a transaction may use. It cost 0.0026 XLM without rent, and the ledger closed three seconds after GitHub issued the token. The upload of the new code cost another 0.30 XLM, which an upgrade with a key has to pay too.
 
 Rent comes on top and changes with the network. A release pays for the rules, the signing key and the instances of the contracts, and leaves out their code. [Security](docs/security.md#limits) has the reason and the numbers.
 
