@@ -1,7 +1,7 @@
 'use client';
 
 import { type ReactNode, useEffect, useRef } from 'react';
-import { calm } from '@/lib/hooks';
+import { calm, whenSeen } from '@/lib/hooks';
 import { vars } from '@/lib/vars';
 
 type Props = {
@@ -42,20 +42,13 @@ export function CountUp({ value, unit, mark, real, children }: Props) {
       };
       frame = requestAnimationFrame(step);
     };
-    /** Runs `then` once, the first time that enough of the item is on screen. */
-    const when = (then: () => void, options: IntersectionObserverInit) => {
-      const watch = new IntersectionObserver(([entry]) => {
-        if (!entry?.isIntersecting) return;
-        watch.disconnect();
-        then();
-      }, options);
-      watch.observe(li);
-      return watch;
-    };
     // It goes to zero shortly before anyone sees it
-    const watches = [when(arm, { rootMargin: '0px 0px 15% 0px' }), when(start, { threshold: 0.7 })];
+    const stops = [
+      whenSeen(li, arm, { rootMargin: '0px 0px 15% 0px' }),
+      whenSeen(li, start, { threshold: 0.7 }),
+    ];
     return () => {
-      for (const watch of watches) watch.disconnect();
+      for (const stop of stops) stop();
       cancelAnimationFrame(frame);
       show(value);
       li.className = '';

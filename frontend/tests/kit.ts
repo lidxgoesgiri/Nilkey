@@ -94,6 +94,23 @@ export const scrollInto = (page: Page, selector: string, part: number) =>
     [selector, part] as const,
   );
 
+/**
+ * A browser can bring two reports in one call: that a part was not on screen, and that now it is.
+ * This makes it do so every time, like for a visitor who scrolls while the page still starts.
+ */
+export const reportTogether = (page: Page) =>
+  page.addInitScript(() => {
+    window.IntersectionObserver = class extends IntersectionObserver {
+      constructor(then: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        const all: IntersectionObserverEntry[] = [];
+        super((entries, watch) => {
+          all.push(...entries);
+          if (entries.some((entry) => entry.isIntersecting)) then(all.splice(0), watch);
+        }, options);
+      }
+    };
+  });
+
 /** How far a page can be scrolled to the side. It should not. */
 export const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

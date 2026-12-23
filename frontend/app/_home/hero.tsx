@@ -4,7 +4,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { InlineScript } from '@/components/inline-script';
 import { Button, ExternalLink, Tag } from '@/components/parts';
 import { type Row, Ticket } from '@/components/ticket';
-import { calm } from '@/lib/hooks';
+import { calm, whenSeen } from '@/lib/hooks';
 import { vars } from '@/lib/vars';
 
 /** In one visit the opening plays once. This survives a change of page, the storage a reload. */
@@ -48,10 +48,9 @@ export function Panel({ tag, rows, contract, state, url }: Props) {
       return go('done');
     }
     go('ready');
-    const watch = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        watch.disconnect();
+    return whenSeen(
+      ticket,
+      () => {
         opened = true;
         try {
           sessionStorage.setItem(KEY, '1');
@@ -61,8 +60,6 @@ export function Panel({ tag, rows, contract, state, url }: Props) {
       // Half of the ticket, or half of a window that is lower than the ticket: a laptop at 400% zoom
       { threshold: Math.min(0.5, innerHeight / 2 / ticket.clientHeight) },
     );
-    watch.observe(ticket);
-    return () => watch.disconnect();
   }, []);
 
   return (

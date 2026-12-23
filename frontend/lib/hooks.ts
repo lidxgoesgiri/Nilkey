@@ -3,6 +3,18 @@ import { type Answer, ask } from './api';
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Runs `then` once, as soon as enough of `target` is on screen. Returns the way to stop. */
+export function whenSeen(target: Element, then: () => void, options?: IntersectionObserverInit) {
+  const watch = new IntersectionObserver((entries) => {
+    // One call can bring an old entry and a new one. The last one says how it is now.
+    if (!entries.at(-1)?.isIntersecting) return;
+    watch.disconnect();
+    then();
+  }, options);
+  watch.observe(target);
+  return () => watch.disconnect();
+}
+
 /** The server and the first render use `first`. */
 export function useMedia(query: string, first: boolean) {
   return useSyncExternalStore(

@@ -1,5 +1,5 @@
 import recorded from '../data/recorded.json' with { type: 'json' };
-import { expect, fakeApi, punched, running, scrollInto, test } from './kit';
+import { expect, fakeApi, punched, reportTogether, running, scrollInto, test } from './kit';
 
 const TICKET = '.panel .nk-ticket';
 const shown = '.panel .now';
@@ -45,6 +45,26 @@ test('the ticket comes in a window that is lower than the ticket', async ({ page
   await page.goto('/');
   await scrollInto(page, TICKET, 0.5);
   await expect(page.locator(TICKET)).toHaveCSS('opacity', '1');
+});
+
+test('what comes on screen while the page still starts is seen', async ({ page }) => {
+  await reportTogether(page);
+  await page.setViewportSize({ width: 375, height: 500 });
+  await page.goto('/');
+  await expect(page.locator('.panel')).toHaveClass(/is-ready/);
+  await scrollInto(page, TICKET, 0.5);
+  await expect.soft(page.locator('.panel')).toHaveClass(/is-playing/);
+  for (const number of await page.locator('.numbers li').all()) {
+    await number.scrollIntoViewIfNeeded();
+    await expect.soft(number).toHaveClass('is-counting');
+  }
+  await expect(page.locator('.numbers .n')).toHaveText(['21', '9', '36', '4'], { timeout: 6000 });
+
+  await page.goto('/releases/recorded');
+  const ticket = page.locator('.nk-say .nk-ticket');
+  await expect(ticket).toHaveClass(/is-awake/);
+  await ticket.locator('.nk-hole').last().scrollIntoViewIfNeeded();
+  await expect(ticket).toHaveClass(/is-seen/);
 });
 
 test('the opening plays when the browser refuses storage', async ({ page }) => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { whenSeen } from '@/lib/hooks';
 import { type Row, Ticket } from './ticket';
 
 /**
@@ -14,13 +15,7 @@ export function useSeen<T extends Element>(part: string) {
     const target = ref.current?.querySelector(part);
     if (!target) return;
     set('is-awake');
-    const watch = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
-      watch.disconnect();
-      set('is-seen');
-    });
-    watch.observe(target);
-    return () => watch.disconnect();
+    return whenSeen(target, () => set('is-seen'));
   }, [part]);
   return { ref, seen };
 }
