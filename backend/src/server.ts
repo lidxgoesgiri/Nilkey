@@ -66,6 +66,7 @@ export function createServer(services: Services, options: FastifyServerOptions =
     openapi,
     refResolver: { buildLocalReference: ({ $id }) => `${$id}` },
   });
+  app.get('/', { schema: { hide: true } }, (_, reply) => reply.redirect('/api/v1/openapi.json'));
   const catchUp = createCatchUp(services, app.log);
   app.register(
     async (api) => {
