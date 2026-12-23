@@ -1,0 +1,13 @@
+{
+  "network": "testnet",
+  "account": "CBHFNWZREBWA2GID5IUZCWC46E3T5RQSP2RXYABHW5AVWYT35ADUTCQF",
+  "rule_id": 1,
+  "contract": "CB7LEHPXXFZZ4IKB53QIWUCGBRR3D2TTURFRVAFQ7ACIKNC6ISEAA4KB",
+  "call": "upgrade",
+  "error": {
+    "code": "refused",
+    "stage": "prepare",
+    "contract_error": 3000,
+    "message": "Refused by the contract: ContextRuleNotFound (3000). The account has no rule with this number. Its owner may have revoked it. Check the number, or ask the owner of the account to add a rule."
+  }
+}

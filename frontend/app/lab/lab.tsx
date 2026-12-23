@@ -56,7 +56,7 @@ async function show(stage: HTMLElement) {
 type Props = {
   attacks: Attack[];
   rule: Rule;
-  /** The run of our recorded release. One attack uses its token again. */
+  /** The run of our recorded release. Some attacks use its token again. */
   recordedRun: string;
   children: ReactNode;
 };
@@ -244,9 +244,9 @@ function Answer({ run, reused, attack, recordedRun }: AnswerProps) {
     attack.token_source === 'github'
       ? 'GitHub issued this token as it is.'
       : 'We changed a real token for this attack.',
-    attack.id === 'other-workflow' &&
+    attack.token_source === 'github' &&
       run.input.token.claims.run_id === recordedRun &&
-      'It is the token of our recorded release. The rule named this workflow then.',
+      'It is the token of our recorded release.',
   ];
   return (
     <section className="answer" aria-label="Facts of this answer">

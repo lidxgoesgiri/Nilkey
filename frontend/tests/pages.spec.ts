@@ -115,7 +115,7 @@ test('a value is short to look at, and whole to listen to and to copy by hand', 
   await fakeApi(page);
   await page.goto('/releases/recorded');
   const value = page.locator('.nk-value').first();
-  await expect(value.locator('[aria-hidden]').first()).toHaveText('872d5047…a2b06d');
+  await expect(value.locator('[aria-hidden]').first()).toHaveText('b4dda414…418020');
   await expect(value.locator('.nk-sr')).toHaveText(recorded.tx_hash);
   await page.getByRole('button', { name: 'Copy the transaction hash' }).click();
   await expect(value.getByRole('status')).toHaveText(
@@ -165,7 +165,7 @@ for (const path of ['/demo', '/releases', '/releases/12'])
     await expect(page.locator('noscript p')).toContainText('Reading from testnet needs JavaScript');
     await page.locator('noscript a').click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Release from run 51001629575',
+      'Release from run 51296768141',
     );
     await context.close();
   });

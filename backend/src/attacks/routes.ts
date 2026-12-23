@@ -43,12 +43,12 @@ const AttackRun = Type.Object({
   }),
 });
 
-const items = scenarios.map(({ id, title, description, source, runId, code }) => ({
+const items = scenarios.map(({ id, title, description, source, runUrl, code }) => ({
   id,
   title,
   description,
   token_source: source,
-  origin_run_url: `https://github.com/lidxgoesgiri/Nilkey/actions/runs/${runId}`,
+  origin_run_url: runUrl,
   expected: { code, name: describe(code).name },
 }));
 

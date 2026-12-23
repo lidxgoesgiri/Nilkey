@@ -9,8 +9,7 @@ import { stubNetwork } from '../testkit/network.ts';
 import { cursorAt, event, eventId, LATEST, nodeWith, txHash } from '../testkit/releases.ts';
 import { testServer } from '../testkit/server.ts';
 
-const { policy, demo_account, arena_account, verifier } = deployment.contracts;
-const ACCOUNT = 'CAD2WHJPTYKGGQUCXUM4J2SAJXAO6VHGOKK6IXOZKMBQN2YDCZ4Z27XY';
+const { policy, demo_account, demo_app, arena_account, verifier } = deployment.contracts;
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
 beforeAll(async () => {
@@ -52,33 +51,33 @@ test('shows who approved a release, and what it did', async () => {
         id: eventId(1),
         tx_hash: txHash(1),
         ledger: policy.ledger + 1,
-        closed_at: '2026-12-22T07:36:57.000Z',
-        account: ACCOUNT,
+        closed_at: '2026-12-23T09:23:03.000Z',
+        account: demo_account.id,
         rule_id: 1,
         call: {
-          contract: 'CBKYA6QL7S3MO2QD77JQKOGRT5BIWE3FL3GPUYTGQU6TRFRUTATT5QNU',
+          contract: demo_app.id,
           function: 'upgrade',
           args: [
-            { type: 'bytes', value: expect.stringMatching(/^f4d23e5d[0-9a-f]{56}$/) },
-            { type: 'address', value: ACCOUNT },
+            { type: 'bytes', value: expect.stringMatching(/^dfb6f720[0-9a-f]{56}$/) },
+            { type: 'address', value: demo_account.id },
           ],
         },
         source: {
           repository: 'lidxgoesgiri/Nilkey',
           repository_id: '1506644451',
-          ref: 'refs/heads/chore/release-trial',
+          ref: 'refs/heads/main',
           commit: expect.stringMatching(/^[0-9a-f]{40}$/),
-          workflow: 'lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml',
+          workflow: 'lidxgoesgiri/Nilkey/.github/workflows/demo-release.yml',
           environment: 'testnet-release',
           event: expect.any(String),
-          run_id: '51001629575',
+          run_id: '51296768141',
           run_attempt: 1,
           actor: 'lidxgoesgiri',
         },
         token: {
           key_id: '38826b17-6a30-5f9b-b169-8beb8202f723',
-          issued_at: '2026-12-22T07:36:53.000Z',
-          expires_at: '2026-12-22T07:41:53.000Z',
+          issued_at: '2026-12-23T09:23:00.000Z',
+          expires_at: '2026-12-23T09:28:00.000Z',
         },
         checks: ['signature', 'audience', 'identity', 'time', 'call'].map((id) => ({
           id,
@@ -87,7 +86,7 @@ test('shows who approved a release, and what it did', async () => {
         verified: true,
         links: {
           transaction: `https://stellar.expert/explorer/testnet/tx/${txHash(1)}`,
-          run: `${repository}/actions/runs/51001629575`,
+          run: `${repository}/actions/runs/51296768141`,
           commit: expect.stringContaining(`${repository}/commit/`),
         },
       },
@@ -151,9 +150,9 @@ test('lists the newest releases first, page by page', async () => {
 test('finds releases by account, workflow run and transaction', async () => {
   stubNode([event(1), event(2)]);
   const app = server();
-  expect(ids(await list(`?account=${ACCOUNT}`, app))).toEqual([eventId(2), eventId(1)]);
-  expect(ids(await list(`?account=${demo_account.id}`, app))).toEqual([]);
-  expect(ids(await list('?run_id=51001629575', app))).toEqual([eventId(2), eventId(1)]);
+  expect(ids(await list(`?account=${demo_account.id}`, app))).toEqual([eventId(2), eventId(1)]);
+  expect(ids(await list(`?account=${arena_account.id}`, app))).toEqual([]);
+  expect(ids(await list('?run_id=51296768141', app))).toEqual([eventId(2), eventId(1)]);
   expect(ids(await list('?run_id=1', app))).toEqual([]);
   expect(ids(await list(`?tx_hash=${txHash(1)}`, app))).toEqual([eventId(1)]);
 });

@@ -58,7 +58,7 @@ test('what comes on screen while the page still starts is seen', async ({ page }
     await number.scrollIntoViewIfNeeded();
     await expect.soft(number).toHaveClass('is-counting');
   }
-  await expect(page.locator('.numbers .n')).toHaveText(['21', '9', '36', '4'], { timeout: 6000 });
+  await expect(page.locator('.numbers .n')).toHaveText(['21', '12', '36', '3'], { timeout: 6000 });
 
   await page.goto('/releases/recorded');
   const ticket = page.locator('.nk-say .nk-ticket');
@@ -119,7 +119,7 @@ test.describe('without JavaScript', () => {
     await expect(page.locator(TICKET)).toHaveCSS('opacity', '1');
     await expect(page.locator('.pin')).toHaveCSS('position', 'static');
     await expect(page.getByRole('button', { name: 'Replay' })).toBeHidden();
-    await expect(page.locator('.numbers .n')).toHaveText(['21', '9', '36', '4']);
+    await expect(page.locator('.numbers .n')).toHaveText(['21', '12', '36', '3']);
   });
 });
 
@@ -190,12 +190,12 @@ test('no value of the rule breaks in two', async ({ page }) => {
 test('the numbers are those of the recording, and count up once', async ({ page }) => {
   await page.goto('/');
   const numbers = page.locator('.numbers .n');
-  await expect(numbers).toHaveText(['21', '9', '36', '4']);
+  await expect(numbers).toHaveText(['21', '12', '36', '3']);
   await page.locator('.numbers ul').scrollIntoViewIfNeeded();
   await expect(page.locator('.numbers .is-counting').first()).toBeVisible();
-  await expect(numbers).toHaveText(['21', '9', '36', '4'], { timeout: 6000 });
+  await expect(numbers).toHaveText(['21', '12', '36', '3'], { timeout: 6000 });
   await expect(page.locator('.numbers')).toContainText(`From run ${recorded.source.run_id}`);
   await scrollInto(page, '.close', 1);
   await scrollInto(page, '.numbers', 0.5);
-  await expect(numbers).toHaveText(['21', '9', '36', '4']);
+  await expect(numbers).toHaveText(['21', '12', '36', '3']);
 });

@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { type ContractCall, encodeIdentity, readContract } from '@nilkey/sdk';
-import { Address, hash, Networks, rpc } from '@stellar/stellar-sdk';
+import { Address, hash, Networks, rpc, xdr } from '@stellar/stellar-sdk';
+import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
+import { ask } from '../sdk/src/node.ts';
 
 export const passphrase = Networks.TESTNET;
 // Most answers come within a second. The SDK repeats a request that gets none.
@@ -24,6 +26,32 @@ function plain(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(plain);
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([name, part]) => [name, plain(part)]));
+}
+
+/** A node looks through this many ledgers for each question about events. */
+const SEARCHED_LEDGERS = 10_000;
+
+/** The last release that an account approved. It is `undefined` when the node has none any more. */
+export async function newestRelease(account: string) {
+  const { latestLedger, oldestLedger } = await ask(() => node.getHealth(), 'prepare');
+  const name = xdr.ScVal.scvSymbol('release_authorized').toXdr('base64');
+  const filters: rpc.Api.EventFilter[] = [
+    {
+      type: 'contract',
+      contractIds: [deployment.contracts.policy.id],
+      topics: [[name, new Address(account).toScVal().toXdr('base64'), '*']],
+    },
+  ];
+  // The node drops its oldest ledgers while we ask for them.
+  const first = oldestLedger + 10;
+  for (let endLedger = latestLedger + 1; endLedger > first; endLedger -= SEARCHED_LEDGERS) {
+    const startLedger = Math.max(first, endLedger - SEARCHED_LEDGERS);
+    const question = { startLedger, endLedger, filters };
+    const { events } = await ask(() => node.getEvents(question), 'prepare');
+    const event = events.at(-1);
+    if (event) return event;
+  }
+  return undefined;
 }
 
 /** The answer of `key_set`. */

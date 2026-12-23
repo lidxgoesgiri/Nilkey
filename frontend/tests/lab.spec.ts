@@ -70,6 +70,13 @@ const WANT: Record<string, [number, string, RegExp, RegExp, string | null]> = {
   ],
   'unknown-key': [6, '4006 UnknownKey', /^A key named \S+$/, /^One of GitHub's keys$/, null],
   'alg-none': [5, '4005 UnsupportedAlgorithm', /^Algorithm none$/, /^Algorithm RS256$/, null],
+  'other-repository': [
+    11,
+    '4010 RepositoryMismatch',
+    /^Repository lidxgoesgiri\/nilkey-example$/,
+    /^Repository lidxgoesgiri\/Nilkey$/,
+    'Repository',
+  ],
   'other-environment': [
     13,
     '4012 EnvironmentMismatch',
@@ -80,10 +87,12 @@ const WANT: Record<string, [number, string, RegExp, RegExp, string | null]> = {
   'other-workflow': [
     14,
     '4013 WorkflowMismatch',
-    /^Workflow release-trial\.yml$/,
+    /^Workflow e2e\.yml$/,
     /^Workflow demo-release\.yml$/,
     'Workflow',
   ],
+  'other-branch': [16, '4015 RefMismatch', /^Branch chore\/other-branch$/, /^Branch main$/, null],
+  rerun: [18, '4017 RerunNotAllowed', /^Attempt 2$/, /^Attempt 1$/, null],
   retarget: [
     10,
     '4009 AudienceMismatch',
@@ -94,7 +103,7 @@ const WANT: Record<string, [number, string, RegExp, RegExp, string | null]> = {
   replay: [
     21,
     '4020 TokenExpired',
-    /^Expiry 22 Dec, \d\d:\d\d UTC$/,
+    /^Expiry 23 Dec, 09:28 UTC$/,
     /^Expiry after 23 Dec, 09:30 UTC$/,
     null,
   ],
@@ -124,6 +133,8 @@ test('every attack stops at its own check, and the page says what differs', asyn
       ),
     );
     expect(await place(), `${id}: the page below must not move`).toBe(before);
+    const released = page.locator('.answer').getByText('It is the token of our recorded release.');
+    await expect(released, id).toHaveCount(['retarget', 'replay'].includes(id) ? 1 : 0);
   }
   expect(calls.filter(({ key }) => key === 'GET /health')).toHaveLength(1);
 });
@@ -183,7 +194,6 @@ test('the keyboard is enough', async ({ page }) => {
   await expect(go(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(verdict(page)).toContainText('Refused at check 14 of 21.');
-  await expect(page.locator('.answer')).toContainText('It is the token of our recorded release.');
 });
 
 test('a link can pick the attack', async ({ page }) => {

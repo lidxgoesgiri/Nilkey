@@ -1,0 +1,51 @@
+# Evidence from testnet
+
+All of this happened on 23 December 2026, with the [contracts on testnet](../contracts/deployments/testnet.json). Each file is what a workflow run on GitHub wrote down, unchanged.
+
+## Releases
+
+Each run signed one upgrade with its own token. Neither repository stores a secret.
+
+| Upgrade | Run | Transaction | File |
+|---|---|---|---|
+| The demo contract | [51295457114](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295457114) | [`97a1ebc3…`](https://stellar.expert/explorer/testnet/tx/97a1ebc3cf48294a0790853f897c5a83e734abc16cf3f9d3a9731ed74263580f) | [`release-1`](testnet/release-1.json) |
+| The demo contract, a second time | [51295864447](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295864447) | [`c1f7d4e4…`](https://stellar.expert/explorer/testnet/tx/c1f7d4e4e91c92a01ff7b717765d0f6ba1841eca66b9d720eb1d6839e554299b) | [`release-2`](testnet/release-2.json) |
+| The demo contract, a third time | [51296768141](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51296768141) | [`b4dda414…`](https://stellar.expert/explorer/testnet/tx/b4dda414cb9ad82945339b9f227fb6ffe644673d7c88ab78f046d1c9a0418020) | [`release-3`](testnet/release-3.json) |
+| The arena, a contract for tests | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`b7a226a2…`](https://stellar.expert/explorer/testnet/tx/b7a226a28c7b4fc9fdea5702873e660bccc5ef6e3c317560ed45bec6429afab2) | [`arena-release`](testnet/arena-release.json) |
+| The contract of [another repository](https://github.com/lidxgoesgiri/nilkey-example) that installed Nilkey | [51300241887](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51300241887) | [`0afe466e…`](https://stellar.expert/explorer/testnet/tx/0afe466e1269cacaad6572c99a041e3eb76af0d72614a563bfd4c1813c576091) | [`example-release`](testnet/example-release.json) |
+
+## Refusals
+
+A node tries each call before anybody sends it, so a refused call costs nothing and leaves no transaction. Only the upload of a new wasm comes earlier and has one.
+
+| Attempt | Answer | Run | File |
+|---|---|---|---|
+| Upgrade the demo contract from another repository | 4010 `RepositoryMismatch` | [51300247837](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51300247837) | [`other-repository`](testnet/other-repository.json) |
+| Release with another workflow file | 4013 `WorkflowMismatch` | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`other-workflow`](testnet/other-workflow.json) |
+| Release from another branch | 4015 `RefMismatch` | [51295025844](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295025844) | [`other-branch`](testnet/other-branch.json) |
+| Run a finished release again | 4017 `RerunNotAllowed` | [51295457114, attempt 2](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295457114/attempts/2) | [`rerun`](testnet/rerun.json) |
+| Swap the wasm after the run has signed | 4009 `AudienceMismatch` | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`arena-swapped-wasm`](testnet/arena-swapped-wasm.json) |
+| Make somebody else the admin, with a token for exactly that call | 4106 `CallNotAllowed` | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`arena-takeover`](testnet/arena-takeover.json) |
+| Send a signed upgrade a second time | `nonce already exists`, from the network itself | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`arena-replay`](testnet/arena-replay.json) |
+| Release after the owner has revoked the rule | 3000 `ContextRuleNotFound` | [51300999189](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51300999189) | [`arena-revoked`](testnet/arena-revoked.json) |
+
+## The owner stops a workflow
+
+Two of the three keys of the owner signed each step. No workflow run took part.
+
+| Step | Transaction |
+|---|---|
+| The owner revokes the rule of the arena, and the last run above gets refused | [`a6397811…`](https://stellar.expert/explorer/testnet/tx/a6397811debda19634f3f9b6818057a18d5c3dddf919f900ddb740a35fc174bb) |
+| The owner adds the rule again, under a new number | [`1e5c9cfa…`](https://stellar.expert/explorer/testnet/tx/1e5c9cfae7439fb54fe8e2b37b9c5cfe82e1468f97bc8f08c0acf2afd40605f3) |
+
+## New signing keys
+
+| Step | Run | Transaction |
+|---|---|---|
+| The rotation workflow proposes the keys that GitHub publishes | [51297625145](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297625145) | [`b3fa0b69…`](https://stellar.expert/explorer/testnet/tx/b3fa0b69aff9775d35d223c2e0224f663ffe8522872fe7675794eeb041748beb) |
+| The keys become active after a wait of ten minutes | [51300191327](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51300191327) | [`22caa836…`](https://stellar.expert/explorer/testnet/tx/22caa8367807cbf1d36e879012916cb2144162f5fd31e4e96b048e1702130a10) |
+
+## Check it yourself
+
+- `npm run demo` shows the tokens of four of these refusals to the contract again. It also checks the newest release.
+- `npx vitest run scripts/evidence.test.ts` checks every token in these files: that GitHub signed it, and that it is for the call and the workflow in the file.

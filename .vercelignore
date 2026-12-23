@@ -4,6 +4,7 @@
 !/contracts
 /contracts/*
 !/contracts/deployments
+!/evidence
 !/sdk
 !/testdata
 !/package.json

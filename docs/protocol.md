@@ -136,4 +136,4 @@ The transaction of a release has everything in it. `inspectRelease()` in [`sdk/s
 4. Compare the claims with the identity, and the call with the event.
 5. Check that the token was valid when the ledger closed.
 
-`npm run demo` does this for one release.
+`npm run demo` does this for the newest release.

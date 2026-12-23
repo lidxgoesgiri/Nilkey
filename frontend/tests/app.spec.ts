@@ -8,7 +8,7 @@ import { expect, fakeApi, problem, punched, sideways, test } from './kit';
 const NO_DATABASE = problem('database-unavailable', 503);
 const TICKET = '.nk-say .nk-ticket';
 /** What the recorded run approved, read from its token by hand. */
-const APPROVED = '484a5b60…86d53b';
+const APPROVED = 'd9f70018…5aa19f';
 /** Behind everything on GitHub that a visitor cannot open. */
 const CLOSED = REPO_PUBLIC ? '' : ', in a private repository';
 
@@ -212,7 +212,7 @@ test.describe('releases', () => {
   test('a server without a database shows the recording', async ({ page }) => {
     await fakeApi(page, { 'GET /releases': NO_DATABASE });
     await page.goto('/releases');
-    await expect(page.locator('main')).toContainText('This one is a recording from 22 Dec 2026.');
+    await expect(page.locator('main')).toContainText('This one is a recording from 23 Dec 2026.');
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page)).toContainText('5 of 5');
     await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
@@ -346,18 +346,18 @@ test.describe('one release', () => {
   test('the recording is complete without a server', async ({ page }) => {
     const calls = await fakeApi(page);
     await page.goto('/releases/recorded');
-    await expect(page).toHaveTitle('Release from run 51001629575 · Nilkey');
+    await expect(page).toHaveTitle('Release from run 51296768141 · Nilkey');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Release from run 51001629575',
+      'Release from run 51296768141',
     );
     await expect(page.locator('.nk-lead')).toHaveText(
-      'Upgraded in ledger 6380272 on 22 Dec 2026, 07:36:57 UTC.',
+      'Upgraded in ledger 6398825 on 23 Dec 2026, 09:23:03 UTC.',
     );
     await expect(approves(page)).toHaveText(APPROVED);
     await expect.poll(() => punched(page, TICKET)).toBe(21);
     await expect(page.locator('.proofs .s')).toHaveText(Array(5).fill('Passed'));
-    await expect(fact(page, 'Commit')).toHaveText(`a2aabaa${CLOSED}`);
-    await expect(fact(page, 'Run')).toHaveText(`51001629575${CLOSED}`);
+    await expect(fact(page, 'Commit')).toHaveText(`de25f9a${CLOSED}`);
+    await expect(fact(page, 'Run')).toHaveText(`51296768141${CLOSED}`);
     await expect(page.locator('main dd a[href*="github.com"]')).toHaveCount(REPO_PUBLIC ? 2 : 0);
     await expect(page.getByRole('link', { name: 'Open in explorer' })).toHaveAttribute(
       'href',
@@ -369,7 +369,7 @@ test.describe('one release', () => {
       page.waitForEvent('download'),
       page.getByText('Download the record').click(),
     ]);
-    expect(download.suggestedFilename()).toBe('nilkey-release-51001629575.json');
+    expect(download.suggestedFilename()).toBe('nilkey-release-51296768141.json');
     expect(JSON.parse(await readFile(await download.path(), 'utf8'))).toEqual(recorded.record);
   });
 
