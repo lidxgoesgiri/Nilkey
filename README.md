@@ -14,6 +14,10 @@ With Nilkey, the admin of your contract is a release account: a contract that ac
 
 A run from a fork, another branch or another workflow gets a token too, and the contract refuses it.
 
+[![The lab of the website: the contract refuses a token at check 13 of 21, because its job ran in another environment](docs/images/attack-refused.png)](https://nilkey.vercel.app/lab?attack=other-environment)
+
+GitHub signed this token for a job in another environment. [Send it to the contract yourself](https://nilkey.vercel.app/lab?attack=other-environment), or one of the eleven others.
+
 ## How to run
 
 You need [Node.js](https://nodejs.org) 22.18 or newer. The demo needs no account, no key and no `.env` file.
@@ -79,7 +83,7 @@ npm run build
 npm start
 ```
 
-Open http://localhost:3001. Run an attack and see at which check the contract stops, look at a recorded release, or make a plan for your own contract. The website asks the API at nilkey-api.vercel.app, so nothing else has to run.
+Open http://localhost:3001. Run an attack and see at which check the contract stops, look at a release, or make a plan for your own contract. The website asks the API at nilkey-api.vercel.app, so nothing else has to run.
 
 ### Environment variables
 
@@ -138,6 +142,10 @@ sequenceDiagram
 
 The transaction keeps the token, so everyone can check a release years later with GitHub's public key and without our contracts. `npm run demo` does this for the newest release, with the key that GitHub publishes. When the [shared workflow](docs/architecture.md#the-shared-workflow) made the release, `npm run rebuild` also repeats the build and compares the two files.
 
+[![A release on the website: the run that asked for it, the call that it made, and five checks that passed](docs/images/release.png)](https://nilkey.vercel.app/releases/0027482744107909120-0000000001)
+
+The website shows [the releases of the demo contract](https://nilkey.vercel.app/releases) with these five checks.
+
 ## Use it for your contract
 
 Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`. Ask the API for a plan, run its commands and commit the workflow that it writes for you:
@@ -177,7 +185,7 @@ The same run can [publish the wasm in the Stellar Registry](docs/install.md#publ
 | New signing keys | A token of GitHub [changed the keys](evidence/README.md#new-signing-keys) of a verifier that exists for this test. The verifier of the demo still has its first keys, because GitHub has not changed them since. |
 | Installation | [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#how-it-was-installed) followed the plan of our API. Its workflow is the [one above](#use-it-for-your-contract) with two lines for the Registry, and [this run](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51433627403) released a new version with it. |
 | API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/releases). It has no GitHub token yet, so live releases answer 503 there. |
-| Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks and the plans come from the API when you ask for them. The release that it shows is a recording, and says so. |
+| Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks, the releases and the plans come from the API when you ask for them. The home page shows a release that we recorded, and says so. |
 
 Only the tests use made-up data.
 
