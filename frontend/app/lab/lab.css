@@ -91,6 +91,12 @@
   .self h2 {
     margin-bottom: 12px;
   }
+  .self .links {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 12px 32px;
+  }
   .tokens {
     display: grid;
     gap: 24px;
@@ -154,11 +160,8 @@
       gap: 24px;
       align-items: end;
     }
-    .self > p {
+    .self .links {
       min-height: 48px;
-      display: grid;
-      align-items: center;
-      justify-items: start;
     }
     .tokens {
       grid-template-columns: 1fr 1fr;

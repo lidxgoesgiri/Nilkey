@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import sent from '../../evidence/testnet/other-workflow-sent.json' with { type: 'json' };
 import attacks from '../data/attacks.json' with { type: 'json' };
 import network from '../data/network.json' with { type: 'json' };
 import { expect, fakeApi, problem, scrollInto, test, translate } from './kit';
@@ -418,6 +419,14 @@ test('nothing is wider than the screen', async ({ page }) => {
     );
     expect(wider, `${width} px`).toBeLessThanOrEqual(0);
   }
+});
+
+test('the refused attack on the chain is the one of the evidence', async ({ page }) => {
+  await fakeApi(page);
+  await page.goto('/lab');
+  await expect(
+    page.getByRole('link', { name: 'See a refused attack on the chain' }),
+  ).toHaveAttribute('href', `https://stellar.expert/explorer/testnet/tx/${sent.tx_hash}`);
 });
 
 test('back from the Lab: the landing page is where it was', async ({ page }) => {
