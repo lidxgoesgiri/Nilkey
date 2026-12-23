@@ -17,9 +17,10 @@ const issuerKeys = recorded.issuer_keys.map(({ kid_hash, modulus }) => ({
   modulus: bytes(modulus),
 }));
 
-test.each(files)('the page shows $name with its transaction or its error', ({ name, ...file }) => {
+test.each(files)('the page shows $name with its error and its transaction', ({ name, ...file }) => {
   const [row] = page.split('\n').filter((line) => line.includes(`(testnet/${name})`));
   expect(row).toContain(file.error?.contract_error ?? file.tx_hash ?? 'nonce already exists');
+  expect(row).toContain(file.tx_hash ?? '');
 });
 
 const signed = files.flatMap(({ token, ...file }) => (token ? [{ ...file, token }] : []));
