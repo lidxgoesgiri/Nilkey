@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { type ComponentProps, Fragment, type ReactNode } from 'react';
-import { short } from '@/lib/format';
 import { canOpen } from '@/lib/site';
 import { vars } from '@/lib/vars';
 import { Copy } from './copy';
@@ -120,10 +119,7 @@ export const Value = ({
   off?: boolean;
 }) => (
   <span className="nk-value">
-    <span className="nk-data" title={children} translate="no">
-      {short(children)}
-    </span>
-    <Copy value={children} what={what} off={off} />
+    <Copy value={children} what={what} off={off} shown />
     {url && (
       <a
         className="nk-icon-btn"

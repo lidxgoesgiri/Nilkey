@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { Button, NeedsScript, Notice, TextLink, Wait } from '@/components/parts';
+import { NeedsScript, Notice, TextLink, Wait } from '@/components/parts';
 import { Ticket } from '@/components/ticket';
-import { LATE, Trouble } from '@/components/trouble';
+import { LATE, Trouble, TryAgain } from '@/components/trouble';
 import type { ReleaseDetail } from '@/lib/api';
 import { useRead } from '@/lib/hooks';
 import { ReleaseView } from './release';
@@ -67,14 +67,7 @@ export function LiveRelease({ id }: { id: string }) {
           You can still look at the recorded release.
         </Notice>
       ) : (
-        <Trouble
-          problem={problem}
-          action={
-            <Button className="nk-btn-s" onClick={again}>
-              Try again
-            </Button>
-          }
-        />
+        <Trouble problem={problem} action={<TryAgain again={again} />} />
       )}
     </>
   );

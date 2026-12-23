@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import attacks from '../data/attacks.json' with { type: 'json' };
 import network from '../data/network.json' with { type: 'json' };
-import { expect, fakeApi, problem, scrollInto, test } from './kit';
+import { expect, fakeApi, problem, scrollInto, test, translate } from './kit';
 
 const RUN = 'POST /attacks/other-environment/runs';
 const RAN_AT = '2026-12-23T09:30:00.000Z';
@@ -252,7 +252,7 @@ test('the server or the node fails: cause, next step, number of the request', as
     ['internal', 500, 'Something went wrong on our server.'],
     ['upstream-failed', 502, 'The Stellar node or GitHub did not answer.'],
     ['upstream-timeout', 504, 'Testnet or GitHub took too long to answer.'],
-    ['new-kind', 503, 'The Stellar node or GitHub did not answer.'],
+    ['new-kind', 503, 'Something went wrong on our server.'],
   ];
   await fakeApi(page, {
     [RUN]: (call) => {
@@ -272,20 +272,35 @@ test('the server or the node fails: cause, next step, number of the request', as
   }
 });
 
-test('no answer in time, and an answer that is not JSON', async ({ page }) => {
+test('our server does not answer: not in time, not as our server, not at all', async ({ page }) => {
   // Twenty seconds become one
   await page.addInitScript(() => {
     const { timeout } = AbortSignal;
     AbortSignal.timeout = (ms) => timeout.call(AbortSignal, ms / 20);
   });
   await fakeApi(page, {
-    [RUN]: (call) => (call === 1 ? { body: '<h1>Busy</h1>' } : { body: answer(), wait: 3000 }),
+    [RUN]: (call) => (call === 1 ? { body: answer(), wait: 3000 } : { body: '<h1>Busy</h1>' }),
   });
   await page.goto('/lab');
+  for (const how of ['late', 'another answer', 'no connection']) {
+    if (how === 'no connection') await page.route('**/api/v1/**', (route) => route.abort());
+    await go(page).click();
+    await expect(verdict(page), how).toContainText(
+      'Our server did not answer.Try again in a moment.',
+    );
+    await page.locator('[value="replay"]').first().check();
+    await page.locator('[value="other-environment"]').first().check();
+  }
+});
+
+test('the countdown ends while the browser translates the page', async ({ page }) => {
+  await fakeApi(page, { [RUN]: () => problem('rate-limited', 429, { 'retry-after': '2' }) });
+  await page.goto('/lab');
+  await translate(page);
   await go(page).click();
-  await expect(verdict(page)).toContainText('The Stellar node or GitHub did not answer.');
-  await go(page).click();
-  await expect(verdict(page)).toContainText('Testnet or GitHub took too long to answer.');
+  await expect(verdict(page)).toContainText('TRY AGAIN IN 1');
+  await expect(verdict(page)).toContainText('TRY AGAIN IN A MOMENT.');
+  await expect(go(page)).toHaveAttribute('aria-disabled', 'false');
 });
 
 test('without a connection, and when it is back', async ({ page, context }) => {

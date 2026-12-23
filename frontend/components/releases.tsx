@@ -6,9 +6,9 @@ import type { Problem, Release, ReleaseList } from '@/lib/api';
 import { date, time } from '@/lib/format';
 import { vars } from '@/lib/vars';
 import { Icon } from './icon';
-import { Button, Data, Notice, Tag, Wait } from './parts';
+import { Data, Notice, Tag, Wait } from './parts';
 import { Ticket } from './ticket';
-import { LATE, Trouble } from './trouble';
+import { LATE, Trouble, TryAgain } from './trouble';
 
 const COLUMNS = ['Run', 'Commit', 'Checks', 'Ledger', 'Time'];
 
@@ -130,25 +130,14 @@ function State(props: Props) {
       </>
     );
   if (problem)
-    return (
-      <Trouble
-        problem={problem}
-        className="nk-in"
-        action={
-          <Button className="nk-btn-s" onClick={again}>
-            Try again
-          </Button>
-        }
-      />
-    );
+    return <Trouble problem={problem} className="nk-in" action={<TryAgain again={again} />} />;
   if (!data) return <Placeholders rows={rows} late={late} />;
   const { last_ledger, stale } = data.sync;
   const old = stale && (
-    <Notice kind="warn" title="Out of date" className="nk-in">
-      Testnet did not answer.{' '}
+    <Notice kind="warn" title="Out of date" className="nk-in" action={<TryAgain again={again} />}>
       {last_ledger
-        ? `This list ends at ledger ${last_ledger}.`
-        : 'This server has not read any release yet.'}
+        ? `The newest releases may be missing. This list ends at ledger ${last_ledger}.`
+        : 'This server has not read testnet yet.'}
     </Notice>
   );
   if (!data.items.length)
@@ -159,8 +148,9 @@ function State(props: Props) {
           {/* A list that is out of date cannot say that there is none. */}
           {!old && (
             <>
-              <h3 className="nk-heading">No release yet.</h3>
-              <p className="nk-muted">The first one appears here when a run succeeds.</p>
+              {/* A node keeps seven days, and a new server knows no more */}
+              <h3 className="nk-heading">No release in the last seven days.</h3>
+              <p className="nk-muted">The next one appears here when a run succeeds.</p>
             </>
           )}
           {action}

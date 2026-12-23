@@ -2,11 +2,11 @@
 
 import { type ReactNode, useEffect, useState } from 'react';
 import type { Problem } from '@/lib/api';
-import { Notice } from './parts';
+import { Button, Notice } from './parts';
 
 const AGAIN = 'Try again in a moment.';
 
-/** What happened, then what to do. The keys are the problem types of the API, and `offline`. */
+/** What happened, then what to do, by the problem type of the API. `ask` adds the last two. */
 const TEXTS: Record<string, [cause: string, next: string]> = {
   'invalid-request': ['Some fields are not right.', 'Check the marked fields.'],
   'payload-too-large': ['This is too long.', 'Shorten the values and try again.'],
@@ -20,16 +20,16 @@ const TEXTS: Record<string, [cause: string, next: string]> = {
   ],
   'target-unsupported': [
     'Nilkey cannot release this contract.',
-    'Check the address, or give the contract one of these two functions.',
+    'Check the address, or give the contract an upgrade function.',
   ],
   'rate-limited': ['Too many requests from your network.', AGAIN],
   internal: ['Something went wrong on our server.', AGAIN],
   'upstream-failed': ['The Stellar node or GitHub did not answer.', AGAIN],
   'upstream-timeout': ['Testnet or GitHub took too long to answer.', AGAIN],
+  'no-answer': ['Our server did not answer.', AGAIN],
   offline: ['You are offline.', 'This page continues when the connection is back.'],
 };
-const UNKNOWN = TEXTS['upstream-failed'] as [string, string];
-export const textOf = (kind: string) => TEXTS[kind] ?? UNKNOWN;
+export const textOf = (kind: string) => TEXTS[kind] ?? (TEXTS.internal as [string, string]);
 
 const secondsTo = (until: number) => Math.max(1, Math.ceil((until - Date.now()) / 1000));
 
@@ -43,6 +43,21 @@ function Countdown({ until }: { until: number }) {
   return <span aria-live="off">{left === 1 ? '1 second' : `${left} seconds`}</span>;
 }
 
+/** The press takes this button away, so the focus goes to the part of the page around it. */
+export const TryAgain = ({ again }: { again: () => void }) => (
+  <Button
+    className="nk-btn-s"
+    onClick={({ currentTarget }) => {
+      const part = currentTarget.closest<HTMLElement>('section, main');
+      if (part) part.tabIndex = -1;
+      part?.focus({ preventScroll: true });
+      again();
+    }}
+  >
+    Try again
+  </Button>
+);
+
 type Props = {
   problem: Problem;
   action?: ReactNode;
@@ -53,15 +68,17 @@ type Props = {
 
 export function Trouble({ problem, action, form, className }: Props) {
   const [title, next] = textOf(problem.kind);
-  const ours = problem.kind === 'internal' || next === UNKNOWN[1];
   return (
     <Notice kind="fail" title={title} action={action} requestId={problem.id} className={className}>
+      {/* Two elements: React cannot take away a text that the browser has translated */}
       {problem.until ? (
-        <>
+        <span key="wait">
           Try again in <Countdown until={problem.until} />.
-        </>
+        </span>
       ) : (
-        `${form && ours ? 'Your input is still here. ' : ''}${next}`
+        <span key="next">
+          {form && next === AGAIN ? `Your input is still here. ${next}` : next}
+        </span>
       )}
     </Notice>
   );

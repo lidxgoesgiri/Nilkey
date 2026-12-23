@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { expect, fakeApi, problem, type Reply, sideways, test } from './kit';
+import { expect, fakeApi, problem, type Reply, sideways, test, translate } from './kit';
 
 const PLAN = 'POST /setup-plans';
 const TARGET = 'CCE2UYBYBM55TGEUNFTQIZCUHMM42X6JE7BK3VABCA5JNCONEZ3XILKT';
@@ -96,19 +96,10 @@ test.describe('the form', () => {
   test('the form goes on while the browser translates the page', async ({ page }) => {
     await fakeApi(page);
     await page.goto('/install');
-    // What a translator does: each text becomes an element of its own
-    await rule(page).evaluate((box) => {
-      const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-      const found: Text[] = [];
-      while (texts.nextNode()) found.push(texts.currentNode as Text);
-      for (const text of found.filter((one) => !one.parentElement?.closest('[translate=no]'))) {
-        const font = document.createElement('font');
-        font.textContent = text.data.toUpperCase();
-        text.replaceWith(font);
-      }
-    });
+    await translate(page);
     await expect(rule(page)).toContainText('ACCEPT A RELEASE ONLY FROM');
-    await fill(page);
+    await page.locator('#repository').fill('octo/token');
+    await page.locator('#target').fill(TARGET);
     await expect(rule(page)).toContainText('octo/token');
     await expect(rule(page).locator('.nk-chip')).toHaveText([
       'octo/token',
@@ -118,7 +109,7 @@ test.describe('the form', () => {
       'upgrade',
       'CCE2UYBY…3XILKT',
     ]);
-    await field(page, 'Repository').fill('');
+    await page.locator('#repository').fill('');
     await expect(rule(page).locator('.nk-slot')).toHaveCount(1);
   });
 
@@ -140,7 +131,7 @@ test.describe('the form', () => {
     await go(page).click();
     expect(await whys(page)).toEqual({
       Repository: 'Use the form owner/name.',
-      'Release from': 'Enter the name of a branch.',
+      'Release from': 'Use letters, numbers, dots, dashes, underscores and slashes.',
       'Cargo package': 'Use letters, numbers, dashes and underscores.',
       'Contract to upgrade':
         'This is not a contract address. It starts with C and has 56 characters.',
@@ -151,6 +142,38 @@ test.describe('the form', () => {
       /It has to be public\. Error: Use the form owner\/name\.$/,
     );
     expect(calls.filter(({ key }) => key === PLAN)).toEqual([]);
+    await expect(
+      page.locator('.live[aria-live=polite]'),
+      'the focus reads the first reason, and nothing reads all of them',
+    ).toHaveCount(0);
+  });
+
+  test('a reason is true for what somebody typed', async ({ page }) => {
+    await fakeApi(page);
+    await page.goto('/install');
+    await field(page, 'Workflow file').fill('.github/workflows/release.yml');
+    await field(page, 'Name of the branch').fill('fix/#12');
+    await field(page, 'Owner').focus();
+    expect(await whys(page)).toEqual({
+      'Release from': 'Use letters, numbers, dots, dashes, underscores and slashes.',
+      'Workflow file': 'Enter a name that ends in .yml or .yaml, without a path or spaces.',
+    });
+    await expect(page.locator('.live[aria-live=polite]:has(.why)')).toHaveCount(2);
+  });
+
+  test('the form works when the browser refuses storage', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'sessionStorage', {
+        get() {
+          throw new DOMException('blocked', 'SecurityError');
+        },
+      });
+    });
+    await fakeApi(page, { [PLAN]: plan() });
+    await page.goto('/install');
+    await fill(page);
+    await go(page).click();
+    await expect(title(page)).toBeVisible();
   });
 
   test('a wrong value is marked when somebody leaves it, until it is right', async ({ page }) => {
@@ -163,7 +186,7 @@ test.describe('the form', () => {
     expect(await whys(page), 'not while typing').toEqual({});
     await page.keyboard.press('Tab');
     expect(await whys(page)).toEqual({
-      'Workflow file': 'The name has to end in .yml or .yaml.',
+      'Workflow file': 'Enter a name that ends in .yml or .yaml, without a path or spaces.',
     });
     await field(page, 'Workflow file').fill('release.y');
     expect(Object.keys(await whys(page))).toEqual(['Workflow file']);
@@ -359,6 +382,47 @@ test.describe('the plan', () => {
     await expect(old).toBeHidden();
     expect(calls.filter(({ key }) => key === PLAN)).toHaveLength(2);
   });
+
+  test('a branch without a name is not any tag', async ({ page }) => {
+    await fakeApi(page, { [PLAN]: plan() });
+    await page.goto('/install');
+    await fill(page);
+    await field(page, 'Name of the branch').fill('');
+    await page.getByRole('radio', { name: 'Any tag' }).check();
+    await go(page).click();
+    await expect(title(page)).toBeVisible();
+    await page.getByRole('radio', { name: 'One branch' }).check();
+    await expect(page.getByText('You changed the form.')).toBeVisible();
+  });
+
+  test('another plan fails: the page shows why, and the first plan stays', async ({ page }) => {
+    for (const [width, height] of [
+      [375, 667],
+      [1280, 720],
+    ] as const) {
+      await fakeApi(page, {
+        [PLAN]: (call) => (call === 1 ? plan() : problem('upstream-failed', 502)),
+      });
+      await page.setViewportSize({ width, height });
+      await page.goto('/install');
+      await fill(page);
+      await go(page).click();
+      await expect(title(page)).toBeFocused();
+      await field(page, 'Repository').fill('octo/other');
+      await page.locator('#plan').getByRole('button', { name: 'Get the plan' }).click();
+      const alert = page.locator('form [role=alert]');
+      await expect(alert).toContainText('did not answer.');
+      // Between the bar and the lower edge
+      await expect
+        .poll(async () => {
+          const { y = 0, height: h = 0 } = (await alert.boundingBox()) ?? {};
+          return y >= 68 && y + h <= height;
+        })
+        .toBe(true);
+      await expect(title(page)).toBeAttached();
+      await expect(page.getByText('You changed the form.')).toBeAttached();
+    }
+  });
 });
 
 test.describe('the server says no', () => {
@@ -386,7 +450,7 @@ test.describe('the server says no', () => {
     [
       'the name of the branch',
       errors('body.ref.name', 'must match pattern'),
-      { 'Release from': 'Enter the name of a branch.' },
+      { 'Release from': 'Use letters, numbers, dots, dashes, underscores and slashes.' },
     ],
     [
       'a repository that is not public',
@@ -401,7 +465,15 @@ test.describe('the server says no', () => {
       refusal('target-unsupported', 422, { detail: 'The contract has no upgrade(BytesN)' }),
       {
         'Contract to upgrade':
-          'Nilkey cannot release this contract. The contract has no upgrade(BytesN). Check the address, or give the contract one of these two functions.',
+          'Nilkey cannot release this contract. The contract has no upgrade(BytesN). Check the address, or give the contract an upgrade function.',
+      },
+    ],
+    [
+      'a contract that is refused without a reason',
+      refusal('target-unsupported', 422, { detail: undefined }),
+      {
+        'Contract to upgrade':
+          'Nilkey cannot release this contract. Check the address, or give the contract an upgrade function.',
       },
     ],
     [
@@ -411,7 +483,7 @@ test.describe('the server says no', () => {
       }),
       {
         'Contract to upgrade':
-          'Nilkey cannot release this contract. Testnet has no contract CCE2UYBY…3XILKT with an interface. Check the address, or give the contract one of these two functions.',
+          'Nilkey cannot release this contract. Testnet has no contract CCE2UYBY…3XILKT with an interface. Check the address, or give the contract an upgrade function.',
       },
     ],
   ];

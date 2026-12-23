@@ -1,26 +1,26 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { short } from '@/lib/format';
 import { Icon } from './icon';
 
 const FAILED = 'Could not copy. Select the text and copy it yourself.';
 
-/** Copies, and says so for two seconds. */
+/** Copies, and says so for two seconds. A failure stays: now somebody has to copy by hand. */
 export function useCopy(value: string) {
   const [said, say] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const copy = async () => {
-    let now = 'Copied';
+    clearTimeout(timer.current);
     try {
       await navigator.clipboard.writeText(value);
+      say('Copied');
+      timer.current = setTimeout(() => say(''), 2000);
     } catch {
-      now = FAILED;
+      say(FAILED);
     }
-    clearTimeout(timer.current);
-    say(now);
-    timer.current = setTimeout(() => say(''), 2000);
   };
-  return { copy, said, copied: said === 'Copied' };
+  return { copy, said, copied: said === 'Copied', failed: said === FAILED };
 }
 
 export const CopyIcons = () => (
@@ -30,12 +30,24 @@ export const CopyIcons = () => (
   </>
 );
 
-type Props = { value: string; what: string; off?: boolean };
+type Props = {
+  value: string;
+  what: string;
+  off?: boolean;
+  /** Shows the value too: short to look at, whole for a screen reader and when copying failed. */
+  shown?: boolean;
+};
 
-export function Copy({ value, what, off }: Props) {
-  const { copy, said, copied } = useCopy(value);
+export function Copy({ value, what, off, shown }: Props) {
+  const { copy, said, copied, failed } = useCopy(value);
   return (
     <>
+      {shown && (
+        <span className="nk-data" title={value} translate="no">
+          {!failed && <span aria-hidden="true">{short(value)}</span>}
+          <span className={failed ? undefined : 'nk-sr'}>{value}</span>
+        </span>
+      )}
       <button
         type="button"
         className={`nk-icon-btn${copied ? ' is-copied' : ''}`}

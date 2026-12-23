@@ -100,6 +100,45 @@ test.describe('demo contract', () => {
     await expect(page.locator(TICKET)).toHaveCount(0);
   });
 
+  test('a list that cannot be read, or is not complete, says nothing about a record', async ({
+    page,
+  }) => {
+    for (const reply of [problem('upstream-failed', 502), list([], null, true)]) {
+      await fakeApi(page, {
+        'GET /demo-contract': demo('990', 'b'.repeat(40)),
+        'GET /releases': reply,
+      });
+      await page.goto('/demo');
+      await expect(page.locator('.say h2')).toHaveText('Running the build of run 990.');
+      await expect(approves(page)).toHaveText('Not available');
+      await expect(page.locator('.none')).toHaveCount(0);
+      expect(await punched(page, TICKET)).toBe(0);
+    }
+  });
+
+  test('without a database there is no record of a release', async ({ page }) => {
+    await fakeApi(page, {
+      'GET /demo-contract': demo('990', 'b'.repeat(40)),
+      'GET /releases': NO_DATABASE,
+    });
+    await page.goto('/demo');
+    await expect(page.locator('.none')).toHaveText('This server has no record of that release.');
+  });
+
+  test('the admin is the one that the contract has now', async ({ page }) => {
+    const admin = 'GAZYBX2DOCKGHIRXAVBEEX5V623IZDGNVPVNNWYG63T6GUH2FI2IPDGT';
+    const now = demo();
+    await fakeApi(page, {
+      'GET /demo-contract': { body: { ...now.body, admin } },
+      'GET /releases': NO_DATABASE,
+    });
+    await page.goto('/demo');
+    await expect(fact(page, 'Admin')).toContainText('GAZYBX2D…2IPDGT');
+    await expect(
+      page.getByRole('link', { name: 'Open the admin address in explorer' }),
+    ).toHaveAttribute('href', `https://stellar.expert/explorer/testnet/account/${admin}`);
+  });
+
   test('the recorded run needs no other answer', async ({ page }) => {
     const calls = await fakeApi(page, {
       'GET /demo-contract': demo(recorded.source.run_id, recorded.source.commit),
@@ -138,10 +177,7 @@ test.describe('demo contract', () => {
     ]);
   });
 
-  test('it reads again by itself, after a countdown and when the connection is back', async ({
-    page,
-    context,
-  }) => {
+  test('it reads again by itself after a countdown', async ({ page }) => {
     await fakeApi(page, {
       'GET /demo-contract': (call) =>
         call === 1 ? problem('rate-limited', 429, { 'retry-after': '2' }) : demo(),
@@ -153,7 +189,6 @@ test.describe('demo contract', () => {
     await expect(page.locator('.last')).toContainText('Try again in 5 seconds.');
     await expect(page.locator('.say h2')).toHaveText('First version. No release yet.');
     await expect(page.locator('.last a.nk-rel')).toHaveCount(3, { timeout: 7000 });
-    await context.setOffline(true);
   });
 
   test('a slow testnet is said once', async ({ page }) => {
@@ -166,7 +201,7 @@ test.describe('demo contract', () => {
     const late = page.getByText('Still waiting. Testnet or your connection may be slow.');
     await expect(late.first()).toBeVisible({ timeout: 6000 });
     await expect(late).toHaveCount(1);
-    await expect(page.locator('.last')).toContainText('No release yet.');
+    await expect(page.locator('.last')).toContainText('No release in the last seven days.');
     await expect(late).toHaveCount(0);
   });
 });
@@ -217,10 +252,14 @@ test.describe('releases', () => {
     expect(calls[2]).toContain('cursor=page%2F2');
   });
 
-  test('no release yet', async ({ page }) => {
+  test('no release: the node keeps seven days, so the server may not know older ones', async ({
+    page,
+  }) => {
     await fakeApi(page, { 'GET /releases': list([]) });
     await page.goto('/releases');
-    await expect(page.locator('main')).toContainText('The first one appears here');
+    await expect(page.locator('.nk-none')).toContainText(
+      'No release in the last seven days.The next one appears here when a run succeeds.',
+    );
     await expect(page.getByRole('link', { name: 'See the recorded release' })).toHaveAttribute(
       'href',
       '/releases/recorded',
@@ -230,17 +269,48 @@ test.describe('releases', () => {
   test('a list that is out of date says until when it goes', async ({ page }) => {
     await fakeApi(page, { 'GET /releases': list(releases(10, 2), null, true) });
     await page.goto('/releases');
-    await expect(page.locator('main')).toContainText('This list ends at ledger 6400999.');
+    await expect(page.locator('main')).toContainText(
+      'The newest releases may be missing. This list ends at ledger 6400999.',
+    );
     await expect(rows(page)).toHaveCount(2);
   });
 
   test('a server that has read nothing does not say that there is no release', async ({ page }) => {
     const nothing = { items: [], next_cursor: null, sync: { last_ledger: null, stale: true } };
-    await fakeApi(page, { 'GET /releases': { body: nothing } });
+    await fakeApi(page, {
+      'GET /releases': (call) => (call === 1 ? { body: nothing } : list(releases(10, 2))),
+    });
     await page.goto('/releases');
-    await expect(page.locator('main')).toContainText('This server has not read any release yet.');
+    await expect(page.locator('main')).toContainText('This server has not read testnet yet.');
     await expect(page.getByRole('link', { name: 'See the recorded release' })).toBeVisible();
-    await expect(page.getByText('No release yet.')).toHaveCount(0);
+    await expect(page.getByText('No release in')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(rows(page)).toHaveCount(2);
+  });
+
+  test('after Try again the keyboard goes on in the same part of the page', async ({ page }) => {
+    const failed = { ...problem('upstream-failed', 502), wait: 200 };
+    for (const [path, part, next] of [
+      ['/demo', '.say', 'Run an attack'],
+      ['/demo', '.last', 'See all releases'],
+      ['/releases', 'main', 'See the recorded release'],
+      ['/releases/12', 'main', 'Try again'],
+    ] as const) {
+      await fakeApi(page, {
+        'GET /demo-contract': (call) => (call === 1 ? failed : demo()),
+        'GET /releases': (call) => (call === 1 ? failed : list([])),
+        'GET /releases/12': failed,
+      });
+      await page.goto(path);
+      const button = page.locator(part).getByRole('button', { name: 'Try again' });
+      await button.press('Enter');
+      await expect(button).toHaveCount(0);
+      await expect(page.locator(part), `${path} ${part}`).not.toContainText('Reading from');
+      await page.keyboard.press('Tab');
+      await expect(page.locator(part).getByText(next).first(), `${path} ${part}`).toBeVisible();
+      const focused = await page.evaluate(() => document.activeElement?.textContent);
+      expect(focused, `${path} ${part}`).toContain(next);
+    }
   });
 
   test('a quick answer shows no placeholder, a slow one does', async ({ page }) => {

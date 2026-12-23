@@ -60,8 +60,8 @@ function whysOf({ kind, detail, errors = [] }: Problem): Whys {
   const [cause, next] = textOf(kind);
   if (kind === 'repository-unavailable') return { repository: `${cause} ${next}` };
   if (kind === 'target-unsupported') {
-    const why = detail?.replace(/\b[GC][A-Z2-7]{55}\b/, short);
-    return { target: `${cause} ${why}. ${next}` };
+    const why = detail && `${detail.replace(/\b[GC][A-Z2-7]{55}\b/, short)}.`;
+    return { target: [cause, why, next].filter(Boolean).join(' ') };
   }
   return Object.fromEntries(
     errors.flatMap(({ field, problem }) => {
@@ -100,6 +100,8 @@ function useAfterClick() {
 export function Install({ children }: { children: ReactNode }) {
   const [values, type] = useState(START);
   const [whys, setWhys] = useState<Whys>({});
+  /** After a press the focus reads the first reason. Nothing should read all the others as well. */
+  const [quiet, setQuiet] = useState(false);
   const [fresh, setFresh] = useState<FieldId>();
   const [phase, go] = useState<Phase>({ is: 'none' });
   const [problem, setProblem] = useState<Problem>();
@@ -146,6 +148,7 @@ export function Install({ children }: { children: ReactNode }) {
     const next = { ...values, [id]: value };
     type(next);
     keep(next);
+    setQuiet(false);
     if (id !== 'kind' && value.trim() && !values[id].trim()) setFresh(id);
     const at = FIELDS.find((one) => one.id === (id === 'kind' ? 'branch' : id));
     if (at && whys[at.id] && !wrong(at, next)) setWhys({ ...whys, [at.id]: undefined });
@@ -156,7 +159,10 @@ export function Install({ children }: { children: ReactNode }) {
   };
   /** Shows the reasons and goes to the first one. */
   const mark = (found: Whys) => {
-    flushSync(() => setWhys(found));
+    flushSync(() => {
+      setQuiet(true);
+      setWhys(found);
+    });
     form.current?.querySelector<HTMLElement>('[aria-invalid]')?.focus();
   };
 
@@ -184,10 +190,14 @@ export function Install({ children }: { children: ReactNode }) {
     }
     const refused = whysOf(refusal);
     flushSync(() => {
-      go({ is: 'none' });
+      go(phase); // a plan that was there stays
       if (Object.keys(refused).length === 0) setProblem(refusal);
     });
     mark(refused);
+    // The press may have come from the plan, far below
+    form.current
+      ?.querySelector('[role=alert]')
+      ?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
   };
 
   const input = (field: Field, name?: string) => {
@@ -213,7 +223,7 @@ export function Install({ children }: { children: ReactNode }) {
           onChange={(event) => change(id, event.target.value)}
           onBlur={() => leave(field)}
         />
-        <div className="live" aria-live="polite">
+        <div className="live" aria-live={quiet ? 'off' : 'polite'}>
           {why && (
             <p className="why" id={`${id}-w`}>
               <Icon name="circle-alert" size={18} />

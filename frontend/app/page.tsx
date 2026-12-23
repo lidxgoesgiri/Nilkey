@@ -426,7 +426,7 @@ export default function Home() {
 
       <section className="sec close nk-f-blue" data-bar="blue">
         <div className="nk-wrap">
-          <h2 className="nk-title">After the upgrade, there is no key left to steal.</h2>
+          <h2 className="nk-title">After the upgrade, GitHub stores no key to steal.</h2>
           <div className="row">
             <Actions />
             <Ticket className="is-auto is-xl" rows={rowsOf(facts)} state={21} edge hidden />

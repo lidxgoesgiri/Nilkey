@@ -59,6 +59,10 @@ svg {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
+/* A part of the page only takes the focus of a button that is gone. */
+:is(main, section):focus-visible {
+  outline: none;
+}
 
 /* ---------- Type ---------- */
 .nk-display,

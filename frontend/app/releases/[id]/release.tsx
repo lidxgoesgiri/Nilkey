@@ -122,7 +122,7 @@ export function ReleaseView({ release, recorded, earlier }: Props) {
           />
         </section>
         <section>
-          <h2 className="nk-heading">Checked again without the contracts</h2>
+          <h2 className="nk-heading">Checked again outside the contracts</h2>
           <p>Nilkey repeated these checks with the transaction and GitHub&apos;s public keys.</p>
           <Proofs checks={release.checks} />
           <a

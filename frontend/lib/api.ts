@@ -41,7 +41,6 @@ export type SetupPlan = {
   account: string;
   rule_id: number;
   upgrade_style: string;
-  identity: string;
   /** A step without a command is done by hand. */
   steps: { title: string; details: string; command: string | null }[];
   workflow: { path: string; yaml: string };
@@ -58,7 +57,7 @@ export type Problem = {
 };
 export type Answer<T> = { data: T; problem?: undefined } | { data?: undefined; problem: Problem };
 
-/** Never throws: no connection, no answer and an answer that is not JSON are problems too. */
+/** Never throws: no connection, no answer in 20 seconds and a strange answer are problems too. */
 export async function ask<T>(path: string, init?: RequestInit): Promise<Answer<T>> {
   try {
     const response = await fetch(API_URL + path, { signal: AbortSignal.timeout(20_000), ...init });
@@ -74,9 +73,7 @@ export async function ask<T>(path: string, init?: RequestInit): Promise<Answer<T
         until: response.status === 429 ? Date.now() + wait * 1000 : undefined,
       },
     };
-  } catch (error) {
-    if (!navigator.onLine) return { problem: { kind: 'offline' } };
-    const late = error instanceof DOMException && error.name === 'TimeoutError';
-    return { problem: { kind: late ? 'upstream-timeout' : 'upstream-failed' } };
+  } catch {
+    return { problem: { kind: navigator.onLine ? 'no-answer' : 'offline' } };
   }
 }

@@ -24,14 +24,14 @@ export const FIELDS: Field[] = [
   {
     id: 'branch',
     label: 'Release from',
-    bad: 'Enter the name of a branch.',
+    bad: 'Use letters, numbers, dots, dashes, underscores and slashes.',
     ok: /^[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$/,
   },
   {
     id: 'workflow_file',
     label: 'Workflow file',
     help: 'The plan gives you this file. Choose a name that .github/workflows does not have yet.',
-    bad: 'The name has to end in .yml or .yaml.',
+    bad: 'Enter a name that ends in .yml or .yaml, without a path or spaces.',
     ok: /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}\.ya?ml$/,
   },
   {
@@ -86,5 +86,8 @@ export function requestOf(values: Values) {
   const { branch, ...rest } = Object.fromEntries(
     FIELDS.filter(({ id }) => isWanted(id, values)).map(({ id }) => [id, values[id].trim()]),
   );
-  return { ...rest, ref: branch ? { kind: 'branch', name: branch } : { kind: 'any_tag' } };
+  return {
+    ...rest,
+    ref: branch === undefined ? { kind: 'any_tag' } : { kind: 'branch', name: branch },
+  };
 }

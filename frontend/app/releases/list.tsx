@@ -51,6 +51,10 @@ export function ReleasePages({ account, recorded, earlier }: Props) {
       <Releases
         {...first}
         data={data}
+        again={() => {
+          set({ items: [] });
+          first.again();
+        }}
         recorded={recorded}
         earlier={earlier}
         rows={5}

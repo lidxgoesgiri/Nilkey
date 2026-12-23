@@ -68,8 +68,9 @@ export function Bar({ here, field: own }: { here?: string; field: string }) {
         className="nk-menu nk-f-white"
         aria-label="Menu"
         onClick={(e) => {
-          // Everything but the links closes it: the button, and the page behind it
-          if (e.target instanceof Element && !e.target.closest('ul')) menu.current?.close();
+          // Only a link to another page leaves it open: the next page comes without the menu.
+          const link = e.target instanceof Element && e.target.closest('ul a:not([aria-current])');
+          if (!link) menu.current?.close();
         }}
       >
         <div className="nk-wrap">

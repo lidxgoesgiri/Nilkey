@@ -2,7 +2,6 @@
 
 import type { ReactNode } from 'react';
 import {
-  Button,
   ButtonLink,
   ExternalLink,
   FactTable,
@@ -14,16 +13,16 @@ import {
 import { Releases } from '@/components/releases';
 import { PassedTicket } from '@/components/seen';
 import { type Row, rowsOf, Ticket } from '@/components/ticket';
-import { LATE, Trouble } from '@/components/trouble';
+import { LATE, Trouble, TryAgain } from '@/components/trouble';
 import type { DemoContract, Health, Network, Release, ReleaseDetail, ReleaseList } from '@/lib/api';
 import { useRead } from '@/lib/hooks';
-import { REPO_PUBLIC, REPO_URL } from '@/lib/site';
+import { inExplorer, REPO_PUBLIC, REPO_URL } from '@/lib/site';
 import { factsOf, tokenIn } from '@/lib/token';
 
-type Contract = { id: string; url: string };
 type Props = {
-  app: Contract;
-  account: Contract;
+  /** The address of the demo contract, and of its release account. */
+  app: string;
+  account: string;
   rule: Network['demo_rule']['workflow'];
   recorded: Release;
   /** What the recorded run approved. */
@@ -37,7 +36,7 @@ export function Demo(props: Props) {
   const { app, account, rule, recorded, recordedHash, earlier, children } = props;
   const demo = useRead<DemoContract>('/demo-contract');
   const health = useRead<Health>('/health');
-  const releases = useRead<ReleaseList>(`/releases?account=${account.id}&limit=3`);
+  const releases = useRead<ReleaseList>(`/releases?account=${account}&limit=3`);
   const live = health.data?.live_releases_enabled;
 
   const run = demo.data?.release.run_id;
@@ -52,6 +51,12 @@ export function Demo(props: Props) {
     ? recordedHash
     : detail.data && factsOf(tokenIn(detail.data.record.envelope).claims).hash;
   const known = found && (hash || detail.problem);
+  // The answer came without this run. Only a whole list says that there is no record of it.
+  const unlisted = run && !first && !found && (releases.data || releases.problem);
+  const noRecord =
+    unlisted &&
+    (releases.data ? !releases.data.sync.stale : releases.problem?.kind === 'database-unavailable');
+  const admin = demo.data?.admin ?? account;
 
   const missing = demo.problem ? 'Not available' : undefined;
   const wait = (n: number) => missing ?? <Wait w={`${n}ch`} />;
@@ -62,7 +67,9 @@ export function Demo(props: Props) {
     environment: found?.source.environment ?? rule.environment,
     hash: hash ?? '',
   };
-  const approves = first ? arrived('Nothing yet') : hash || (known ? 'Not available' : wait(15));
+  const approves = first
+    ? arrived('Nothing yet')
+    : hash || (known || unlisted ? 'Not available' : wait(15));
   const rows = rowsOf(facts).map(
     ([name, value]): Row => [name, name !== 'Approves' || hash ? value : approves],
   );
@@ -76,11 +83,7 @@ export function Demo(props: Props) {
               <Trouble
                 className="nk-in"
                 problem={demo.problem}
-                action={
-                  <Button className="nk-btn-s" onClick={demo.again}>
-                    Try again
-                  </Button>
-                }
+                action={<TryAgain again={demo.again} />}
               />
             ) : (
               <h2 className="nk-heading">
@@ -122,7 +125,7 @@ export function Demo(props: Props) {
             )}
           </div>
         </div>
-        {run && !first && !found && (releases.data || releases.problem) ? (
+        {noRecord ? (
           <p className="none nk-in">This server has no record of that release.</p>
         ) : known ? (
           <PassedTicket rows={rows} />
@@ -139,14 +142,14 @@ export function Demo(props: Props) {
             rows={[
               [
                 'Contract',
-                <Value key="c" what="contract address" url={app.url}>
-                  {app.id}
+                <Value key="c" what="contract address" url={inExplorer(app)}>
+                  {app}
                 </Value>,
               ],
               [
                 'Admin',
-                <Value key="a" what="admin address" url={account.url}>
-                  {account.id}
+                <Value key="a" what="admin address" url={inExplorer(admin)}>
+                  {admin}
                 </Value>,
               ],
               [

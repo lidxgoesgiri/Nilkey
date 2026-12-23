@@ -43,13 +43,11 @@ const CHANGE =
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    // The landing page notes on <html> that its opening has already played, before React starts.
     // The name: without it React lets only the ticket and the bar move when the page changes.
     <html
       lang="en"
       className={`${archivo.variable} ${mono.variable}`}
       style={{ viewTransitionName: 'root' }}
-      suppressHydrationWarning
     >
       <head>
         <style>{CHANGE}</style>

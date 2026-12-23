@@ -29,8 +29,8 @@ export default function DemoPage() {
         </p>
         <NeedsScript />
         <Demo
-          app={contracts.demo_app}
-          account={contracts.demo_account}
+          app={contracts.demo_app.id}
+          account={contracts.demo_account.id}
           rule={rule}
           recorded={recorded}
           recordedHash={RECORDED.facts.hash}

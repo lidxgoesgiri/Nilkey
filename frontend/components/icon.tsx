@@ -1,4 +1,4 @@
-/** Paths from Lucide, see THIRD_PARTY.md. `dot`, `ring` and `small` are our own. */
+/** Paths from Lucide, see THIRD_PARTY.md. `dot` and `small` are our own. */
 const PATHS = {
   check: <path d="M20 6 9 17l-5-5" />,
   x: (

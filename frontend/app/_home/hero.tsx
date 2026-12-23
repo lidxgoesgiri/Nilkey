@@ -10,6 +10,13 @@ import { vars } from '@/lib/vars';
 /** In one visit the opening plays once. This survives a change of page, the storage a reload. */
 let opened = false;
 const KEY = 'nilkey-opened';
+const played = () => {
+  try {
+    return sessionStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+};
 const SKIP = `try{sessionStorage.getItem('${KEY}')&&document.currentScript.previousElementSibling.classList.replace('is-waiting','is-done')}catch{}`;
 
 const CLASSES = {
@@ -35,8 +42,8 @@ export function Panel({ tag, rows, contract, state, url }: Props) {
     const ticket = panel.current?.querySelector('.nk-ticket');
     if (!ticket || opened) return;
     const go = (to: keyof typeof CLASSES) => set((was) => ({ ...was, stage: to }));
-    // The inline script skipped the opening, or the script came so late that the ticket is there
-    if (calm() || getComputedStyle(ticket).opacity === '1') {
+    // It played before a reload, or this script came so late that the ticket is there
+    if (calm() || played() || getComputedStyle(ticket).opacity === '1') {
       opened = true;
       return go('done');
     }
@@ -51,7 +58,8 @@ export function Panel({ tag, rows, contract, state, url }: Props) {
         } catch {} // Without storage the opening plays again after a reload
         go('opening');
       },
-      { threshold: 0.5 },
+      // Half of the ticket, or half of a window that is lower than the ticket: a laptop at 400% zoom
+      { threshold: Math.min(0.5, innerHeight / 2 / ticket.clientHeight) },
     );
     watch.observe(ticket);
     return () => watch.disconnect();

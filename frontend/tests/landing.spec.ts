@@ -31,6 +31,20 @@ test('the opening punches 21 holes, once in a visit, and Replay plays it again',
   await page.goBack();
   await expect(page.locator('.panel')).toHaveClass(/is-done/);
   expect(await punched(page, TICKET)).toBe(21);
+
+  // Also when the reload was on that other page
+  await page.goto('/lab');
+  await running(page, 'main button');
+  await page.locator('.nk-bar .nk-logo').click();
+  await expect(page.locator('.panel')).toHaveClass(/is-done/);
+});
+
+test('the ticket comes in a window that is lower than the ticket', async ({ page }) => {
+  // A laptop at 400% zoom
+  await page.setViewportSize({ width: 341, height: 160 });
+  await page.goto('/');
+  await scrollInto(page, TICKET, 0.5);
+  await expect(page.locator(TICKET)).toHaveCSS('opacity', '1');
 });
 
 test('the opening plays when the browser refuses storage', async ({ page }) => {
@@ -161,4 +175,7 @@ test('the numbers are those of the recording, and count up once', async ({ page 
   await expect(page.locator('.numbers .is-counting').first()).toBeVisible();
   await expect(numbers).toHaveText(['21', '9', '36', '4'], { timeout: 6000 });
   await expect(page.locator('.numbers')).toContainText(`From run ${recorded.source.run_id}`);
+  await scrollInto(page, '.close', 1);
+  await scrollInto(page, '.numbers', 0.5);
+  await expect(numbers).toHaveText(['21', '9', '36', '4']);
 });

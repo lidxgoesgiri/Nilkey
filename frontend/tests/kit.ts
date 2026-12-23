@@ -98,6 +98,27 @@ export const scrollInto = (page: Page, selector: string, part: number) =>
 export const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/** What a translator in the browser does: every text, also a later one, becomes an element of its own. */
+export async function translate(page: Page) {
+  await running(page, 'main button');
+  await page.evaluate(async () => {
+    await new Promise((done) => requestIdleCallback(done)); // React has the rest of the page too
+    const change = () => {
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const found: Text[] = [];
+      while (texts.nextNode()) found.push(texts.currentNode as Text);
+      for (const text of found) {
+        if (text.parentElement?.closest('[translate=no], font, script')) continue;
+        const font = document.createElement('font');
+        font.textContent = text.data.toUpperCase();
+        text.replaceWith(font);
+      }
+    };
+    change();
+    new MutationObserver(change).observe(document.body, { childList: true, subtree: true });
+  });
+}
+
 /** Until React has this element. A link before that loads the whole page. */
 export const running = (page: Page, selector: string) =>
   page.waitForFunction(
