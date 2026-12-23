@@ -27,13 +27,12 @@ type Props = {
   recorded: Release;
   /** What the recorded run approved. */
   recordedHash: string;
-  earlier: string;
   children: ReactNode;
 };
 
 /** The demo contract as it is now. Each part comes on its own, and can fail on its own. */
 export function Demo(props: Props) {
-  const { app, account, rule, recorded, recordedHash, earlier, children } = props;
+  const { app, account, rule, recorded, recordedHash, children } = props;
   const demo = useRead<DemoContract>('/demo-contract');
   const health = useRead<Health>('/health');
   const releases = useRead<ReleaseList>(`/releases?account=${account}&limit=3`);
@@ -195,7 +194,6 @@ export function Demo(props: Props) {
           {...releases}
           late={releases.late && !demo.late}
           recorded={recorded}
-          earlier={earlier}
           rows={3}
           action={<ButtonLink href="/releases/recorded">See the recorded release</ButtonLink>}
         />
