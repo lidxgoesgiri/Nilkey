@@ -253,9 +253,6 @@
     text-decoration: underline 2px;
     text-underline-offset: 0.25em;
   }
-  .deck .nk-hole:not(.is-passed, .is-refused)::before {
-    opacity: 0.3;
-  }
   .slot {
     position: relative;
     display: block;
@@ -271,7 +268,7 @@
   .is-away .slot::before {
     opacity: 1;
   }
-  .is-away .nk-ticket {
+  .is-away .nk-small-ticket {
     opacity: 0;
   }
   @media (scripting: none) {

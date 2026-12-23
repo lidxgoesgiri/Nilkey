@@ -101,3 +101,23 @@ export function Ticket({
     </div>
   );
 }
+
+const HOLES = CHECKS.map(([line, column]) => [16 + (column - 1) * 6.8, 6.4 + (line - 1) * 6.8]);
+/** A line of no length with round ends is a dot. */
+const dots = (holes: number[][]) =>
+  holes.map(([x, y]) => `M${x?.toFixed(1)} ${y?.toFixed(1)}h0`).join('');
+
+/** A ticket without text as one picture, for many of them: with 21 elements each, 13 tickets doubled the time to the first picture of the page. */
+export function SmallTicket({ state }: { state: State }) {
+  const refused = typeof state === 'object' ? state.refused : 0;
+  const passed = typeof state === 'object' ? state.refused - 1 : state;
+  const [x, y] = HOLES[refused - 1] ?? [];
+  return (
+    <svg className="nk-small-ticket" viewBox="0 0 100 40" aria-hidden="true">
+      <path className="paper" d="M0 0H95L100 5V40H0Z" />
+      <path className="open" d={dots(HOLES.slice(0, passed))} />
+      <path className="closed" d={dots(HOLES.slice(refused || passed))} />
+      {refused > 0 && <circle className="ring" cx={x?.toFixed(1)} cy={y?.toFixed(1)} r="1.6" />}
+    </svg>
+  );
+}

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { CHECKS } from '../lib/checks';
 import {
   answer,
   expect,
@@ -53,14 +54,26 @@ const button = (page: Page, name: string) =>
 /** The words on the ticket in the big place, after the one that leaves has left. */
 const word = (page: Page) => page.locator('.show > .nk-ticket:only-child .word');
 const said = (page: Page) => page.locator('.hero').getByRole('status');
-/** For each small ticket the check with the ring, or 0. */
+/** For each small ticket the check whose hole has the red ring, or 0. */
 const rings = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll('.deck li')].map(
-      (one) =>
-        [...one.querySelectorAll('.nk-hole')].findIndex((hole) => hole.matches('.is-refused')) + 1,
-    ),
+  page.locator('.deck svg').evaluateAll(
+    (tickets, checks) =>
+      tickets.map((ticket) => {
+        const ring = ticket.querySelector('.ring')?.getBoundingClientRect();
+        if (!ring) return 0;
+        const { x, y, width } = ticket.getBoundingClientRect();
+        const left = ((ring.x + ring.width / 2 - x) / width) * 100;
+        const top = ((ring.y + ring.height / 2 - y) / width) * 100;
+        const [line, column] = [(top - 6.4) / 6.8 + 1, (left - 16) / 6.8 + 1].map(Math.round);
+        return checks.findIndex(([l, c]) => l === line && c === column) + 1;
+      }),
+    CHECKS,
   );
+/** For each small ticket the number of its open holes. */
+const open = (page: Page) =>
+  page
+    .locator('.deck .open')
+    .evaluateAll((all) => all.map((one) => (one.getAttribute('d')?.match(/M/g) ?? []).length));
 const empty = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('.deck .is-away')].map((one) => one.dataset.id),
@@ -90,6 +103,7 @@ test('the 12 attacks run by themselves, one at a time, then the release is back'
   await expect(word(page)).toHaveText(RELEASE);
   expect(sent(calls)).toEqual(IDS);
   expect(await rings(page)).toEqual([...ORDER.map(([, check]) => check), 0]);
+  expect(await open(page)).toEqual([...ORDER.map(([, check]) => check - 1), 21]);
   expect(await punched(page, '.show')).toBe(21);
   expect(await empty(page)).toEqual(['recorded']);
   await expect(button(page, 'Run them again')).toBeVisible();
@@ -561,8 +575,10 @@ test('on a phone a press brings the big ticket back on screen', async ({ page })
   await expect(page.locator('.show')).not.toBeInViewport({ ratio: 0.9 });
   await small(page, 'recorded').click();
   await expect(page.locator('.show')).toBeInViewport({ ratio: 1 });
-  const { y = 0 } = (await page.locator('.show').boundingBox()) ?? {};
-  expect(y, 'not under the bar').toBeGreaterThan(56);
+  // It scrolls smoothly, and stops below the bar
+  await expect
+    .poll(async () => (await page.locator('.show').boundingBox())?.y ?? 0)
+    .toBeGreaterThan(56);
 });
 
 test('with reduced motion nothing starts by itself, and a press answers at once', async ({

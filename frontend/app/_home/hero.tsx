@@ -3,7 +3,7 @@
 import { Fragment, useRef } from 'react';
 import { InlineScript } from '@/components/inline-script';
 import { ButtonLink, ExternalLink, LabelButton, Named, Tag, TextLink } from '@/components/parts';
-import { type Row, rowsOf, saidOf, Ticket } from '@/components/ticket';
+import { type Row, rowsOf, SmallTicket, saidOf, Ticket } from '@/components/ticket';
 import { LATE, Next, TryAgain, textOf } from '@/components/trouble';
 import {
   asExpected,
@@ -218,7 +218,7 @@ export function Hero({ attacks, rule, release, verifier }: Props) {
                   }}
                 >
                   <span className="slot">
-                    <Ticket hidden className="is-mini" state={state} />
+                    <SmallTicket state={state} />
                   </span>
                   <span>
                     <b>{one.title}</b>
