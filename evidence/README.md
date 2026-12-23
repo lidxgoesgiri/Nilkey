@@ -13,15 +13,17 @@ Each run signed one upgrade with its own token. Neither repository stores a secr
 | The demo contract, a third time | [51296768141](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51296768141) | [`b4dda414…`](https://stellar.expert/explorer/testnet/tx/b4dda414cb9ad82945339b9f227fb6ffe644673d7c88ab78f046d1c9a0418020) | [`release-3`](testnet/release-3.json) |
 | The arena, a contract for tests | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`b7a226a2…`](https://stellar.expert/explorer/testnet/tx/b7a226a28c7b4fc9fdea5702873e660bccc5ef6e3c317560ed45bec6429afab2) | [`arena-release`](testnet/arena-release.json) |
 | The contract of [another repository](https://github.com/lidxgoesgiri/nilkey-example) that installed Nilkey | [51300241887](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51300241887) | [`0afe466e…`](https://stellar.expert/explorer/testnet/tx/0afe466e1269cacaad6572c99a041e3eb76af0d72614a563bfd4c1813c576091) | [`example-release`](testnet/example-release.json) |
+| The arena, after its owner had [stopped and restored](#the-owner-stops-a-workflow) the workflow | [51396044104](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51396044104) | [`a79640c2…`](https://stellar.expert/explorer/testnet/tx/a79640c2376952bec6b69356340856329b0cc671b6ab9aa2a45a0d8cdc8e771c) | [`arena-release-2`](testnet/arena-release-2.json) |
 
 ## Refusals
 
-A node tries each call before anybody sends it, so a refused call costs nothing and leaves no transaction. Only the upload of a new wasm comes earlier and has one.
+A node tries each call before anybody sends it, so a refused call costs nothing and leaves no transaction. Only the upload of a new wasm comes earlier and has one. One run skipped that try and sent its call, so the network itself refused it and kept the failed transaction.
 
 | Attempt | Answer | Run | File |
 |---|---|---|---|
 | Upgrade the demo contract from another repository | 4010 `RepositoryMismatch` | [51300247837](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51300247837) | [`other-repository`](testnet/other-repository.json) |
 | Release with another workflow file | 4013 `WorkflowMismatch` | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`other-workflow`](testnet/other-workflow.json) |
+| The same, sent without asking a node first | 4013 `WorkflowMismatch`, in the failed transaction [`4ae1db29…`](https://stellar.expert/explorer/testnet/tx/4ae1db297994793253e8e6fe5ff658da8edb6e0aa76bbe1c3894e3872eae4367) | [51396044104](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51396044104) | [`other-workflow-sent`](testnet/other-workflow-sent.json) |
 | Release from another branch | 4015 `RefMismatch` | [51295025844](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295025844) | [`other-branch`](testnet/other-branch.json) |
 | Run a finished release again | 4017 `RerunNotAllowed` | [51295457114, attempt 2](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295457114/attempts/2) | [`rerun`](testnet/rerun.json) |
 | Swap the wasm after the run has signed | 4009 `AudienceMismatch` | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`arena-swapped-wasm`](testnet/arena-swapped-wasm.json) |
