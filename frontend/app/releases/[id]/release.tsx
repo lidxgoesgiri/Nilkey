@@ -120,7 +120,10 @@ export function ReleaseView({ release, recorded }: Props) {
         </section>
         <section>
           <h2 className="nk-heading">Checked again outside the contracts</h2>
-          <p>Nilkey repeated these checks with the transaction and GitHub&apos;s public keys.</p>
+          <p>
+            On the chain, all 21 checks passed before the upgrade. Nilkey repeated the same rules in
+            these five steps, with the transaction and GitHub&apos;s public keys.
+          </p>
           <Proofs checks={release.checks} />
           <a
             className="nk-btn nk-btn2"
