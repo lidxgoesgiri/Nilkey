@@ -8,14 +8,22 @@ GitHub states that a run of one workflow file, in one environment of one reposit
 
 When the rule trusts the [shared workflow](architecture.md#the-shared-workflow), the release also shows where the wasm comes from. That file builds the commit of the run and signs only the result, so nobody can put another wasm in its place.
 
-A build can still go wrong. It runs the code of your dependencies, and an admin of your repository can [send it to another machine](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#defining-runner-labels). Only a second build shows that. In a public repository, our workflows also publish a [GitHub attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) of the wasm. It ties the file to the run that built it, and `stellar contract info build` looks it up. The GitHub CLI also checks which workflow signed it. For version 4 of nilkey-example:
+A build can still go wrong. It runs the code of your dependencies, and an admin of your repository can [send it to another machine](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#defining-runner-labels). So build the commit again on a machine that you trust:
+
+```bash
+npm run rebuild -- e8e07389e3452500146a18330f44196eb41d1918d9deb164d841df15809cc1bd
+```
+
+The command takes the transaction of a release, here of version 5 of nilkey-example. It checks GitHub's signature, builds the commit that the token names in the [same image](architecture.md#the-shared-workflow), and compares the two files. [We got the same one](../evidence/README.md#a-second-build). This tells you nothing about the code in that commit. You still have to read it, with its dependencies.
+
+In a public repository, our workflows also publish a [GitHub attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) of the wasm. It ties the file to the run that built it, and `stellar contract info build` looks it up. The GitHub CLI also checks which workflow signed it. For the same version:
 
 ```bash
 stellar contract fetch --network testnet --out-file contract.wasm \
-  --wasm-hash b13f66a7b296ca48d182fb29ac262ff8a6cafdff4e9122da7b64fb1db3a249ce
+  --wasm-hash 52d9a343a255a0e68e727a9bf4ba8c8103a8c741e06f9007a6979dc3e954a2e9
 gh attestation verify contract.wasm --repo lidxgoesgiri/nilkey-example \
   --signer-workflow lidxgoesgiri/Nilkey/.github/workflows/release.yml \
-  --signer-digest 8d8d57decbbff1360b99d200eeecc1281145c2fb
+  --signer-digest a5492abeafac9f8dd1f2371cda580f067e83b1c5
 ```
 
 ## Who you trust
@@ -30,7 +38,7 @@ You do not have to trust our API. It has no Stellar key, and you can check every
 
 ## Attacks
 
-Each test below is in the `test` files of [`contracts/`](../contracts). The names in the last column without a test are cases of [`testdata/vectors.json`](../testdata/vectors.json). Workflow runs on GitHub also tried [ten attacks on testnet](../evidence/README.md#refusals).
+Each test below is in the `test` files of [`contracts/`](../contracts). The names in the last column without a test are cases of [`testdata/vectors.json`](../testdata/vectors.json). Workflow runs on GitHub also tried [eleven attacks on testnet](../evidence/README.md#refusals).
 
 | Attack | What stops it | Test or case |
 |---|---|---|
@@ -59,7 +67,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 
 **Runs that wait for approval.** A run that waits stays a first attempt. Cancel the ones you do not want.
 
-**The build job.** It runs the code of your dependencies, so it can produce a bad wasm together with the matching hash. Lock your dependencies, and compare the hash with a build of your own before you approve.
+**The build job.** It runs the code of your dependencies, so it can produce a bad wasm together with the matching hash. Compare the hash with a build of your own before you approve. Bad code in a dependency changes that build too, so lock your dependencies and read their updates.
 
 **The owner.**
 

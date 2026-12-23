@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { calls } from '@nilkey/sdk';
+import { calls, SHARED_WORKFLOW } from '@nilkey/sdk';
 import {
   hash,
   inspectAuthEntry,
@@ -15,7 +15,14 @@ import { event } from '../backend/src/testkit/releases.ts';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
 import { account, diagnostic, finished } from '../sdk/src/node-answers.ts';
 import recorded from '../testdata/releases/github.json' with { type: 'json' };
-import { allowedPublications, newestRelease, REGISTRY, sendUnasked } from './testnet.ts';
+import {
+  allowedPublications,
+  atNewestCommit,
+  identityOf,
+  newestRelease,
+  REGISTRY,
+  sendUnasked,
+} from './testnet.ts';
 
 /** The limits of a node that has these ledgers. It looks through 10,000 for each question. */
 const [oldestLedger, latestLedger] = [1_000, 100_000];
@@ -121,4 +128,15 @@ test('lets a workflow publish every wasm, but only under one name and for one ac
   expect(allows('my-contract', demo_account.id, 'another wasm', '1.0.1')).toBe(true);
   expect(allows('another-contract', demo_account.id, 'a wasm', '1.0.0')).toBe(false);
   expect(allows('my-contract', arena_account.id, 'a wasm', '1.0.0')).toBe(false);
+});
+
+test('moves only a rule for the shared workflow to its newest commit', () => {
+  const workflow = {
+    ...{ repository: 'lidxgoesgiri/Nilkey', repository_id: '1', repository_owner_id: '2' },
+    ...{ environment: 'production', file: 'release.yml', ref: 'refs/heads/main' },
+  };
+  const newest = identityOf(workflow, SHARED_WORKFLOW.workflowCommit);
+  expect(atNewestCommit(identityOf(workflow, 'ab'.repeat(20)))).toBe(newest);
+  const own = { ...workflow, repository: 'octo/token' };
+  expect(() => atNewestCommit(identityOf(own))).toThrow(/not trust the shared workflow/);
 });

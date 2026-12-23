@@ -4,6 +4,7 @@
  *
  *   npm run owner -- test             shows that the keys work, and changes nothing
  *   npm run owner -- revoke           removes the rule of a workflow, which can then release nothing
+ *   npm run owner -- update-workflow  makes a rule trust the newest commit of the shared workflow
  *   npm run owner -- allow-publish    lets the workflow of a rule also publish in the Stellar
  *                                     Registry, only as `--name my-contract`
  *   npm run owner -- restore          adds the rule of the arena again, under a new number
@@ -13,12 +14,13 @@
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { keypairSigner, ownerCall, testnetFeePayer } from '@nilkey/sdk';
-import { contract, Keypair, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { keypairSigner, ownerCall, SHARED_WORKFLOW, testnetFeePayer } from '@nilkey/sdk';
+import { Address, contract, Keypair, scValToNative, xdr } from '@stellar/stellar-sdk';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
 import {
   allowedCalls,
   allowedPublications,
+  atNewestCommit,
   DEPLOYMENT,
   node,
   passphrase,
@@ -86,23 +88,48 @@ async function addRule(rule: NewRule): Promise<number> {
   return scValToNative(sent.returnValue).id;
 }
 
+/** The rule of a workflow, which has a contract that checks its tokens and a policy. */
+async function workflowRule() {
+  const found = (await read(account, 'get_context_rule', ruleId)) as {
+    signers: [kind: string, verifier: string, identity?: string][];
+    signer_ids: number[];
+    policies: string[];
+  };
+  const [[[, verifier, identity] = []], [policy]] = [found.signers, found.policies];
+  if (!verifier || !identity || !policy) throw new Error(`Rule ${rule} is not for a workflow`);
+  return { ...found, verifier, identity, policy };
+}
+
 const commands: Record<string, () => Promise<unknown>> = {
   async test() {
     const rule = (await read(account, 'get_context_rule', ruleId)) as { name: string };
     await call('update_context_rule_name', [ruleId, xdr.ScVal.scvString(rule.name)]);
   },
   revoke: () => call('remove_context_rule', [ruleId]),
+  async 'update-workflow'() {
+    const { signers, signer_ids, verifier, identity } = await workflowRule();
+    const newest = atNewestCommit(identity);
+    const identities = signers.map(([, , other]) => other);
+    // With two signers a rule needs both, so nothing can be released between these calls.
+    if (!identities.includes(newest)) {
+      const parts = [
+        new Address(verifier).toScVal(),
+        xdr.ScVal.scvBytes(Buffer.from(newest, 'hex')),
+      ];
+      const signer = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('External'), ...parts]);
+      await call('add_signer', [ruleId, signer]);
+    }
+    const isOld = (other?: string) => other !== newest && other?.startsWith(newest.slice(0, -40));
+    for (const id of signer_ids.filter((_, index) => isOld(identities[index]))) {
+      await call('remove_signer', [ruleId, xdr.ScVal.scvU32(id)]);
+    }
+    const { workflowPath, workflowCommit } = SHARED_WORKFLOW;
+    console.log(`Rule ${rule} now trusts ${workflowPath}@${workflowCommit}`);
+  },
   async 'allow-publish'() {
     const { name } = values;
     if (!name) throw new Error('Add the name in the Registry, such as --name my-contract');
-    const found = (await read(account, 'get_context_rule', ruleId)) as {
-      signers: [kind: string, verifier: string, identity: string][];
-      policies: string[];
-    };
-    const [[signer], [policy]] = [found.signers, found.policies];
-    if (signer?.[0] !== 'External' || !policy)
-      throw new Error(`Rule ${rule} is not for a workflow`);
-    const [, verifier, identity] = signer;
+    const { verifier, identity, policy } = await workflowRule();
     const allowed = allowedPublications(name, account);
     const target = REGISTRY;
     const id = await addRule({ name: 'publish', verifier, identity, target, policy, allowed });

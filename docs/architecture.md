@@ -15,7 +15,7 @@ Nilkey puts a release account between a workflow and your contract. The account 
 | Shared workflow | [`release.yml`](../.github/workflows/release.yml) | Builds and releases a contract for any repository that calls it |
 | API | [`backend`](../backend) | Lists releases, replays attacks, starts the demo workflow, plans an installation |
 | Website | [`frontend`](../frontend) | Runs the attacks, shows releases and plans an installation, all through the API |
-| Scripts | [`scripts`](../scripts) | Deployment, demo, end-to-end test, new signing keys |
+| Scripts | [`scripts`](../scripts) | Deployment, demo, second build, end-to-end test, new signing keys |
 | Evidence | [`evidence`](../evidence/README.md) | What workflow runs did on testnet, and what the contracts refused |
 
 Everybody on a network shares one verifier and one policy. Each project deploys its own release account. None of the three can be upgraded, and the verifier and the policy have no admin.
@@ -52,9 +52,11 @@ A rule trusts one workflow file. A plan offers two kinds:
 |---|---|---|
 | The rule pins | The file at one commit | The name of the file and its branch |
 | Your repository has | 15 lines that call it | All the steps, for you to change |
-| A changed file | Gets `WorkflowCommitMismatch` until the owner adds a rule for it | Releases, once it is on the branch |
+| A changed file | Gets `WorkflowCommitMismatch` until the owner [updates the rule](install.md#later) | Releases, once it is on the branch |
 
 With `release.yml`, a release also shows that the wasm was [built from the commit](security.md#what-a-release-proves) that the token names. Its jobs run in your repository and wait for your reviewers. GitHub's token names both sides: your repository, branch and commit, and the file and commit of the workflow that you call. Another job of your repository gets [`WorkflowMismatch`](../evidence/README.md#refusals), also in the same environment.
+
+The build runs in the [image of the Stellar CLI](https://hub.docker.com/r/stellar/stellar-cli) with a fixed digest, so its compiler never changes. It writes the image, the options and the hash of the source into the wasm, in the format of [SEP-58](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0058.md). With that, everyone can [build it again](security.md#what-a-release-proves).
 
 ## New signing keys
 
