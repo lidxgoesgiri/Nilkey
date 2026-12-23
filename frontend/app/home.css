@@ -1,0 +1,458 @@
+/* The landing page without motion. It is complete: home-motion.css only adds the scenes. */
+:where(.home) {
+  .sec {
+    padding-block: 96px;
+  }
+  .acts {
+    display: grid;
+    gap: 12px;
+  }
+  @media (min-width: 640px) {
+    .acts {
+      display: flex;
+      flex-wrap: wrap;
+    }
+  }
+  @media (min-width: 900px) {
+    .sec {
+      padding-block: 128px;
+    }
+  }
+  /* 1. Hero. Everything ends above 700 px on a 1440 px screen, so the padding follows the height. */
+  .hero {
+    padding-block: clamp(20px, 4.5svh, 48px) 48px;
+  }
+  .hero .grid {
+    display: grid;
+    gap: 32px;
+    margin-top: clamp(20px, 4.5svh, 40px);
+  }
+  .hero .say {
+    display: grid;
+    gap: 24px;
+    align-content: start;
+  }
+  .hero .say > div {
+    display: grid;
+    gap: 24px;
+  }
+  .panel {
+    display: grid;
+    gap: 12px;
+  }
+  .panel .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 24px;
+    min-height: 26px;
+  }
+  .panel .nk-data {
+    color: var(--fg);
+  }
+  .state {
+    display: grid;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .state > span {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .state .was {
+    opacity: 0;
+    font-weight: 500;
+    color: var(--fg2);
+  }
+  @media (min-width: 900px) {
+    .hero .grid {
+      grid-template-columns: 5fr 7fr;
+      gap: 24px;
+    }
+    .hero .say {
+      align-content: space-between;
+    }
+    .state .was {
+      justify-content: flex-end;
+    }
+  }
+  @media (min-width: 1248px) {
+    .hero .grid {
+      grid-template-columns: 486px 690px;
+    }
+  }
+  /* 2. Problem */
+  .problem .nk-wrap {
+    display: grid;
+    gap: 24px;
+  }
+  .problem h2 {
+    max-width: 16.5em;
+  }
+  .problem small {
+    text-wrap: pretty;
+  }
+  /* Eight rows of 11 keys, two rows side by side from 900 px */
+  .keys {
+    display: grid;
+    gap: 14px 0;
+    margin-block: 24px 8px;
+  }
+  .keys span {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    overflow: clip;
+  }
+  .keys i {
+    aspect-ratio: 44 / 20;
+    width: 80%;
+    max-width: 44px;
+    background:
+      url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 20" fill="%237c869a"><path fill-rule="evenodd" d="M9 1a8 8 0 1 1 0 16A8 8 0 0 1 9 1Zm0 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="M16 7h26v12h-4v-8h-4v5h-4v-5H16Z"/></svg>')
+      0 0 / 100% 100% no-repeat;
+  }
+  .keys .is-ours {
+    background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 20" fill="%230b0d12"><path fill-rule="evenodd" d="M9 1a8 8 0 1 1 0 16A8 8 0 0 1 9 1Zm0 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="M16 7h26v12h-4v-8h-4v5h-4v-5H16Z"/></svg>');
+  }
+  @media (min-width: 900px) {
+    .keys {
+      grid-template-columns: 1fr 1fr;
+      gap: 20px 0;
+      margin-block: 40px 16px;
+    }
+  }
+  /* 3. Token becomes approval: the claims on one side, the finished ticket on the other. */
+  .split {
+    display: grid;
+    background: var(--nk-blue);
+  }
+  .split .raw {
+    display: none;
+  }
+  .split .part {
+    white-space: nowrap;
+  }
+  .split > div {
+    padding: 64px 20px;
+    min-width: 0;
+  }
+  .split .nk-lead {
+    margin: 20px 0 48px;
+  }
+  .split h3 {
+    margin-bottom: 12px;
+    color: var(--fg2);
+  }
+  .split tr:not(.is-used) > * {
+    color: var(--fg2);
+  }
+  .split .is-used td {
+    font-weight: 600;
+  }
+  .split td.go {
+    width: 28px;
+    color: var(--mark);
+  }
+  @media (min-width: 640px) {
+    .split .nw {
+      white-space: nowrap;
+    }
+    .split .nw wbr {
+      display: none;
+    }
+  }
+  @media (max-width: 639.98px) {
+    .split th {
+      width: 124px;
+      padding-right: 8px;
+    }
+    /* The ticket is below, not beside: no arrow */
+    .split td.go {
+      display: none;
+    }
+  }
+  @media (min-width: 900px) {
+    .split {
+      grid-template: auto auto / 1fr 1fr;
+      --edge: max(24px, (100vw - 1200px) / 2);
+    }
+    .split > div {
+      grid-row: 1 / 3;
+      display: grid;
+      grid-template-rows: subgrid;
+      padding: 128px 48px 128px var(--edge);
+    }
+    .split > .side {
+      padding: 128px var(--edge) 128px 48px;
+    }
+    .split .side > div {
+      grid-row: 2;
+    }
+    .split th {
+      width: 164px;
+    }
+  }
+  /* 4. The 21 checks: two finished blocks. */
+  .run {
+    padding-block: 96px;
+  }
+  .scene {
+    display: grid;
+    gap: 40px;
+  }
+  .run .block {
+    display: grid;
+    gap: 16px;
+  }
+  .run .end {
+    display: grid;
+    gap: 6px;
+  }
+  .run .ln {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 24px;
+    min-height: 26px;
+  }
+  .run .code {
+    font-weight: 600;
+  }
+  .run .state .was {
+    justify-content: flex-start;
+  }
+  .run .nk-checks {
+    align-self: start;
+  }
+  .run .w {
+    display: none;
+  }
+  .run .try.in {
+    display: none;
+  }
+  .run .try.after {
+    margin-top: 32px;
+  }
+  @media (min-width: 900px) {
+    .run {
+      padding-block: 128px;
+    }
+    .scene {
+      gap: 72px;
+    }
+    .run .block {
+      grid-template: "t t" auto "s s" auto "k c" auto "e c" 1fr / minmax(0, 880px) 280px;
+      justify-content: space-between;
+      gap: 0 40px;
+    }
+    .run .block > .hd {
+      grid-area: t;
+    }
+    .run .block > .sub {
+      grid-area: s;
+      margin: 4px 0 16px;
+    }
+    .run .tk {
+      grid-area: k;
+    }
+    .run .end {
+      grid-area: e;
+      margin-top: 16px;
+    }
+    .run .cl {
+      grid-area: c;
+    }
+  }
+  @media (max-width: 639.98px) {
+    .run .nk-checks {
+      margin-top: 8px;
+    }
+  }
+  /* 5. Rule. The dashed place is exactly as big as its chip. */
+  .rule {
+    overflow: clip;
+  }
+  .spot {
+    position: relative;
+    z-index: 1; /* a value on its way passes over the words, not behind them */
+    display: inline-grid;
+  }
+  .spot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px dashed var(--nk-line-strong);
+    border-radius: 4px;
+  }
+  .spot .nk-chip {
+    position: relative;
+  }
+  .rule .nk-wrap,
+  .limits .nk-wrap {
+    display: grid;
+    gap: 40px;
+  }
+  .rule .three {
+    display: grid;
+    gap: 40px;
+  }
+  @media (min-width: 900px) {
+    .rule .nk-wrap,
+    .limits .nk-wrap {
+      grid-template-columns: 4fr 8fr;
+      gap: 24px;
+    }
+    .rule h2,
+    .limits h2 {
+      position: sticky;
+      top: 116px;
+      align-self: start;
+    }
+    .rule .three {
+      gap: 64px;
+    }
+  }
+  /* 6. Four steps */
+  .steps .cards {
+    display: grid;
+    gap: 24px;
+    margin: 48px 0 40px;
+  }
+  .card {
+    display: grid;
+    gap: 32px;
+    align-content: space-between;
+    min-height: 340px;
+    padding: 28px 24px;
+  }
+  .card .txt {
+    display: grid;
+    gap: 12px;
+  }
+  .card.nk-f-blue {
+    --hole: #fff;
+  }
+  @media (min-width: 900px) {
+    .card {
+      grid-template-columns: 4fr 8fr;
+      gap: 24px;
+      align-items: end;
+      align-content: end;
+      min-height: 440px;
+      padding: 48px;
+    }
+    .nk-digit {
+      --p: 72px;
+    }
+    .card .txt {
+      max-width: 640px;
+    }
+  }
+  /* 7. Numbers */
+  .numbers ul {
+    display: grid;
+    gap: 32px 24px;
+    margin: 48px 0 32px;
+  }
+  .numbers li p {
+    text-wrap: balance;
+  }
+  .numbers li {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+    padding-top: 20px;
+    border-top: 1px solid var(--fg);
+  }
+  .numbers .n {
+    display: inline-block;
+    min-width: calc(var(--len) * 1ch); /* the unit stays where it is while the number grows */
+  }
+  /* What the number counts. 21 places fill the column, so 9 is visibly fewer. */
+  .mark {
+    position: relative;
+    container-type: inline-size;
+    --p: calc(100cqi / 21);
+    --r: calc(var(--p) * 0.36);
+    --x0: var(--r);
+    --y0: var(--r);
+  }
+  .mark::before {
+    content: "";
+    display: block;
+    height: calc(100cqi / 21 * 0.72);
+  }
+  .mark .nk-hole::before {
+    background: var(--nk-muted);
+  }
+  .mark .nk-hole.is-refused::after {
+    border-width: 2px;
+  }
+  .mark > b {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 3px;
+  }
+  .mark > b i {
+    background: linear-gradient(var(--nk-line) 0 0);
+    display: grid;
+  }
+  .mark > b i::after {
+    content: "";
+    background: var(--nk-blue);
+    transform-origin: 0 0;
+    scale: var(--to, 1) 1;
+  }
+  @media (min-width: 640px) {
+    .numbers ul {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (min-width: 1100px) {
+    .numbers ul {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+  /* 8. Limits */
+  .limits li {
+    padding: 24px 0;
+    border-top: 1px solid var(--nk-line-strong);
+  }
+  .limits li:last-child {
+    border-bottom: 1px solid var(--nk-line-strong);
+  }
+  /* 9. Close: the paper is gone, and the key with it. */
+  .close .nk-wrap {
+    display: grid;
+    gap: 40px;
+  }
+  .close .nk-sheet {
+    opacity: 0;
+  }
+  @media (min-width: 900px) {
+    .close .row {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 880px);
+      justify-content: space-between;
+      gap: 40px;
+      align-items: end;
+    }
+    .close .acts {
+      display: grid;
+      justify-items: start;
+    }
+  }
+  @media (max-width: 899.98px) {
+    .close .row {
+      display: grid;
+      gap: 40px;
+    }
+  }
+}

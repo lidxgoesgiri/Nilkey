@@ -63,9 +63,20 @@ curl http://localhost:3000/api/v1/releases
 
 It reads the releases from testnet and keeps them in a database inside the process. The list is empty until the first release of the [contracts below](#see-it-on-the-network).
 
+### Website
+
+```bash
+cd frontend
+npm ci
+npm run build
+npm start
+```
+
+Open http://localhost:3001. Run an attack and see at which check the contract stops, look at a recorded release, or make a plan for your own contract. The website asks the API at nilkey-api.vercel.app, so nothing else has to run.
+
 ### Environment variables
 
-All of them are optional. [`.env.example`](.env.example) has the same list.
+All of them are optional. [`.env.example`](.env.example) has the same list. The website has two of its own in [`frontend/.env.example`](frontend/.env.example).
 
 | Variable | What it adds |
 |---|---|
@@ -81,6 +92,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list.
 | `npm run demo` | Runs the attacks and checks one release again |
 | `npm run dev` | Starts the API |
 | `npm test` | Tests the SDK, the action, the API and the workflows |
+| `npm test` in `frontend/` | Builds the website and tests it in Chrome, which has to be installed |
 | `npm run verify:deployment` | Compares testnet with [`contracts/deployments/testnet.json`](contracts/deployments/testnet.json) |
 | `cargo test` in `contracts/` | Tests the contracts. Run `stellar contract build` first. |
 
@@ -133,6 +145,7 @@ Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `
 | New signing keys | Changed on testnet with keys that we made for the test. No token of GitHub has done it yet. |
 | Installation | The plan for this repository gives the identity that is on testnet. No other repository has followed a plan yet. |
 | API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/attacks). It has no database and no GitHub token yet, so the lists of releases and the live releases answer 503 there. `npm run dev` lists the releases. |
+| Website | Not online yet. The attacks and the plans come from the API when you ask for them. The release that it shows is a recording, and says so. |
 
 Only the tests use made-up data.
 
@@ -159,6 +172,8 @@ Rent comes on top and changes with the network. A release pays for the rules, th
 - [FreeCodeFund](https://docs.freecodefund.xyz/concepts/oidc) (Apache-2.0) checks GitHub tokens on EVM chains to link a repository to its maintainer.
 
 In these projects a token proves a fact to a contract. In Nilkey the token is the signature of a Stellar account and approves one exact call. We copied no code from Knos or FreeCodeFund.
+
+The design of the website is based on templates by [8B](https://8b.com) (MIT). [`THIRD_PARTY.md`](frontend/THIRD_PARTY.md) also names the icons and the fonts.
 
 ## License
 

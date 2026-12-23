@@ -1,0 +1,1 @@
+Upgrade your contract without a stored key. An approval for one exact call, which passed all 21 checks.

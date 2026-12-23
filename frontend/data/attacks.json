@@ -1,0 +1,515 @@
+[
+  {
+    "id": "forged-signature",
+    "title": "Forged signature",
+    "description": "The token of a real release, with one bit of the signature changed.",
+    "token_source": "derived",
+    "origin_run_url": "https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575",
+    "expected": {
+      "code": 4007,
+      "name": "SignatureInvalid"
+    },
+    "input": {
+      "hash": "484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+      "token": {
+        "header": {
+          "alg": "RS256",
+          "kid": "38826b17-6a30-5f9b-b169-8beb8202f723",
+          "typ": "JWT",
+          "x5t": "ykNaY4qM_ta4k2TgZOCEYLkcYlA"
+        },
+        "claims": {
+          "actor": "lidxgoesgiri",
+          "actor_id": "232769137",
+          "aud": "nilkey:release:v1:484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+          "base_ref": "",
+          "check_run_id": "157456362029",
+          "environment": "testnet-release",
+          "environment_node_id": "EN_kwDOWc2R488AAAAHYMEOWg",
+          "event_name": "push",
+          "exp": 1797925313,
+          "head_ref": "",
+          "iat": 1797925013,
+          "iss": "https://token.actions.githubusercontent.com",
+          "job_workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "job_workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "jti": "098f6b64-a1d5-451f-8dc8-39c7d4472469",
+          "nbf": 1797924713,
+          "ref": "refs/heads/chore/release-trial",
+          "ref_protected": "false",
+          "ref_type": "branch",
+          "repository": "lidxgoesgiri/Nilkey",
+          "repository_id": "1506644451",
+          "repository_owner": "lidxgoesgiri",
+          "repository_owner_id": "232769137",
+          "repository_visibility": "private",
+          "run_attempt": "1",
+          "run_id": "51001629575",
+          "run_number": "1",
+          "runner_environment": "github-hosted",
+          "sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "sub": "repo:lidxgoesgiri@232769137/Nilkey@1506644451:environment:testnet-release",
+          "workflow": "release-trial",
+          "workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2"
+        }
+      }
+    }
+  },
+  {
+    "id": "edited-claims",
+    "title": "Edited token",
+    "description": "The token of a real release, edited to name another repository.",
+    "token_source": "derived",
+    "origin_run_url": "https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575",
+    "expected": {
+      "code": 4007,
+      "name": "SignatureInvalid"
+    },
+    "input": {
+      "hash": "484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+      "token": {
+        "header": {
+          "alg": "RS256",
+          "kid": "38826b17-6a30-5f9b-b169-8beb8202f723",
+          "typ": "JWT",
+          "x5t": "ykNaY4qM_ta4k2TgZOCEYLkcYlA"
+        },
+        "claims": {
+          "actor": "lidxgoesgiri",
+          "actor_id": "232769137",
+          "aud": "nilkey:release:v1:484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+          "base_ref": "",
+          "check_run_id": "157456362029",
+          "environment": "testnet-release",
+          "environment_node_id": "EN_kwDOWc2R488AAAAHYMEOWg",
+          "event_name": "push",
+          "exp": 1797925313,
+          "head_ref": "",
+          "iat": 1797925013,
+          "iss": "https://token.actions.githubusercontent.com",
+          "job_workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "job_workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "jti": "098f6b64-a1d5-451f-8dc8-39c7d4472469",
+          "nbf": 1797924713,
+          "ref": "refs/heads/chore/release-trial",
+          "ref_protected": "false",
+          "ref_type": "branch",
+          "repository": "lidxgoesgiri/Nilkey",
+          "repository_id": "1",
+          "repository_owner": "lidxgoesgiri",
+          "repository_owner_id": "232769137",
+          "repository_visibility": "private",
+          "run_attempt": "1",
+          "run_id": "51001629575",
+          "run_number": "1",
+          "runner_environment": "github-hosted",
+          "sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "sub": "repo:lidxgoesgiri@232769137/Nilkey@1506644451:environment:testnet-release",
+          "workflow": "release-trial",
+          "workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2"
+        }
+      }
+    }
+  },
+  {
+    "id": "borrowed-key-id",
+    "title": "Borrowed key name",
+    "description": "A token signed with the attacker's own key, which claims to be GitHub's key.",
+    "token_source": "derived",
+    "origin_run_url": "https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575",
+    "expected": {
+      "code": 4007,
+      "name": "SignatureInvalid"
+    },
+    "input": {
+      "hash": "484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+      "token": {
+        "header": {
+          "alg": "RS256",
+          "kid": "38826b17-6a30-5f9b-b169-8beb8202f723",
+          "typ": "JWT",
+          "x5t": "ykNaY4qM_ta4k2TgZOCEYLkcYlA"
+        },
+        "claims": {
+          "actor": "lidxgoesgiri",
+          "actor_id": "232769137",
+          "aud": "nilkey:release:v1:484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+          "base_ref": "",
+          "check_run_id": "157456362029",
+          "environment": "testnet-release",
+          "environment_node_id": "EN_kwDOWc2R488AAAAHYMEOWg",
+          "event_name": "push",
+          "exp": 1797925313,
+          "head_ref": "",
+          "iat": 1797925013,
+          "iss": "https://token.actions.githubusercontent.com",
+          "job_workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "job_workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "jti": "098f6b64-a1d5-451f-8dc8-39c7d4472469",
+          "nbf": 1797924713,
+          "ref": "refs/heads/chore/release-trial",
+          "ref_protected": "false",
+          "ref_type": "branch",
+          "repository": "lidxgoesgiri/Nilkey",
+          "repository_id": "1506644451",
+          "repository_owner": "lidxgoesgiri",
+          "repository_owner_id": "232769137",
+          "repository_visibility": "private",
+          "run_attempt": "1",
+          "run_id": "51001629575",
+          "run_number": "1",
+          "runner_environment": "github-hosted",
+          "sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "sub": "repo:lidxgoesgiri@232769137/Nilkey@1506644451:environment:testnet-release",
+          "workflow": "release-trial",
+          "workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2"
+        }
+      }
+    }
+  },
+  {
+    "id": "unknown-key",
+    "title": "Unknown key",
+    "description": "A token signed with the attacker's own key, under its own name.",
+    "token_source": "derived",
+    "origin_run_url": "https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575",
+    "expected": {
+      "code": 4006,
+      "name": "UnknownKey"
+    },
+    "input": {
+      "hash": "484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+      "token": {
+        "header": {
+          "alg": "RS256",
+          "kid": "attacker",
+          "typ": "JWT",
+          "x5t": "ykNaY4qM_ta4k2TgZOCEYLkcYlA"
+        },
+        "claims": {
+          "actor": "lidxgoesgiri",
+          "actor_id": "232769137",
+          "aud": "nilkey:release:v1:484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+          "base_ref": "",
+          "check_run_id": "157456362029",
+          "environment": "testnet-release",
+          "environment_node_id": "EN_kwDOWc2R488AAAAHYMEOWg",
+          "event_name": "push",
+          "exp": 1797925313,
+          "head_ref": "",
+          "iat": 1797925013,
+          "iss": "https://token.actions.githubusercontent.com",
+          "job_workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "job_workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "jti": "098f6b64-a1d5-451f-8dc8-39c7d4472469",
+          "nbf": 1797924713,
+          "ref": "refs/heads/chore/release-trial",
+          "ref_protected": "false",
+          "ref_type": "branch",
+          "repository": "lidxgoesgiri/Nilkey",
+          "repository_id": "1506644451",
+          "repository_owner": "lidxgoesgiri",
+          "repository_owner_id": "232769137",
+          "repository_visibility": "private",
+          "run_attempt": "1",
+          "run_id": "51001629575",
+          "run_number": "1",
+          "runner_environment": "github-hosted",
+          "sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "sub": "repo:lidxgoesgiri@232769137/Nilkey@1506644451:environment:testnet-release",
+          "workflow": "release-trial",
+          "workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2"
+        }
+      }
+    }
+  },
+  {
+    "id": "alg-none",
+    "title": "No signature required",
+    "description": "The token of a real release, edited to say that nobody has to sign it.",
+    "token_source": "derived",
+    "origin_run_url": "https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575",
+    "expected": {
+      "code": 4005,
+      "name": "UnsupportedAlgorithm"
+    },
+    "input": {
+      "hash": "484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+      "token": {
+        "header": {
+          "alg": "none",
+          "kid": "38826b17-6a30-5f9b-b169-8beb8202f723",
+          "typ": "JWT",
+          "x5t": "ykNaY4qM_ta4k2TgZOCEYLkcYlA"
+        },
+        "claims": {
+          "actor": "lidxgoesgiri",
+          "actor_id": "232769137",
+          "aud": "nilkey:release:v1:484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+          "base_ref": "",
+          "check_run_id": "157456362029",
+          "environment": "testnet-release",
+          "environment_node_id": "EN_kwDOWc2R488AAAAHYMEOWg",
+          "event_name": "push",
+          "exp": 1797925313,
+          "head_ref": "",
+          "iat": 1797925013,
+          "iss": "https://token.actions.githubusercontent.com",
+          "job_workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "job_workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "jti": "098f6b64-a1d5-451f-8dc8-39c7d4472469",
+          "nbf": 1797924713,
+          "ref": "refs/heads/chore/release-trial",
+          "ref_protected": "false",
+          "ref_type": "branch",
+          "repository": "lidxgoesgiri/Nilkey",
+          "repository_id": "1506644451",
+          "repository_owner": "lidxgoesgiri",
+          "repository_owner_id": "232769137",
+          "repository_visibility": "private",
+          "run_attempt": "1",
+          "run_id": "51001629575",
+          "run_number": "1",
+          "runner_environment": "github-hosted",
+          "sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "sub": "repo:lidxgoesgiri@232769137/Nilkey@1506644451:environment:testnet-release",
+          "workflow": "release-trial",
+          "workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2"
+        }
+      }
+    }
+  },
+  {
+    "id": "other-environment",
+    "title": "Another environment",
+    "description": "A token GitHub issued to this repository, for a job outside the environment.",
+    "token_source": "github",
+    "origin_run_url": "https://github.com/lidxgoesgiri/Nilkey/actions/runs/50986491419",
+    "expected": {
+      "code": 4012,
+      "name": "EnvironmentMismatch"
+    },
+    "input": {
+      "hash": "91f3c380ffde8750c67ba7e27d85745ac17c74bbdf6d4659fbc5d68b6eb7cf8a",
+      "token": {
+        "header": {
+          "alg": "RS256",
+          "kid": "38826b17-6a30-5f9b-b169-8beb8202f723",
+          "typ": "JWT",
+          "x5t": "ykNaY4qM_ta4k2TgZOCEYLkcYlA"
+        },
+        "claims": {
+          "actor": "lidxgoesgiri",
+          "actor_id": "232769137",
+          "aud": "nilkey:release:v1:91f3c380ffde8750c67ba7e27d85745ac17c74bbdf6d4659fbc5d68b6eb7cf8a",
+          "base_ref": "",
+          "check_run_id": "157406615075",
+          "environment": "Probe-Case",
+          "environment_node_id": "EN_kwDOWc2R488AAAAHYMeLOA",
+          "event_name": "push",
+          "exp": 1797919683,
+          "head_ref": "",
+          "iat": 1797919383,
+          "iss": "https://token.actions.githubusercontent.com",
+          "job_workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/oidc-probe.yml@refs/heads/chore/oidc-probe",
+          "job_workflow_sha": "57f7c4cc58bae63d1c106b3de5367d6dbc818c2d",
+          "jti": "9723d668-4975-4aba-98cb-ba48ba1a468e",
+          "nbf": 1797919083,
+          "ref": "refs/heads/chore/oidc-probe",
+          "ref_protected": "false",
+          "ref_type": "branch",
+          "repository": "lidxgoesgiri/Nilkey",
+          "repository_id": "1506644451",
+          "repository_owner": "lidxgoesgiri",
+          "repository_owner_id": "232769137",
+          "repository_visibility": "private",
+          "run_attempt": "1",
+          "run_id": "50986491419",
+          "run_number": "1",
+          "runner_environment": "github-hosted",
+          "sha": "57f7c4cc58bae63d1c106b3de5367d6dbc818c2d",
+          "sub": "repo:lidxgoesgiri@232769137/Nilkey@1506644451:environment:Probe-Case",
+          "workflow": "oidc-probe",
+          "workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/oidc-probe.yml@refs/heads/chore/oidc-probe",
+          "workflow_sha": "57f7c4cc58bae63d1c106b3de5367d6dbc818c2d"
+        }
+      }
+    }
+  },
+  {
+    "id": "other-workflow",
+    "title": "Another workflow",
+    "description": "A token GitHub issued in the right environment, but to another workflow file.",
+    "token_source": "github",
+    "origin_run_url": "https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575",
+    "expected": {
+      "code": 4013,
+      "name": "WorkflowMismatch"
+    },
+    "input": {
+      "hash": "484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+      "token": {
+        "header": {
+          "alg": "RS256",
+          "kid": "38826b17-6a30-5f9b-b169-8beb8202f723",
+          "typ": "JWT",
+          "x5t": "ykNaY4qM_ta4k2TgZOCEYLkcYlA"
+        },
+        "claims": {
+          "actor": "lidxgoesgiri",
+          "actor_id": "232769137",
+          "aud": "nilkey:release:v1:484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+          "base_ref": "",
+          "check_run_id": "157456362029",
+          "environment": "testnet-release",
+          "environment_node_id": "EN_kwDOWc2R488AAAAHYMEOWg",
+          "event_name": "push",
+          "exp": 1797925313,
+          "head_ref": "",
+          "iat": 1797925013,
+          "iss": "https://token.actions.githubusercontent.com",
+          "job_workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "job_workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "jti": "098f6b64-a1d5-451f-8dc8-39c7d4472469",
+          "nbf": 1797924713,
+          "ref": "refs/heads/chore/release-trial",
+          "ref_protected": "false",
+          "ref_type": "branch",
+          "repository": "lidxgoesgiri/Nilkey",
+          "repository_id": "1506644451",
+          "repository_owner": "lidxgoesgiri",
+          "repository_owner_id": "232769137",
+          "repository_visibility": "private",
+          "run_attempt": "1",
+          "run_id": "51001629575",
+          "run_number": "1",
+          "runner_environment": "github-hosted",
+          "sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "sub": "repo:lidxgoesgiri@232769137/Nilkey@1506644451:environment:testnet-release",
+          "workflow": "release-trial",
+          "workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2"
+        }
+      }
+    }
+  },
+  {
+    "id": "retarget",
+    "title": "Approval for another call",
+    "description": "The token of a real release, used to approve a different call.",
+    "token_source": "github",
+    "origin_run_url": "https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575",
+    "expected": {
+      "code": 4009,
+      "name": "AudienceMismatch"
+    },
+    "input": {
+      "hash": "0101010101010101010101010101010101010101010101010101010101010101",
+      "token": {
+        "header": {
+          "alg": "RS256",
+          "kid": "38826b17-6a30-5f9b-b169-8beb8202f723",
+          "typ": "JWT",
+          "x5t": "ykNaY4qM_ta4k2TgZOCEYLkcYlA"
+        },
+        "claims": {
+          "actor": "lidxgoesgiri",
+          "actor_id": "232769137",
+          "aud": "nilkey:release:v1:484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+          "base_ref": "",
+          "check_run_id": "157456362029",
+          "environment": "testnet-release",
+          "environment_node_id": "EN_kwDOWc2R488AAAAHYMEOWg",
+          "event_name": "push",
+          "exp": 1797925313,
+          "head_ref": "",
+          "iat": 1797925013,
+          "iss": "https://token.actions.githubusercontent.com",
+          "job_workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "job_workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "jti": "098f6b64-a1d5-451f-8dc8-39c7d4472469",
+          "nbf": 1797924713,
+          "ref": "refs/heads/chore/release-trial",
+          "ref_protected": "false",
+          "ref_type": "branch",
+          "repository": "lidxgoesgiri/Nilkey",
+          "repository_id": "1506644451",
+          "repository_owner": "lidxgoesgiri",
+          "repository_owner_id": "232769137",
+          "repository_visibility": "private",
+          "run_attempt": "1",
+          "run_id": "51001629575",
+          "run_number": "1",
+          "runner_environment": "github-hosted",
+          "sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "sub": "repo:lidxgoesgiri@232769137/Nilkey@1506644451:environment:testnet-release",
+          "workflow": "release-trial",
+          "workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2"
+        }
+      }
+    }
+  },
+  {
+    "id": "replay",
+    "title": "Replay",
+    "description": "The token of a real release, used for the same call once more.",
+    "token_source": "github",
+    "origin_run_url": "https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575",
+    "expected": {
+      "code": 4020,
+      "name": "TokenExpired"
+    },
+    "input": {
+      "hash": "484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+      "token": {
+        "header": {
+          "alg": "RS256",
+          "kid": "38826b17-6a30-5f9b-b169-8beb8202f723",
+          "typ": "JWT",
+          "x5t": "ykNaY4qM_ta4k2TgZOCEYLkcYlA"
+        },
+        "claims": {
+          "actor": "lidxgoesgiri",
+          "actor_id": "232769137",
+          "aud": "nilkey:release:v1:484a5b607f26c8198b7182e4c326af487fc7920a976fdd93ceed5d4cb786d53b",
+          "base_ref": "",
+          "check_run_id": "157456362029",
+          "environment": "testnet-release",
+          "environment_node_id": "EN_kwDOWc2R488AAAAHYMEOWg",
+          "event_name": "push",
+          "exp": 1797925313,
+          "head_ref": "",
+          "iat": 1797925013,
+          "iss": "https://token.actions.githubusercontent.com",
+          "job_workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "job_workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "jti": "098f6b64-a1d5-451f-8dc8-39c7d4472469",
+          "nbf": 1797924713,
+          "ref": "refs/heads/chore/release-trial",
+          "ref_protected": "false",
+          "ref_type": "branch",
+          "repository": "lidxgoesgiri/Nilkey",
+          "repository_id": "1506644451",
+          "repository_owner": "lidxgoesgiri",
+          "repository_owner_id": "232769137",
+          "repository_visibility": "private",
+          "run_attempt": "1",
+          "run_id": "51001629575",
+          "run_number": "1",
+          "runner_environment": "github-hosted",
+          "sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2",
+          "sub": "repo:lidxgoesgiri@232769137/Nilkey@1506644451:environment:testnet-release",
+          "workflow": "release-trial",
+          "workflow_ref": "lidxgoesgiri/Nilkey/.github/workflows/release-trial.yml@refs/heads/chore/release-trial",
+          "workflow_sha": "a2aabaa970b80564f52d8ad0204e11076bea12f2"
+        }
+      }
+    }
+  }
+]

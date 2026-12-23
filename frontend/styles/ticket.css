@@ -1,0 +1,182 @@
+/* The ticket: four facts and 21 holes that form a key. Every length comes from the width of the ticket itself. */
+.nk-ticket {
+  --pad: 3.5cqi;
+  --cut: 5cqi;
+  --p: 5.2cqi;
+  --x0: 40cqi;
+  --y0: 8.4cqi;
+  --r: calc(var(--p) * 0.36);
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  color: var(--nk-ink);
+  --ring: var(--nk-blue);
+}
+.nk-sheet {
+  position: absolute;
+  inset: 0;
+}
+.nk-paper {
+  position: absolute;
+  inset: 0;
+  background: var(--nk-paper);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+}
+.nk-edge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.nk-edge path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-dasharray: 1;
+} /* no non-scaling-stroke: Chrome then measures the dash in screen pixels */
+.nk-edge-m {
+  display: none;
+}
+.nk-ticket dl {
+  position: absolute;
+  left: var(--pad);
+  top: var(--pad);
+  max-width: calc(var(--x0) - var(--r) - var(--pad) - 6px); /* up to the key */
+  height: calc(100% - 2 * var(--pad));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.nk-ticket dt {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--nk-muted);
+}
+.nk-ticket dd {
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 400 0.8125rem / 1.45 var(--nk-mono);
+  font-stretch: 75%;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+}
+.nk-ticket .is-wrong dd {
+  border-color: var(--nk-refused);
+}
+.nk-ticket.is-xl dd {
+  font-size: 1rem;
+}
+@container (max-width: 639.98px) {
+  .nk-ticket.is-xl dd {
+    font-size: 0.8125rem;
+  }
+} /* at 532 px the 16 px text would touch the key */
+.nk-hole {
+  position: absolute;
+  left: calc(var(--x0) + (var(--c) - 1) * var(--p) - var(--r));
+  top: calc(var(--y0) + (var(--l) - 1) * var(--p) - var(--r));
+  width: calc(2 * var(--r));
+  height: calc(2 * var(--r));
+}
+.nk-hole::before,
+.nk-hole::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.nk-hole::before {
+  inset: 36%;
+  background: var(--nk-ink);
+  opacity: 0.5;
+}
+.nk-hole::after {
+  background: var(--hole, var(--nk-blue));
+  opacity: 0;
+  scale: 0.28;
+}
+.nk-hole.is-passed::after {
+  opacity: 1;
+  scale: 1;
+}
+.nk-hole.is-refused::before {
+  opacity: 0;
+}
+.nk-hole.is-refused::after {
+  background: none;
+  border: max(2.5px, 0.5cqi) solid var(--nk-refused);
+  opacity: 1;
+  scale: 1;
+}
+
+/* Portrait */
+.nk-ticket.is-tall {
+  --h: 400px;
+  --pad: 24px;
+  --cut: 17px;
+  --p: min(27px, (100cqi - 48px) / 10);
+  --x0: calc((100cqi - 10 * var(--p)) / 2);
+  --y0: calc(var(--h) - 24px - 4.36 * var(--p));
+  aspect-ratio: auto;
+  height: var(--h);
+}
+.nk-ticket.is-tall dl {
+  max-width: calc(100% - 2 * var(--pad));
+  height: auto;
+  gap: 8px;
+}
+.nk-ticket.is-tall .nk-edge-l {
+  display: none;
+}
+.nk-ticket.is-tall .nk-edge-m {
+  display: block;
+}
+@media (max-width: 639.98px) {
+  .nk-ticket.is-auto {
+    --h: 400px;
+    --pad: 24px;
+    --cut: 17px;
+    --p: min(27px, (100cqi - 48px) / 10);
+    --x0: calc((100cqi - 10 * var(--p)) / 2);
+    --y0: calc(var(--h) - 24px - 4.36 * var(--p));
+    aspect-ratio: auto;
+    height: var(--h);
+  }
+  .nk-ticket.is-auto dl {
+    max-width: calc(100% - 2 * var(--pad));
+    height: auto;
+    gap: 8px;
+  }
+  .nk-ticket.is-auto .nk-edge-l {
+    display: none;
+  }
+  .nk-ticket.is-auto .nk-edge-m {
+    display: block;
+  }
+  .nk-ticket.is-auto.is-xl dd {
+    font-size: 0.8125rem;
+  }
+}
+/* The small ones carry no text. On white the logo is a blue ticket with white holes. */
+.nk-ticket.is-mini {
+  --p: 6.8cqi;
+  --x0: 16cqi;
+  --y0: 6.4cqi;
+}
+.nk-ticket.is-mini .nk-hole::before {
+  opacity: 0;
+}
+.nk-f-white > .nk-wrap > .nk-logo .nk-paper,
+.nk-ticket.is-inverse .nk-paper {
+  background: var(--nk-blue);
+}
+.nk-f-white > .nk-wrap > .nk-logo,
+.nk-ticket.is-inverse {
+  --hole: #fff;
+}

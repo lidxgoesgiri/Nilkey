@@ -1,0 +1,385 @@
+/* ---------- Bar and phone menu ---------- */
+.nk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.nk-bar .nk-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+.nk-bar.nk-f-white {
+  box-shadow: 0 1px 0 var(--nk-line);
+}
+.nk-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.nk-logo .nk-ticket {
+  width: 56px;
+}
+.nk-nav {
+  display: none;
+  margin-left: auto;
+  gap: 32px;
+  font-weight: 500;
+}
+.nk-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration-color: transparent;
+}
+.nk-nav a:hover {
+  text-decoration-color: currentcolor;
+}
+.nk-nav a[aria-current] {
+  text-decoration-color: currentcolor;
+  text-decoration-thickness: 3px;
+}
+.nk-menu-btn {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  margin-right: -12px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (min-width: 900px) {
+  .nk-bar .nk-wrap {
+    min-height: 68px;
+  }
+  .nk-nav {
+    display: flex;
+  }
+  .nk-menu-btn {
+    display: none;
+  }
+}
+.nk-menu {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 0 12px;
+  border: 0;
+}
+.nk-menu > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+.nk-menu::backdrop {
+  background: rgb(11 13 18 / 0.6);
+}
+.nk-menu ul a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.nk-menu li:last-child a {
+  border-bottom: 0;
+}
+.nk-menu ul a[aria-current] {
+  color: var(--nk-blue);
+  text-decoration: underline 3px;
+  text-underline-offset: 0.3em;
+}
+
+/* ---------- Footer ---------- */
+.nk-foot {
+  padding-block: 48px;
+}
+.nk-foot .nk-wrap {
+  display: grid;
+  gap: 32px;
+}
+.nk-foot ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+  font-weight: 500;
+}
+.nk-foot li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration-color: transparent;
+}
+.nk-foot li a:hover {
+  text-decoration-color: currentcolor;
+}
+.nk-foot p {
+  margin-top: 8px;
+}
+@media (min-width: 900px) {
+  .nk-foot .nk-wrap {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+
+/* ---------- Release: the whole row is one link. Below 900 px it is a card. ---------- */
+.nk-list {
+  display: grid;
+  gap: 24px;
+}
+.nk-end {
+  margin-top: 24px;
+}
+.nk-rels {
+  border-top: 1px solid var(--rule);
+}
+.nk-rel {
+  display: grid;
+  grid-template-columns: 96px 1.7fr 0.9fr 0.9fr 0.9fr 1.7fr;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 64px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none;
+  transition:
+    background-color var(--nk-t-fast) var(--nk-ease-out),
+    scale var(--nk-t-fast) var(--nk-ease-out);
+}
+.nk-rel.is-head {
+  min-height: 32px;
+  padding-block: 4px;
+  border: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--fg2);
+}
+.nk-rel .c,
+.nk-rel .c > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.nk-rel .l {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.nk-rel .nk-data {
+  overflow-wrap: normal;
+}
+.nk-rel .ok,
+.nk-rel .bad {
+  display: inline-flex;
+  color: var(--mark);
+}
+.nk-rel .bad {
+  color: var(--nk-refused-text);
+}
+a.nk-rel:focus-visible {
+  outline-offset: -3px;
+}
+a.nk-rel:active {
+  background: var(--nk-on-blue-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  a.nk-rel:hover {
+    background: var(--nk-blue-soft);
+  }
+}
+.nk-soon > .nk-late {
+  margin-bottom: 8px;
+}
+.nk-none p {
+  margin: 4px 0 16px;
+}
+
+/* ---------- Every page but the landing page and the Lab ---------- */
+body:has(> .nk-app) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+} /* the footer of a short page stays at the bottom */
+.nk-app {
+  flex: 1 0 auto;
+  padding-block: 24px 96px;
+}
+.nk-app .head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.nk-app .head + .nk-lead {
+  max-width: 46em;
+  margin: 8px 0 20px;
+}
+.nk-app .head + :not(.nk-lead) {
+  margin-top: 20px;
+}
+.nk-part {
+  margin-top: 48px;
+}
+.nk-75 {
+  display: grid;
+  gap: 48px 24px;
+}
+/* The stage: words on the left, the ticket on the right. On a phone the words come first, so the main action stays in view. */
+.nk-say {
+  display: grid;
+  gap: 24px 32px;
+  align-items: center;
+  margin-inline: -20px;
+  padding: 24px 20px;
+}
+.nk-say .say {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.nk-say .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.nk-say .links .nk-link {
+  min-height: 44px;
+}
+.nk-sheet .nk-wait {
+  background: var(--nk-line);
+}
+.nk-late {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--fg2);
+}
+.nk-soon {
+  animation: nk-fade 1ms 300ms backwards;
+} /* a quick answer shows no placeholder at all */
+@media (min-width: 640px) {
+  .nk-part {
+    margin-top: 64px;
+  }
+  .nk-say {
+    margin: 0;
+    padding: 32px;
+  }
+  .nk-say > .nk-ticket {
+    max-width: 690px;
+  }
+}
+@media (min-width: 900px) {
+  .nk-75 {
+    grid-template-columns: minmax(0, 690fr) minmax(0, 486fr);
+  }
+}
+@media (min-width: 900px) and (max-width: 1099.98px) {
+  /* A tablet or half a screen: the portrait ticket leaves room for the words */
+  .nk-say {
+    grid-template-columns: minmax(0, 1fr) 335px;
+  }
+  :is(.nk-say, .split) .nk-ticket.is-auto {
+    --h: 400px;
+    --pad: 24px;
+    --cut: 17px;
+    --p: min(27px, (100cqi - 48px) / 10);
+    --x0: calc((100cqi - 10 * var(--p)) / 2);
+    --y0: calc(var(--h) - 24px - 4.36 * var(--p));
+    aspect-ratio: auto;
+    height: var(--h);
+  }
+  :is(.nk-say, .split) .nk-ticket.is-auto dl {
+    max-width: calc(100% - 2 * var(--pad));
+    height: auto;
+    gap: 8px;
+  }
+  :is(.nk-say, .split) .nk-ticket.is-auto .nk-edge-l {
+    display: none;
+  }
+  :is(.nk-say, .split) .nk-ticket.is-auto .nk-edge-m {
+    display: block;
+  }
+  .nk-75 .nk-facts.is-side > div {
+    grid-template-columns: 108px 1fr;
+    gap: 16px;
+  }
+}
+@media (min-width: 1100px) {
+  .nk-say {
+    grid-template-columns: minmax(0, 414fr) minmax(0, 690fr);
+  }
+}
+@media (max-width: 899.98px) {
+  .nk-rels .is-head {
+    display: none;
+  }
+  .nk-rels .nk-rel {
+    grid-template-columns: 96px 1fr;
+    gap: 4px 16px;
+    padding: 16px 0;
+  }
+  .nk-rels .nk-ticket {
+    margin-bottom: 6px;
+  }
+  .nk-rels .c {
+    display: contents;
+  }
+  .nk-rels .c:not(:first-of-type) .l {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--fg2);
+  }
+}
+
+/* ---------- An address without a page, and a page that failed ---------- */
+.lost {
+  display: grid;
+  padding: 0;
+}
+.lost .nk-wrap {
+  display: grid;
+  gap: 40px;
+  align-content: center;
+  padding-block: 48px 64px;
+}
+.lost .say {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.lost .nk-btn {
+  margin-top: 20px;
+}
+.lost dl > div {
+  width: 100%;
+}
+@media (min-width: 900px) {
+  .lost .nk-wrap {
+    grid-template-columns: minmax(0, 1fr) 335px;
+    align-items: center;
+    gap: 48px;
+  }
+}

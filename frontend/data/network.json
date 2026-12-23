@@ -1,0 +1,61 @@
+{
+  "network": "testnet",
+  "source_commit": "ac20a5cc6a6f3d94faca245e59a8aa0113e47918",
+  "contracts": {
+    "verifier": {
+      "id": "CBW7SDPGKWEY5Y2NK5UG52QYCVBC7KCGZCL4FDCN56KRTT72AEV6PIVM",
+      "wasm_hash": "65e6016b3ae8c87a94a65be3ff1bab1c1fbaa122918dc362962b440ed9da9855",
+      "url": "https://stellar.expert/explorer/testnet/contract/CBW7SDPGKWEY5Y2NK5UG52QYCVBC7KCGZCL4FDCN56KRTT72AEV6PIVM"
+    },
+    "lab_verifier": {
+      "id": "CCT6IYA5KZDJ45GKMTK5DMZCQBVHQXENTN6RG4IW4IB5IQPTUTLXFOMS",
+      "wasm_hash": "65e6016b3ae8c87a94a65be3ff1bab1c1fbaa122918dc362962b440ed9da9855",
+      "url": "https://stellar.expert/explorer/testnet/contract/CCT6IYA5KZDJ45GKMTK5DMZCQBVHQXENTN6RG4IW4IB5IQPTUTLXFOMS"
+    },
+    "rotation_verifier": {
+      "id": "CAUOF7KGBWJY7V3H4MPCDL6B6T5QSFZR2SIEAOO7HSXAVYJVIWUQHS3A",
+      "wasm_hash": "65e6016b3ae8c87a94a65be3ff1bab1c1fbaa122918dc362962b440ed9da9855",
+      "url": "https://stellar.expert/explorer/testnet/contract/CAUOF7KGBWJY7V3H4MPCDL6B6T5QSFZR2SIEAOO7HSXAVYJVIWUQHS3A"
+    },
+    "policy": {
+      "id": "CAJCJ7SZUHUAKXJVYQIELFIYPQAL6E7GWIQ72RRDQBFYHN4GEWCGZIJJ",
+      "wasm_hash": "5ed6f76a0504e6cafd003d6b37b311f2f5b7561dcc9678b5c478d2ec38c361a2",
+      "url": "https://stellar.expert/explorer/testnet/contract/CAJCJ7SZUHUAKXJVYQIELFIYPQAL6E7GWIQ72RRDQBFYHN4GEWCGZIJJ"
+    },
+    "demo_account": {
+      "id": "CDWOFXNJ6DEAUDXI6XLGR3GIU2RBRSCNQO24AWTI5G5ZJ36ZWGQCOT4C",
+      "wasm_hash": "720d1300b07a1f6d418aad23adcbc897800b18dbe8b61e5bbb65aed27803895b",
+      "url": "https://stellar.expert/explorer/testnet/contract/CDWOFXNJ6DEAUDXI6XLGR3GIU2RBRSCNQO24AWTI5G5ZJ36ZWGQCOT4C"
+    },
+    "arena_account": {
+      "id": "CBHFNWZREBWA2GID5IUZCWC46E3T5RQSP2RXYABHW5AVWYT35ADUTCQF",
+      "wasm_hash": "720d1300b07a1f6d418aad23adcbc897800b18dbe8b61e5bbb65aed27803895b",
+      "url": "https://stellar.expert/explorer/testnet/contract/CBHFNWZREBWA2GID5IUZCWC46E3T5RQSP2RXYABHW5AVWYT35ADUTCQF"
+    },
+    "demo_app": {
+      "id": "CCE2UYBYBM55TGEUNFTQIZCUHMM42X6JE7BK3VABCA5JNCONEZ3XILKT",
+      "wasm_hash": null,
+      "url": "https://stellar.expert/explorer/testnet/contract/CCE2UYBYBM55TGEUNFTQIZCUHMM42X6JE7BK3VABCA5JNCONEZ3XILKT"
+    },
+    "arena_app": {
+      "id": "CB7LEHPXXFZZ4IKB53QIWUCGBRR3D2TTURFRVAFQ7ACIKNC6ISEAA4KB",
+      "wasm_hash": null,
+      "url": "https://stellar.expert/explorer/testnet/contract/CB7LEHPXXFZZ4IKB53QIWUCGBRR3D2TTURFRVAFQ7ACIKNC6ISEAA4KB"
+    }
+  },
+  "demo_rule": {
+    "id": 1,
+    "functions": [
+      "upgrade"
+    ],
+    "identity": "0100000000000059cd91e3000000000ddfc671e8dc3f181cbf11d0e6d55c619e8ed6bb54115177bb6c0be7f3fe11136d0aa0d1391a6ada888261918b542154ae7b3a24025f56d6e02f6d69bd4a9080f831725bf921bd05e68b03740c450e565e0e6173e546193170b2dd404ddb6f153e9b5bf30000000000000000000000000000000000000000",
+    "workflow": {
+      "repository": "lidxgoesgiri/Nilkey",
+      "repository_id": "1506644451",
+      "repository_owner_id": "232769137",
+      "environment": "testnet-release",
+      "file": "demo-release.yml",
+      "ref": "refs/heads/main"
+    }
+  }
+}

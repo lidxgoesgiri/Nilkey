@@ -1,0 +1,164 @@
+:root {
+  color-scheme: light;
+  /* The bar does not cover what gets the focus or what a link jumps to. */
+  scroll-padding-top: 88px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--nk-paper);
+  color: var(--nk-ink);
+  font: 400 1rem / 1.55 var(--nk-sans);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+ol,
+ul {
+  list-style: none;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+svg {
+  flex: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+/* A part of the page only takes the focus of a button that is gone. */
+:is(main, section):focus-visible {
+  outline: none;
+}
+
+/* ---------- Type ---------- */
+.nk-display,
+.nk-title,
+.nk-heading,
+.nk-sentence {
+  text-wrap: balance;
+}
+.nk-display {
+  font-size: clamp(2.5rem, 1.444rem + 4.507vw, 5.5rem);
+  font-weight: 700;
+  font-stretch: 112%;
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+}
+.nk-title {
+  font-size: clamp(2.125rem, 1.641rem + 2.066vw, 3.5rem);
+  font-weight: 700;
+  font-stretch: 108%;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+.nk-heading {
+  font-size: clamp(1.5rem, 1.412rem + 0.376vw, 1.75rem);
+  font-weight: 650;
+  font-stretch: 106%;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.nk-sentence {
+  font-size: clamp(1.75rem, 1.398rem + 1.502vw, 2.75rem);
+  font-weight: 600;
+  font-stretch: 106%;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+
+  &.is-app {
+    font-size: 1.25rem;
+    line-height: 1.6;
+    letter-spacing: 0;
+    text-wrap: pretty;
+  }
+}
+.nk-lead {
+  font-size: clamp(1.125rem, 1.081rem + 0.188vw, 1.25rem);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.nk-small {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.nk-data {
+  font: 400 0.8125rem / 1.5 var(--nk-mono);
+  font-stretch: 75%;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.nk-muted {
+  color: var(--fg2);
+}
+@media (min-width: 900px) {
+  .nk-display {
+    font-stretch: 118%;
+  }
+  .nk-title {
+    font-stretch: 112%;
+  }
+}
+
+/* ---------- Layout ---------- */
+.nk-wrap {
+  width: min(1200px, 100% - 40px);
+  margin-inline: auto;
+}
+@media (min-width: 640px) {
+  .nk-wrap {
+    width: min(1200px, 100% - 48px);
+  }
+}
+.nk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.nk-skip {
+  position: absolute;
+  left: 20px;
+  top: -80px;
+  z-index: 20;
+
+  &:focus {
+    top: 8px;
+  }
+}

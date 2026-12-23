@@ -10,3 +10,6 @@ coverage/
 .vercel/
 .DS_Store
 nilkey-evidence.json
+.next/
+next-env.d.ts
+test-results/

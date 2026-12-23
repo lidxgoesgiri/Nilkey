@@ -1,0 +1,648 @@
+/* ---------- Button ---------- */
+.nk-btn {
+  display: inline-grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 4px 20px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--btn);
+  color: var(--btn-fg);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--nk-t-fast) var(--nk-ease-out),
+    scale var(--nk-t-fast) var(--nk-ease-out);
+}
+.nk-btn > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.nk-btn > span[aria-hidden] {
+  visibility: hidden;
+} /* the other labels of the button keep its width */
+.nk-btn:not([aria-disabled="true"]):active {
+  background: var(--btn-p);
+  scale: 0.96;
+}
+.nk-btn2 {
+  background: transparent;
+  color: var(--fg);
+  border-color: var(--btn2-line);
+}
+.nk-btn2:not([aria-disabled="true"]):active {
+  background: var(--btn2-p);
+}
+.nk-btn-s {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 0.875rem;
+}
+.nk-btn[aria-disabled="true"] {
+  background: var(--nk-grey);
+  color: var(--nk-muted);
+  border-color: transparent;
+  cursor: not-allowed;
+}
+.nk-f-grey .nk-btn[aria-disabled="true"] {
+  background: var(--nk-line);
+}
+.nk-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--link);
+}
+@media (hover: hover) and (pointer: fine) {
+  .nk-btn:not([aria-disabled="true"]):hover {
+    background: var(--btn-h);
+  }
+  .nk-btn2:not([aria-disabled="true"]):hover {
+    background: var(--btn2-h);
+  }
+  .nk-link:hover,
+  .nk-nav a:hover {
+    text-decoration-thickness: 3px;
+  }
+}
+.nk-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--nk-t-fast) var(--nk-ease-out),
+    scale var(--nk-t-fast) var(--nk-ease-out);
+}
+.nk-swap {
+  display: inline-grid;
+}
+:is(.nk-icon-btn, .nk-swap) > svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--nk-t-base) var(--nk-ease-out),
+    scale var(--nk-t-base) var(--nk-ease-out),
+    filter var(--nk-t-base) var(--nk-ease-out);
+}
+:is(.nk-icon-btn, .nk-swap) > .to {
+  opacity: 0;
+  scale: 0.25;
+  filter: blur(4px);
+}
+:is(.nk-icon-btn.is-copied, .is-copied .nk-swap) > .from {
+  opacity: 0;
+  scale: 0.25;
+  filter: blur(4px);
+}
+:is(.nk-icon-btn.is-copied, .is-copied .nk-swap) > .to {
+  opacity: 1;
+  scale: 1;
+  filter: none;
+}
+.nk-icon-btn:not([aria-disabled="true"]):active {
+  scale: 0.96;
+}
+.nk-icon-btn[aria-disabled="true"] {
+  color: var(--nk-line-strong);
+  cursor: not-allowed;
+}
+@media (hover: hover) and (pointer: fine) {
+  .nk-icon-btn:not([aria-disabled="true"]):hover {
+    background: var(--btn2-h);
+  }
+}
+@media (pointer: coarse), (max-width: 639.98px) {
+  .nk-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---------- Tag ---------- */
+.nk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 8px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+/* ---------- List of the 21 checks ---------- */
+.nk-checks li {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 0 10px;
+  min-height: 20px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--fg2);
+}
+.nk-checks .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.nk-checks .s {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.nk-checks .is-passed,
+.nk-checks .is-running {
+  color: var(--fg);
+}
+.nk-checks .is-passed .s {
+  color: var(--mark);
+}
+.nk-checks .is-refused {
+  color: var(--bad);
+  font-weight: 700;
+}
+.nk-checks .is-first:not(:first-child) {
+  margin-top: 8px;
+}
+
+/* ---------- Value with a copy button, table of facts ---------- */
+.nk-value {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.nk-value .nk-icon-btn {
+  margin-block: -8px;
+}
+.nk-value .nk-data {
+  margin-right: 6px;
+}
+.nk-value .said {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.nk-facts {
+  display: grid;
+  align-content: start;
+  gap: 16px 24px;
+}
+.nk-facts > div {
+  display: grid;
+  gap: 2px;
+}
+.nk-facts dt {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--fg2);
+}
+@media (min-width: 640px) {
+  .nk-facts.is-side > div {
+    grid-template-columns: 140px 1fr;
+    gap: 24px;
+    align-items: baseline;
+  }
+}
+
+/* ---------- Notice ---------- */
+.nk-notice {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 4px 12px;
+  padding: 16px;
+  color: var(--nk-ink);
+  background: var(--soft, var(--nk-blue-soft));
+}
+.nk-notice > svg {
+  margin-top: 2px;
+  color: var(--tone, var(--nk-blue));
+}
+.nk-notice > div {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.nk-notice strong {
+  font-weight: 650;
+  color: var(--tone, var(--nk-ink));
+}
+.nk-notice .nk-btn {
+  margin-top: 8px;
+}
+.nk-notice .id {
+  font-size: 0.875rem;
+  color: var(--nk-muted);
+}
+.nk-notice.is-fail {
+  --soft: var(--nk-refused-soft);
+  --tone: var(--nk-refused-text);
+}
+.nk-notice.is-warn {
+  --soft: var(--nk-warn-soft);
+  --tone: var(--nk-warn-text);
+}
+.nk-f-blue .nk-notice {
+  --soft: #fff;
+}
+
+/* ---------- Code ---------- */
+.nk-code {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-radius: 4px;
+  background: var(--nk-ink);
+  color: #fff;
+  --btn2-h: rgb(255 255 255 / 0.16);
+  --ring: #fff;
+}
+.nk-code pre {
+  margin: 0;
+  padding: 14px 8px 14px 16px;
+  overflow-x: auto;
+  font: 400 0.8125rem / 1.6 var(--nk-mono);
+  font-stretch: 75%;
+  border-radius: 4px;
+}
+.nk-code pre:focus-visible {
+  outline-offset: -5px;
+}
+.nk-code .nk-icon-btn {
+  margin: 6px 6px 0 0;
+}
+.nk-code .said {
+  position: absolute;
+  right: 50px;
+  top: 13px;
+  padding-left: 12px;
+  background: var(--nk-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 22px;
+}
+@media (pointer: coarse), (max-width: 639.98px) {
+  .nk-code .nk-icon-btn {
+    margin: 2px 2px 0 0;
+  }
+}
+
+/* ---------- Fold ---------- */
+.nk-fold {
+  border-block: 1px solid var(--rule);
+}
+.nk-fold + .nk-fold {
+  border-top: 0;
+}
+.nk-fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.nk-fold summary::-webkit-details-marker {
+  display: none;
+}
+.nk-fold[open] summary svg {
+  rotate: 180deg;
+}
+.nk-fold .in {
+  padding: 8px 0 24px;
+}
+
+/* ---------- Claims of a token ---------- */
+.nk-claims {
+  width: 100%;
+  border-collapse: collapse;
+}
+.nk-claims th,
+.nk-claims td {
+  padding: 7px 0;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.nk-claims tr:last-child > * {
+  border-bottom: 1px solid var(--rule);
+}
+.nk-claims th {
+  width: 42%;
+  padding-right: 16px;
+  font: 400 0.8125rem / 1.5 var(--nk-mono);
+  font-stretch: 75%;
+  color: var(--fg2);
+}
+.nk-claims .is-used > * {
+  color: var(--fg);
+}
+
+/* ---------- Values in a sentence ---------- */
+.nk-chip {
+  display: inline-block;
+  padding: 0 0.28em;
+  border-radius: 4px;
+  background: var(--nk-blue-soft);
+  color: var(--nk-blue);
+  font-family: var(--nk-mono);
+  font-stretch: 75%;
+  font-size: 0.82em;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.nk-chip.is-bad {
+  box-shadow: inset 0 0 0 1px var(--nk-refused);
+}
+.nk-slot {
+  display: inline-block;
+  min-width: 5em;
+  height: 1.2em;
+  border: 2px dashed var(--nk-line-strong);
+  border-radius: 4px;
+  vertical-align: -0.22em;
+}
+
+.nk-keep {
+  white-space: nowrap;
+}
+.nk-keep > .nk-chip {
+  max-width: calc(100% - 0.5em); /* room for the sign after it */
+  white-space: normal;
+}
+
+/* ---------- Picker: a list of radios, and a select where there is no room ---------- */
+.nk-pick {
+  display: flex;
+  flex-direction: column;
+}
+.nk-pick legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.nk-pick label {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-content: center;
+  gap: 0 12px;
+  padding: 6px 12px 7px;
+  border-top: 1px solid var(--nk-line);
+  cursor: pointer;
+  transition: background-color var(--nk-t-fast) var(--nk-ease-out);
+}
+.nk-pick label:last-child {
+  border-bottom: 1px solid var(--nk-line);
+}
+.nk-pick label:has(:checked),
+.nk-pick label:has(:checked) + label {
+  border-top-color: transparent;
+}
+.nk-pick label:has(:checked) {
+  background: var(--nk-blue-soft);
+}
+.nk-pick label:has(:focus-visible) {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+.nk-pick input {
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--nk-blue);
+  outline: 0;
+  cursor: inherit;
+}
+.nk-pick b {
+  font-weight: 600;
+  line-height: 1.5;
+}
+.nk-pick label:not(:has(:checked)) span {
+  display: none;
+} /* one sentence at a time keeps the list as high as the stage */
+.nk-pick span {
+  grid-column: 2;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--nk-muted);
+  text-wrap: pretty;
+}
+.nk-pick:disabled label {
+  cursor: progress;
+}
+.nk-pick:disabled b {
+  color: var(--nk-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .nk-pick:enabled label:hover {
+    background: var(--nk-blue-soft);
+  }
+}
+.nk-pick-s {
+  display: grid;
+  gap: 8px;
+}
+.nk-pick-s .box {
+  position: relative;
+  display: grid;
+}
+.nk-pick-s select {
+  appearance: none;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 44px 8px 12px;
+  border: 1px solid var(--nk-line-strong);
+  border-radius: 4px;
+  background: #fff;
+  text-overflow: ellipsis;
+}
+.nk-pick-s select:disabled {
+  color: var(--nk-muted);
+  opacity: 1;
+}
+.nk-pick-s .box svg {
+  position: absolute;
+  right: 12px;
+  top: 14px;
+  pointer-events: none;
+}
+.nk-pick-s .nk-btn {
+  margin-top: 8px;
+}
+
+/* ---------- Step, with a number made of holes ---------- */
+.nk-digit {
+  position: relative;
+  --p: 30px;
+  --r: calc(var(--p) * 0.36);
+  --x0: var(--r);
+  --y0: var(--r);
+  width: calc(2 * var(--p) + 2 * var(--r));
+  height: calc(4 * var(--p) + 2 * var(--r));
+}
+.nk-digit .nk-hole::before {
+  background: currentcolor;
+}
+.nk-step {
+  display: grid;
+  gap: 16px 32px;
+  padding: 24px;
+}
+.nk-step.nk-f-blue {
+  --hole: #fff;
+}
+.nk-step .nk-digit {
+  --p: 14px;
+}
+.nk-step .in {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  min-width: 0;
+}
+.nk-step .nk-code {
+  width: 100%;
+}
+.nk-step.nk-f-blue .nk-code {
+  outline: 1px solid rgb(255 255 255 / 0.35);
+}
+@media (min-width: 640px) {
+  .nk-step {
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: 32px;
+  }
+}
+
+/* ---------- Form field ---------- */
+.nk-field {
+  display: grid;
+  gap: 6px;
+  max-width: 588px;
+}
+.nk-field .live:empty {
+  display: none;
+}
+.nk-field label + .help {
+  margin-top: -6px;
+}
+.nk-field > label,
+.nk-field > legend {
+  padding: 0;
+  font-weight: 600;
+}
+.nk-field input:not([type="radio"]) {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--nk-line-strong);
+  border-radius: 4px;
+  background: var(--nk-paper);
+  font: 400 1rem / 1.5 var(--nk-mono);
+  font-stretch: 75%;
+  transition:
+    border-color var(--nk-t-fast) var(--nk-ease-out),
+    box-shadow var(--nk-t-fast) var(--nk-ease-out);
+}
+.nk-field input:not([type="radio"]):hover {
+  border-color: var(--nk-ink);
+}
+.nk-field input:disabled {
+  background: var(--nk-grey);
+  color: var(--nk-muted);
+  border-color: var(--nk-line-strong);
+}
+.nk-field input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--nk-blue);
+}
+.nk-field .opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.nk-field .opts label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.nk-field .help {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--fg2);
+}
+.nk-field .why {
+  display: flex;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--nk-refused-text);
+}
+.nk-field.is-bad input:not([type="radio"]) {
+  border-color: var(--nk-refused);
+  box-shadow: inset 0 0 0 1px var(--nk-refused);
+}
+
+/* ---------- Large number ---------- */
+.nk-number {
+  font-size: clamp(4rem, 2.944rem + 4.507vw, 7rem);
+  font-weight: 700;
+  font-stretch: 118%;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.nk-number small {
+  font-size: 0.25em;
+  font-stretch: 106%;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin-left: 0.35em;
+}
+
+/* ---------- Placeholder, as big as what comes ---------- */
+.nk-wait {
+  display: inline-block;
+  width: var(--w, 100%);
+  height: var(--h, 1em);
+  vertical-align: -0.12em;
+  background: var(--nk-line);
+  animation: nk-fade 1ms 300ms backwards; /* a quick answer shows none */
+}
+.nk-f-blue .nk-wait {
+  background: rgb(255 255 255 / 0.35);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nk-wait {
+    animation:
+      nk-fade 1ms 300ms backwards,
+      nk-wait var(--nk-t-slow) var(--nk-ease-loop) 300ms 5;
+  }
+}
+@keyframes nk-wait {
+  50% {
+    opacity: 0.5;
+  }
+}

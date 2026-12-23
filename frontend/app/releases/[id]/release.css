@@ -1,0 +1,74 @@
+:where(.proof) {
+  h2 {
+    margin-bottom: 16px;
+  }
+  .proofs {
+    margin: 16px 0 24px;
+    border-top: 1px solid var(--rule);
+  }
+  .proofs li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 0 12px;
+    align-items: center;
+    min-height: 48px;
+    padding-block: 8px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .proofs svg,
+  .proofs .s {
+    color: var(--mark);
+  }
+  .proofs .s {
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .proofs .is-failed {
+    font-weight: 650;
+  }
+  .proofs .is-failed svg,
+  .proofs .is-failed .s {
+    color: var(--nk-refused-text);
+    font-weight: 700;
+  }
+  /* The short table and the long one share the height, and the reading order stays */
+  @media (min-width: 900px) {
+    & {
+      grid-template-rows: auto auto 1fr;
+    }
+    & > :nth-child(1) {
+      grid-area: 1 / 1;
+    }
+    & > :nth-child(2) {
+      grid-area: 1 / 2 / 3;
+    }
+    & > :nth-child(3) {
+      grid-area: 2 / 1 / 4;
+    }
+    & > :nth-child(4) {
+      grid-area: 3 / 2;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @media (scripting: enabled) {
+      .proofs.is-unseen :is(svg, .s) {
+        animation: nk-fade 1ms 4s both; /* no script came: here they are anyway */
+      }
+    }
+    .proofs.is-awake :is(svg, .s) {
+      opacity: 0;
+    }
+    .proofs.is-seen svg {
+      animation: nk-tick var(--nk-t-fast) var(--nk-ease-out) calc(var(--i) * 100ms) both;
+    }
+    .proofs.is-seen .s {
+      animation: nk-fade var(--nk-t-fast) var(--nk-ease-out) calc(var(--i) * 100ms) backwards;
+    }
+  }
+}
+@keyframes nk-tick {
+  from {
+    opacity: 0;
+    scale: 0.25;
+  }
+}
