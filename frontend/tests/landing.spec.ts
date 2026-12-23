@@ -151,6 +151,36 @@ for (const [width, height] of [
     expect((await at(0.3))[0]).toBe(some);
   });
 
+test('the upgrade comes with the last hole, and stays long enough to stop at', async ({ page }) => {
+  await page.goto('/');
+  for (const [width, height] of [
+    [1366, 768],
+    [375, 812],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const px = await page.locator('.track').evaluate(async (track) => {
+      const seen = (selector: string, pseudo?: string) => {
+        const style = getComputedStyle(track.querySelector(selector) as Element, pseudo);
+        return style.display === 'none' ? 0 : Number(style.opacity);
+      };
+      const start = scrollY + track.getBoundingClientRect().top;
+      const long = track.clientHeight - innerHeight;
+      const px = { late: 0, upgraded: 0 };
+      for (let y = 0.35 * long; y < 0.65 * long; y += 10) {
+        scrollTo({ top: start + y, behavior: 'instant' });
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const open = seen('.tk1 .nk-hole:last-child', '::after') === 1;
+        if (open && seen('.ln1 .was') > 0) px.late += 10;
+        if (open && seen('.ln1 .now') * seen('.ln1') > 0.9) px.upgraded += 10;
+      }
+      return px;
+    });
+    expect.soft(px.late, `${width} px wide: all 21 are open, and it still waits`).toBe(0);
+    // One notch of a mouse wheel is 100 px: a shorter part can be jumped over
+    expect.soft(px.upgraded, `${width} px wide: px of scroll`).toBeGreaterThan(100);
+  }
+});
+
 test('the token comes apart, and its four values reach the ticket', async ({ page }) => {
   await page.goto('/');
   await scrollInto(page, '.split-track', 0);

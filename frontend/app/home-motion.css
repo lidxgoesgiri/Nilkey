@@ -121,10 +121,10 @@
           --to: cover 100%;
         }
         .hd1 {
-          --to: contain 52%;
+          --to: contain 41.6%;
         }
         .hd2 {
-          --from: contain 52%;
+          --from: contain 41.6%;
           --to: contain 60%;
         }
         .hd3 {
@@ -158,21 +158,23 @@
           animation-timeline: --run;
           animation-range: contain 64% contain 68%;
         }
+        /* The contract is upgraded together with the last hole */
         .ln1 .was {
           animation: was linear both;
           animation-timeline: --run;
-          animation-range: contain 52% contain 53%;
+          animation-range: contain 39% contain 40%;
         }
         .ln1 .now {
           animation: nk-fade linear both;
           animation-timeline: --run;
-          animation-range: contain 53% contain 55%;
+          animation-range: contain 40% contain 41.6%;
         }
 
-        /* Hole, name and status of one check open together */
+        /* Hole, name and status of one check open together. The last one is open at 6 + 20 × 1.7 + 1.6 = 41.6%.
+           From there to 60% the result stays, so that one notch of a mouse wheel cannot jump over it. */
         .b1 {
           --a: 6%;
-          --d: 2.19%;
+          --d: 1.7%;
           --w: 1.6%;
         }
         .b2 {
@@ -284,7 +286,7 @@
           animation-range-start: cover 0%;
         }
         .run .b1 li:last-child {
-          animation-range-end: contain 52%;
+          animation-range-end: contain 41.6%;
         }
         .run .b2 li.is-refused {
           animation-range: contain 84.8% cover 100%;
@@ -298,6 +300,9 @@
         .run .ln1 .was {
           display: none;
         }
+        .run .ln1 .now {
+          animation-range: contain 41.6% contain 43.2%;
+        } /* until then the line of check 21 stands here */
         .run .ln2 {
           grid-area: s;
           margin: 6px 0 12px;
