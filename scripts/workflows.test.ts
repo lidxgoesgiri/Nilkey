@@ -62,6 +62,7 @@ test('knows every job that can ask GitHub for a token', () => {
     'e2e.yml wrong-workflow',
     'key-watch.yml attest_verifier',
     'key-watch.yml attest_rotation_verifier',
+    'release.yml release',
     'rotate-keys.yml attest',
     'a planned workflow release',
   ]);
@@ -70,6 +71,24 @@ test('knows every job that can ask GitHub for a token', () => {
 // Code that reaches such a job could sign a release, so it must not come from a registry or a cache.
 test.each(signers)('$job installs nothing', ({ text }) => {
   expect(text).not.toMatch(/checkout|cache|setup-|npm|npx|cargo|curl/);
+});
+
+// GitHub pastes an expression into a command as text, so its value could contain a command too.
+test.each(workflows)('$name gives values to commands only as variables', ({ text }) => {
+  for (const [command] of text.matchAll(/\brun: .*(\n {10}.*|\n)*/g)) {
+    expect(command).not.toContain('${{');
+  }
+});
+
+test('signs for other repositories only what it built itself, and from the commit of the run', () => {
+  const [build, release] =
+    files.find(({ name }) => name === 'release.yml')?.text.split('needs:') ?? [];
+  expect(build).toContain('actions/checkout');
+  expect(build).not.toMatch(/cache|\b(ref|repository|token): /);
+  const hashes = release
+    ?.match(/\bwasm-sha256: .*/g)
+    ?.map((line) => line.replace(/.*{ | }.*/g, ''));
+  expect(hashes).toEqual(['needs.build.outputs.sha256', 'needs.build.outputs.sha256']);
 });
 
 test('installs packages without their scripts where it builds what the jobs of e2e.yml run', () => {
