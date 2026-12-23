@@ -154,6 +154,8 @@ for (const [width, height] of [
 test('the token comes apart, and its four values reach the ticket', async ({ page }) => {
   await page.goto('/');
   await scrollInto(page, '.split-track', 0);
+  // The browser measures how much of the token fits, so the lines come after the page
+  await expect(page.locator('.raw span').first()).toBeAttached();
   const token = await page.locator('.raw span').allTextContents();
   const envelope = Buffer.from(recorded.record.envelope, 'base64').toString('latin1');
   expect(token.length).toBeGreaterThan(5);
