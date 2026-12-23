@@ -99,7 +99,7 @@ test('confirms a release through a Perch account', async () => {
   });
   expect(checks).toEqual(allPassed);
   expect({ account, ruleId }).toEqual({
-    account: 'CCMHM3XKBU5Q3QCU4LV5BK453PRCTRHMFG6Z4GTFS3YZ7PL5LIVFB7KY',
+    account: 'CB5SSH4LRUSU6DQR6AFRT6IVMSZOWE73JKSIR56XIXHOLFOWLHGSC3A5',
     ruleId: 1,
   });
 });

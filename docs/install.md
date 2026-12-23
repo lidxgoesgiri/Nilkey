@@ -147,6 +147,59 @@ The wasm goes to the registry `unverified` on testnet. Everybody can publish the
 
 When the Registry refuses, the run shows a code of the Registry: 3 when somebody else has the name, 8 when the version is not higher than the last one, 11 when the Registry has this wasm already.
 
+## Use a Perch account
+
+[Perch](https://github.com/stellar-registry/perch) is a smart account from the Stellar Registry project. When a Perch account is the admin of your contract, the workflow can sign for that account. You need no release account then, and your contract keeps its admin.
+
+1. Ask for a [plan](#2-ask-for-a-plan) with the Perch account as the `owner` and any account as the `deployer`. Do not run its steps. You need the `hex` of its `identity` and its workflow.
+2. As the owner of the Perch account, call its function `apply_grant` with the number 1 and the bytes of this document:
+
+   ```json
+   {
+     "network": "Test SDF Network ; September 2015",
+     "rules": [
+       {
+         "functions": ["upgrade"],
+         "name": "upgrade",
+         "principals": { "signers": ["release"], "type": "all" },
+         "scope": { "address": "C... your contract", "type": "contract" }
+       },
+       {
+         "args": [
+           { "index": 0, "pred": { "type": "string-in", "values": ["my-contract"] } },
+           { "index": 1, "pred": { "type": "is-self" } }
+         ],
+         "functions": ["publish_hash"],
+         "name": "publish",
+         "principals": { "signers": ["release"], "type": "all" },
+         "scope": {
+           "address": "CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S",
+           "type": "contract"
+         }
+       }
+     ],
+     "signers": [
+       {
+         "id": "release",
+         "key": "the hex of the identity",
+         "verifier": "CBW7SDPGKWEY5Y2NK5UG52QYCVBC7KCGZCL4FDCN56KRTT72AEV6PIVM"
+       }
+     ],
+     "version": 1
+   }
+   ```
+
+   The second rule is for the [Stellar Registry](#publish-in-the-stellar-registry). Leave it out when you do not publish. When your contract has `upgrade(new_wasm_hash, operator)`, add `"args": [{ "index": 1, "pred": { "type": "is-self" } }]` to the first rule.
+3. Write the address of the Perch account into the workflow as the `account`. Commit it and start a release.
+
+If this is the first grant of the account, its rules get the numbers 1 and 2, which the workflow expects. The function `grant` of the account shows them. Add other numbers to the workflow as `rule-id` and `registry-rule-id`.
+
+Perch does not know our verifier and tells wallets to warn you about it before you sign. The verifier decides who can use these two rules, and nobody can change its code. [Security](security.md#who-you-trust) says whom you trust. Perch refuses a grant for the account itself, so the workflow cannot become its owner.
+
+To stop the workflow, call `remove_grant` with the number 1. To use a newer `release.yml`, call `apply_grant` with the same number and the identity of a new plan. The commands `npm run owner` are only for release accounts.
+
+[nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#with-a-perch-account) releases a contract in this way. Smart accounts made with OpenZeppelin's library before 0.8.0 do not work, because they [sign another digest](protocol.md#what-a-token-approves).
+
 ## Your own server
 
 A plan decides who can release your contract. To get it without our server, run these in a clone of Nilkey and send the request of step 2 to `http://localhost:3000`:

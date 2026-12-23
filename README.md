@@ -115,7 +115,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 
 [`testnet.json`](contracts/deployments/testnet.json) has the other four, which exist for tests, and the hash of each wasm.
 
-[Evidence](evidence/README.md) has runs that used these contracts on 23 December 2026: nine upgrades without a stored key, four of them in [another repository](https://github.com/lidxgoesgiri/nilkey-example), and eleven attacks that the contracts refused. Three of the upgrades also [published their wasm](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example) in the Stellar Registry. For the newest one, another machine [built the commit again](evidence/README.md#a-second-build) and got the same wasm. One attack went to the network without asking a node first, and [its transaction failed](https://stellar.expert/explorer/testnet/tx/4ae1db297994793253e8e6fe5ff658da8edb6e0aa76bbe1c3894e3872eae4367). [`demo-release.yml`](.github/workflows/demo-release.yml) has a schedule that upgrades the demo contract again every Monday and Thursday.
+[Evidence](evidence/README.md) has runs that used these contracts on 23 December 2026: eleven upgrades without a stored key, six of them in [another repository](https://github.com/lidxgoesgiri/nilkey-example), and eleven attacks that the contracts refused. Five of the upgrades also [published their wasm](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example) in the Stellar Registry, and one was signed for a [Perch account](evidence/README.md#a-perch-account). For three of them, another machine [built the commit again](evidence/README.md#a-second-build) and got the same wasm. One attack went to the network without asking a node first, and [its transaction failed](https://stellar.expert/explorer/testnet/tx/4ae1db297994793253e8e6fe5ff658da8edb6e0aa76bbe1c3894e3872eae4367). [`demo-release.yml`](.github/workflows/demo-release.yml) has a schedule that upgrades the demo contract again every Monday and Thursday.
 
 ## How a release works
 
@@ -161,7 +161,7 @@ jobs:
 
 [Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
 
-The same run can [publish the wasm in the Stellar Registry](docs/install.md#publish-in-the-stellar-registry), with a second rule and still without a key.
+The same run can [publish the wasm in the Stellar Registry](docs/install.md#publish-in-the-stellar-registry), with a second rule and still without a key. When a [Perch account](docs/install.md#use-a-perch-account) is the admin of your contract, it can stay: one grant of its owner lets the workflow in.
 
 ## What is real
 
@@ -169,12 +169,13 @@ The same run can [publish the wasm in the Stellar Registry](docs/install.md#publ
 |---|---|
 | Contracts | On testnet, built from commit [`ac20a5c`](https://github.com/lidxgoesgiri/Nilkey/commit/ac20a5cc6a6f3d94faca245e59a8aa0113e47918). `npm run verify:deployment` compares them with this repository. |
 | Attacks | The contract on testnet answers each one. Seven of the twelve tokens are as GitHub signed them for our own runs, and we changed the other five. The node simulates the call, so there is no transaction. |
-| Releases | By workflow runs. The [evidence](evidence/README.md#releases) has nine, with a transaction for each. |
-| Second build | [One](evidence/README.md#a-second-build), of the newest release of nilkey-example. The wasm of the demo contract does not say how it was built, so `npm run rebuild` refuses it. |
-| Stellar Registry | Workflow runs published three versions of [nilkey-example](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example) in the registry on testnet where everybody can publish |
+| Releases | By workflow runs. The [evidence](evidence/README.md#releases) has eleven, with a transaction for each. |
+| Perch accounts | [One release](evidence/README.md#a-perch-account), through an account that we made for it |
+| Second build | [Three](evidence/README.md#a-second-build), all of nilkey-example. The wasm of the demo contract does not say how it was built, so `npm run rebuild` refuses it. |
+| Stellar Registry | Workflow runs published four versions of [nilkey-example](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example) and one of [nilkey-example-perch](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example-perch) in the registry on testnet where everybody can publish |
 | Workflows | All of them have run on GitHub. `key-watch.yml` also [runs on its schedule](https://github.com/lidxgoesgiri/Nilkey/actions/workflows/key-watch.yml?query=event%3Aschedule). The schedule of `demo-release.yml` has not started a run yet. |
 | New signing keys | A token of GitHub [changed the keys](evidence/README.md#new-signing-keys) of a verifier that exists for this test. The verifier of the demo still has its first keys, because GitHub has not changed them since. |
-| Installation | [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#how-it-was-installed) followed the plan of our API. Its workflow is the [one above](#use-it-for-your-contract) with two lines for the Registry, and [this run](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51423327273) released a new version with it. |
+| Installation | [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#how-it-was-installed) followed the plan of our API. Its workflow is the [one above](#use-it-for-your-contract) with two lines for the Registry, and [this run](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51433627403) released a new version with it. |
 | API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/releases). It has no GitHub token yet, so live releases answer 503 there. |
 | Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks and the plans come from the API when you ask for them. The release that it shows is a recording, and says so. |
 
@@ -200,10 +201,11 @@ Rent comes on top and changes with the network. A release pays for the rules, th
 - [OpenZeppelin Stellar Contracts](https://github.com/OpenZeppelin/stellar-contracts) 0.8.0 (MIT) gives the release account its rules, signers and policies.
 - [Wycheproof](https://github.com/C2SP/wycheproof) (Apache-2.0) supplies the RSA test vectors.
 - The [demo of the Stellar Registry](https://github.com/stellar-registry/actions-demo) stores a key in GitHub that can only publish, under listed names and for one author. Our second rule sets the same limits for a workflow without a key.
+- [Perch](https://github.com/stellar-registry/perch) (Apache-2.0) is the smart account of the same project. Its developers [look for a way](https://github.com/stellar-registry/perch/issues/20) to publish from CI without a stored key. With our verifier, a Perch account can do that.
 - [Knos](https://github.com/drexthealpha/Knos) (MIT) checks GitHub's signature on Solana and NEAR to pay for work. It [takes new keys of GitHub](https://github.com/drexthealpha/Knos/blob/6a6ad218086a3109e412e9ed416e3dee64d14238/docs/reference/OIDC.md#the-trust-root-of-the-second-deployment) only with a token of one pinned workflow. Our key rotation follows the same idea.
 - [FreeCodeFund](https://docs.freecodefund.xyz/concepts/oidc) (Apache-2.0) checks GitHub tokens on EVM chains to link a repository to its maintainer.
 
-In Knos and FreeCodeFund a token proves a fact to a contract. In Nilkey the token is the signature of a Stellar account and approves one exact call. We copied no code from Knos or FreeCodeFund.
+In Knos and FreeCodeFund a token proves a fact to a contract. In Nilkey the token is the signature of a Stellar account and approves one exact call. We copied no code from Knos, FreeCodeFund or Perch.
 
 The design of the website is based on templates by [8B](https://8b.com) (MIT). [`THIRD_PARTY.md`](frontend/THIRD_PARTY.md) also names the icons and the fonts.
 
