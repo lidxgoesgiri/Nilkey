@@ -11,17 +11,34 @@ test.each([
     'an upgrade that names its operator',
     calls.upgrade(app, wasmHash, account),
     'upgrade',
-    [wasmHash, account],
+    [
+      { type: 'scvBytes', value: wasmHash },
+      { type: 'scvAddress', value: account },
+    ],
   ],
   [
     'an upgrade that takes a hash only',
     calls.upgradeHashOnly(app, wasmHash),
     'upgrade',
-    [wasmHash],
+    [{ type: 'scvBytes', value: wasmHash }],
+  ],
+  [
+    'a publication in the Stellar Registry',
+    calls.registryPublish(app, 'my-contract', account, wasmHash, '1.2.0'),
+    'publish_hash',
+    [
+      { type: 'scvString', value: 'my-contract' },
+      { type: 'scvAddress', value: account },
+      { type: 'scvBytes', value: wasmHash },
+      { type: 'scvString', value: '1.2.0' },
+    ],
   ],
 ])('builds %s', (_, call, name, args) => {
   expect(call).toMatchObject({ contract: app, function: name });
-  expect(call.args.map(scValToNative)).toEqual(
-    args.map((arg) => (typeof arg === 'string' ? arg : new Uint8Array(arg))),
+  expect(call.args.map((arg) => ({ type: arg.type, value: scValToNative(arg) }))).toEqual(
+    args.map(({ type, value }) => ({
+      type,
+      value: typeof value === 'string' ? value : new Uint8Array(value),
+    })),
   );
 });

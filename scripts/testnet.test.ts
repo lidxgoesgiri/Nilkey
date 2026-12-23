@@ -1,4 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
+import { calls } from '@nilkey/sdk';
 import {
+  hash,
   inspectAuthEntry,
   Keypair,
   Networks,
@@ -12,7 +15,7 @@ import { event } from '../backend/src/testkit/releases.ts';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
 import { account, diagnostic, finished } from '../sdk/src/node-answers.ts';
 import recorded from '../testdata/releases/github.json' with { type: 'json' };
-import { newestRelease, sendUnasked } from './testnet.ts';
+import { allowedPublications, newestRelease, REGISTRY, sendUnasked } from './testnet.ts';
 
 /** The limits of a node that has these ledgers. It looks through 10,000 for each question. */
 const [oldestLedger, latestLedger] = [1_000, 100_000];
@@ -101,4 +104,21 @@ test('sends a call that no node would send', async () => {
   expect(limits).toEqual(sameLimits);
   expect(footprint.readOnly).toEqual(before.readOnly);
   expect(footprint.readWrite).toHaveLength(before.readWrite.length);
+});
+
+test('lets a workflow publish every wasm, but only under one name and for one account', () => {
+  const { demo_account, arena_account } = deployment.contracts;
+  const [allowed] = allowedPublications('my-contract', demo_account.id);
+  /** Compares arguments in the way of the policy. */
+  const allows = (name: string, author: string, wasm: string, version: string) => {
+    const call = calls.registryPublish(REGISTRY, name, author, hash(wasm), version);
+    const pinned = [...(allowed?.pinned ?? [])];
+    const found = pinned.map(([index]) => [index, hash(call.args[index]?.toXdr() ?? '')]);
+    expect(allowed?.function).toBe(call.function);
+    return isDeepStrictEqual(found, pinned);
+  };
+  expect(allows('my-contract', demo_account.id, 'a wasm', '1.0.0')).toBe(true);
+  expect(allows('my-contract', demo_account.id, 'another wasm', '1.0.1')).toBe(true);
+  expect(allows('another-contract', demo_account.id, 'a wasm', '1.0.0')).toBe(false);
+  expect(allows('my-contract', arena_account.id, 'a wasm', '1.0.0')).toBe(false);
 });

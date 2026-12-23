@@ -62,4 +62,21 @@ export const calls = {
     function: 'upgrade',
     args: [xdr.ScVal.scvBytes(wasmHash)],
   }),
+  /** `publish_hash(wasm_name, author, wasm_hash, version)` of the Stellar Registry. */
+  registryPublish: (
+    registry: string,
+    name: string,
+    account: string,
+    wasmHash: Uint8Array,
+    version: string,
+  ): ContractCall => ({
+    contract: registry,
+    function: 'publish_hash',
+    args: [
+      xdr.ScVal.scvString(name),
+      new Address(account).toScVal(),
+      xdr.ScVal.scvBytes(wasmHash),
+      xdr.ScVal.scvString(version),
+    ],
+  }),
 };

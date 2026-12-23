@@ -28,4 +28,4 @@ export { type EntrySigner, keypairSigner, type OwnerCallInput, ownerCall } from 
 export { type ReadInput, readContract } from './read.ts';
 export { type ReleaseInput, type ReleaseReceipt, release } from './release.ts';
 export { buildSetupPlan, contractAddress, type SetupInput, type SetupPlan } from './setup.ts';
-export { installedWasm, type UploadInput, uploadWasm } from './wasm.ts';
+export { installedWasm, publishedWasm, type UploadInput, uploadWasm } from './wasm.ts';

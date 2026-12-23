@@ -10,7 +10,9 @@ export interface Outcome {
 export type Evidence = ReturnType<typeof evidenceOf>;
 
 /** What a run was asked to do. */
-interface Request extends Pick<Inputs, 'network' | 'account' | 'ruleId' | 'contract'> {
+interface Request
+  extends Pick<Inputs, 'network' | 'account' | 'ruleId' | 'contract'>,
+    Partial<Pick<Inputs, 'publication'>> {
   call: string;
   wasmHash?: Uint8Array;
 }
@@ -28,6 +30,8 @@ export function evidenceOf(inputs: Request | undefined, { release, error }: Outc
     rule_id: inputs?.ruleId,
     contract: inputs?.contract,
     call: inputs?.call,
+    registry_name: inputs?.publication?.name,
+    registry_version: inputs?.publication?.version,
     wasm_hash: hex(inputs?.wasmHash),
     tx_hash: release?.txHash ?? txHash,
     ledger: release?.ledger,
@@ -52,16 +56,20 @@ const hex = (bytes: Uint8Array | undefined) => bytes && Buffer.from(bytes).toStr
 /** The page of the run shows this. */
 export function summaryOf(evidence: Evidence): string {
   const { network, account, rule_id, contract, wasm_hash, tx_hash, ledger, fee, error } = evidence;
+  const { registry_name: name, registry_version: version } = evidence;
   if (error) return `### Not released\n\n${error.message}\n`;
 
   const explorer = `https://stellar.expert/explorer/${network === 'mainnet' ? 'public' : network}`;
   const target = `[\`${contract}\`](${explorer}/contract/${contract})`;
-  if (!tx_hash) return `### Nothing to release\n\n${target} already runs \`${wasm_hash}\`.\n`;
-  return `### Released
+  if (!tx_hash) {
+    const state = name ? `The newest version of \`${name}\` is already` : `${target} already runs`;
+    return `### Nothing to release\n\n${state} \`${wasm_hash}\`.\n`;
+  }
+  return `### ${name ? 'Published' : 'Released'}
 
 | | |
 | --- | --- |
-| Contract | ${target} |
+${name ? `| Name | \`${name}\` ${version} |\n| Registry` : '| Contract'} | ${target} |
 | Wasm | \`${wasm_hash}\` |
 | Transaction | [\`${tx_hash}\`](${explorer}/tx/${tx_hash}) in ledger ${ledger} |
 | Signed by | this run, for rule ${rule_id} of [\`${account}\`](${explorer}/contract/${account}) |

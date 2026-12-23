@@ -7,7 +7,7 @@ const NETWORKS = {
   /** Nobody runs a public node for mainnet that this could count on. */
   mainnet: { passphrase: Networks.PUBLIC, rpcUrl: '' },
 };
-const CALLS = ['upgrade', 'upgrade-hash-only'] as const;
+const CALLS = ['upgrade', 'upgrade-hash-only', 'registry-publish'] as const;
 
 export interface Inputs {
   network: keyof typeof NETWORKS;
@@ -17,6 +17,8 @@ export interface Inputs {
   ruleId: number;
   contract: string;
   call: (typeof CALLS)[number];
+  /** What to publish the wasm as. Only a call of the Stellar Registry has it. */
+  publication: { name: string; version: string } | undefined;
   wasm: Uint8Array;
   wasmHash: Uint8Array;
   /** Missing on testnet, where friendbot can make one. */
@@ -48,6 +50,7 @@ export function readInputs(env: NodeJS.ProcessEnv): Inputs {
     return value;
   }
   const contractId = (text: string) => StrKey.isValidContract(text) && text;
+  const anyText = (text: string) => text !== '' && text;
 
   const network = input('network', 'testnet or mainnet', (text) =>
     text === 'testnet' || text === 'mainnet' ? text : false,
@@ -63,6 +66,11 @@ export function readInputs(env: NodeJS.ProcessEnv): Inputs {
     `the SHA-256 that the build job computed. That of the file is ${found}`,
     (text) => text.toLowerCase() === found,
   );
+  const call = input(
+    'call',
+    CALLS.join(' or '),
+    (text) => CALLS.find((call) => call === text) ?? false,
+  );
   return {
     network,
     passphrase,
@@ -75,7 +83,14 @@ export function readInputs(env: NodeJS.ProcessEnv): Inputs {
       (text) => /^[1-9]\d{0,8}$/.test(text) && Number(text),
     ),
     contract: input('contract', 'the address of a contract (C…)', contractId),
-    call: input('call', CALLS.join(' or '), (text) => CALLS.find((call) => call === text) ?? false),
+    call,
+    publication:
+      call === 'registry-publish'
+        ? {
+            name: input('registry-name', 'the name of the wasm in the Registry', anyText),
+            version: input('registry-version', 'the new version, such as 1.2.0', anyText),
+          }
+        : undefined,
     node: input(
       'rpc-url',
       'the https address of a node',

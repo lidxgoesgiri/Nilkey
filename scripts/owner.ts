@@ -2,11 +2,13 @@
  * Calls that only the owner of a release account can make. OWNER_KEYS in .env has the secret keys of
  * the owner, with commas between them.
  *
- *   npm run owner -- test       shows that the keys work, and changes nothing
- *   npm run owner -- revoke     removes the rule of a workflow, which can then release nothing
- *   npm run owner -- restore    adds the rule of the arena again, under a new number
+ *   npm run owner -- test             shows that the keys work, and changes nothing
+ *   npm run owner -- revoke           removes the rule of a workflow, which can then release nothing
+ *   npm run owner -- allow-publish    lets the workflow of a rule also publish in the Stellar
+ *                                     Registry, only as `--name my-contract`
+ *   npm run owner -- restore          adds the rule of the arena again, under a new number
  *
- * This is about the arena on testnet. For another account, `test` and `revoke` take
+ * This is about the arena on testnet. For another account, all but `restore` take
  * `--account C… --rule 1`.
  */
 import { writeFileSync } from 'node:fs';
@@ -14,7 +16,15 @@ import { parseArgs } from 'node:util';
 import { keypairSigner, ownerCall, testnetFeePayer } from '@nilkey/sdk';
 import { contract, Keypair, scValToNative, xdr } from '@stellar/stellar-sdk';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
-import { allowedCalls, DEPLOYMENT, node, passphrase, read } from './testnet.ts';
+import {
+  allowedCalls,
+  allowedPublications,
+  DEPLOYMENT,
+  node,
+  passphrase,
+  REGISTRY,
+  read,
+} from './testnet.ts';
 
 const { contracts, rules } = deployment;
 const { positionals, values } = parseArgs({
@@ -22,6 +32,7 @@ const { positionals, values } = parseArgs({
   options: {
     account: { type: 'string' },
     rule: { type: 'string' },
+    name: { type: 'string' },
   },
 });
 const { account = contracts.arena_account.id, rule = rules.arena_account.id } = values;
@@ -41,41 +52,72 @@ async function call(name: string, args: xdr.ScVal[]) {
   return txHash;
 }
 
+interface NewRule {
+  name: string;
+  /** Who signs: the contract that checks tokens, and the workflow in the form of docs/protocol.md. */
+  verifier: string;
+  identity: string;
+  target: string;
+  policy: string;
+  allowed: { function: string; pinned: Map<number, Uint8Array> }[];
+}
+
+/** Lets a workflow make a few calls of one contract. Returns the number of the rule. */
+async function addRule(rule: NewRule): Promise<number> {
+  const wasm = await node.getContractWasmByContractId(account);
+  const spec = contract.Spec.fromWasm(Buffer.from(wasm));
+  const elementType = xdr.ScSpecTypeDef.scSpecTypeUdt(
+    new xdr.ScSpecTypeUdt({ name: 'AllowedCall' }),
+  );
+  const calls = xdr.ScSpecTypeDef.scSpecTypeVec(new xdr.ScSpecTypeVec({ elementType }));
+  const identity = Buffer.from(rule.identity, 'hex');
+  const txHash = await call(
+    'add_context_rule',
+    spec.funcArgsToScVals('add_context_rule', {
+      context_type: { tag: 'CallContract', values: [rule.target] },
+      name: rule.name,
+      valid_until: undefined,
+      signers: [{ tag: 'External', values: [rule.verifier, identity] }],
+      policies: new Map([[rule.policy, spec.nativeToScVal(rule.allowed, calls)]]),
+    }),
+  );
+  const sent = await node.getTransaction(txHash);
+  if (sent.status !== 'SUCCESS' || !sent.returnValue) throw new Error(`${txHash} is missing`);
+  return scValToNative(sent.returnValue).id;
+}
+
 const commands: Record<string, () => Promise<unknown>> = {
   async test() {
     const rule = (await read(account, 'get_context_rule', ruleId)) as { name: string };
     await call('update_context_rule_name', [ruleId, xdr.ScVal.scvString(rule.name)]);
   },
   revoke: () => call('remove_context_rule', [ruleId]),
+  async 'allow-publish'() {
+    const { name } = values;
+    if (!name) throw new Error('Add the name in the Registry, such as --name my-contract');
+    const found = (await read(account, 'get_context_rule', ruleId)) as {
+      signers: [kind: string, verifier: string, identity: string][];
+      policies: string[];
+    };
+    const [[signer], [policy]] = [found.signers, found.policies];
+    if (signer?.[0] !== 'External' || !policy)
+      throw new Error(`Rule ${rule} is not for a workflow`);
+    const [, verifier, identity] = signer;
+    const allowed = allowedPublications(name, account);
+    const target = REGISTRY;
+    const id = await addRule({ name: 'publish', verifier, identity, target, policy, allowed });
+    console.log(`The workflow of rule ${rule} can now publish ${name} with rule ${id}`);
+  },
   async restore() {
-    const wasm = await node.getContractWasmByContractId(account);
-    const spec = contract.Spec.fromWasm(Buffer.from(wasm));
+    const [verifier, policy] = [contracts.verifier.id, contracts.policy.id];
     const { target, identity } = rules.arena_account;
-    const elementType = xdr.ScSpecTypeDef.scSpecTypeUdt(
-      new xdr.ScSpecTypeUdt({ name: 'AllowedCall' }),
-    );
-    const calls = xdr.ScSpecTypeDef.scSpecTypeVec(new xdr.ScSpecTypeVec({ elementType }));
-    const txHash = await call(
-      'add_context_rule',
-      spec.funcArgsToScVals('add_context_rule', {
-        context_type: { tag: 'CallContract', values: [target] },
-        name: 'upgrade',
-        valid_until: undefined,
-        signers: [
-          { tag: 'External', values: [contracts.verifier.id, Buffer.from(identity, 'hex')] },
-        ],
-        policies: new Map([
-          [contracts.policy.id, spec.nativeToScVal(allowedCalls(account), calls)],
-        ]),
-      }),
-    );
-    const sent = await node.getTransaction(txHash);
-    if (sent.status !== 'SUCCESS' || !sent.returnValue) throw new Error(`${txHash} is missing`);
-    rules.arena_account.id = scValToNative(sent.returnValue).id;
+    const allowed = allowedCalls(account);
+    const id = await addRule({ name: 'upgrade', verifier, identity, target, policy, allowed });
+    rules.arena_account.id = id;
     writeFileSync(DEPLOYMENT, `${JSON.stringify(deployment, null, 2)}\n`);
-    console.log(`The arena now has rule ${rules.arena_account.id}. Commit ${DEPLOYMENT}`);
+    console.log(`The arena now has rule ${id}. Commit ${DEPLOYMENT}`);
   },
 };
 const command = commands[positionals[0] ?? ''];
-if (!command) throw new Error('Usage: npm run owner -- test | revoke | restore');
+if (!command) throw new Error(`Usage: npm run owner -- ${Object.keys(commands).join(' | ')}`);
 await command();
