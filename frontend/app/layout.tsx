@@ -8,6 +8,14 @@ import '@/styles/parts.css';
 import '@/styles/ticket.css';
 import '@/styles/app.css';
 import '@/styles/motion.css';
+// The styles of the pages come along, so everything is one file. Next.js fetches files of linked
+// pages ahead of time, and the browser warns about each one that the visitor does not need.
+import './home.css';
+import './home-motion.css';
+import './lab/lab.css';
+import './demo/demo.css';
+import './releases/[id]/release.css';
+import './install/install.css';
 
 const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo' });
 // Only small values use it, so it does not compete with the first picture.

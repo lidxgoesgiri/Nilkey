@@ -6,7 +6,6 @@ import { Wake } from '@/components/wake';
 import { ATTACKS, NETWORK, RECORDED } from '@/lib/data';
 import { REPO_PUBLIC } from '@/lib/site';
 import { Lab } from './lab';
-import './lab.css';
 
 export const metadata: Metadata = {
   title: 'Run an attack',

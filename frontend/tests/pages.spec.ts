@@ -140,6 +140,23 @@ test('before the fonts come, no page is wider than a phone', async ({ page }) =>
   }
 });
 
+test('the console says nothing but which request failed', async ({ context }) => {
+  const said: string[] = [];
+  context.on('console', (message) => {
+    if (!message.text().startsWith('Failed to load resource')) said.push(message.text());
+  });
+  await Promise.all(
+    PAGES.map(async (path) => {
+      const page = await context.newPage();
+      await fakeApi(page);
+      await page.goto(path);
+      // Chrome names a file that was fetched for nothing three seconds after the page has loaded
+      await page.waitForTimeout(4000);
+    }),
+  );
+  expect(said).toEqual([]);
+});
+
 for (const path of ['/demo', '/releases', '/releases/12'])
   test(`without a script ${path} says what is missing`, async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });

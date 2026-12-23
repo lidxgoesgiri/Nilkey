@@ -14,8 +14,6 @@ import { vars } from '@/lib/vars';
 import { Panel } from './_home/hero';
 import { CountUp } from './_home/numbers';
 import { RawToken } from './_home/token';
-import './home.css';
-import './home-motion.css';
 
 const { release, claims, facts, raw } = RECORDED;
 const DAY = date(release.token.issued_at);

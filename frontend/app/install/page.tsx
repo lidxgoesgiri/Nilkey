@@ -3,7 +3,6 @@ import { Page } from '@/components/page';
 import { Data } from '@/components/parts';
 import { Wake } from '@/components/wake';
 import { Install } from './install';
-import './install.css';
 
 const LEAD =
   'Seven fields give you four steps: the exact commands and a workflow file. Nothing runs until you run it.';

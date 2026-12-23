@@ -8,7 +8,6 @@ import { date, time } from '@/lib/format';
 import { inExplorer, REPO_PUBLIC } from '@/lib/site';
 import { factsOf, tokenIn } from '@/lib/token';
 import { Proofs } from './proofs';
-import './release.css';
 
 type Props = {
   release: ReleaseDetail;

@@ -4,7 +4,6 @@ import { Chip, NeedsScript } from '@/components/parts';
 import { EARLIER, NETWORK, RECORDED } from '@/lib/data';
 import { short } from '@/lib/format';
 import { Demo } from './demo';
-import './demo.css';
 
 export const metadata: Metadata = {
   title: 'Demo contract',
