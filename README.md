@@ -185,7 +185,7 @@ The same run can [publish the wasm in the Stellar Registry](docs/install.md#publ
 | New signing keys | A token of GitHub [changed the keys](evidence/README.md#new-signing-keys) of a verifier that exists for this test. The verifier of the demo still has its first keys, because GitHub has not changed them since. |
 | Installation | [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#how-it-was-installed) followed the plan of our API. Its workflow is the [one above](#use-it-for-your-contract) with two lines for the Registry, and [this run](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51433627403) released a new version with it. |
 | API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/releases). It has no GitHub token yet, so live releases answer 503 there. |
-| Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks, the releases and the plans come from the API when you ask for them. The home page shows a release that we recorded, and says so. |
+| Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks, the releases and the plans come from the API. The home page sends the 12 attacks by itself once in a visit, or when you press the button if your system asks for less motion. Its release is one that we recorded, and says so. |
 
 Only the tests use made-up data.
 
