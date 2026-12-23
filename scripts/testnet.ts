@@ -5,6 +5,7 @@ import {
   encodeIdentity,
   type ReleaseAttempt,
   readContract,
+  SHARED_WORKFLOW,
   submit,
 } from '@nilkey/sdk';
 import {
@@ -177,3 +178,13 @@ export const identityOf = (workflow: Workflow, commit: string | null = null) =>
       workflowCommit: commit,
     }),
   );
+
+/** The identity of a rule that trusts the shared workflow, at the commit that new plans name. */
+export function atNewestCommit(identity: string) {
+  const { workflowPath, workflowCommit } = SHARED_WORKFLOW;
+  // docs/protocol.md has the layout. The path is at byte 51, and the commit is the end.
+  if (identity.slice(102, 166) !== hex(hash(workflowPath))) {
+    throw new Error('This rule does not trust the shared workflow');
+  }
+  return identity.slice(0, -40) + workflowCommit;
+}

@@ -30,7 +30,7 @@ curl https://nilkey-api.vercel.app/api/v1/setup-plans -o plan.json \
 
 Add `"deployer": "G..."` when another account sends the first transaction. An owner that is a contract needs this. With `{ "kind": "any_tag" }` as the `ref`, each pushed tag releases. Read the [limits](security.md#limits) before you choose that.
 
-The plan has a short workflow for your repository. It calls [`release.yml`](../.github/workflows/release.yml) of Nilkey, which builds your contract with `stellar contract build` and releases it. When your build needs other steps, add `"own_build": true`. You then get all the steps to change, and the release account trusts the file in your repository. [Architecture](architecture.md#the-shared-workflow) compares the two.
+The plan has a short workflow for your repository. It calls [`release.yml`](../.github/workflows/release.yml) of Nilkey, which builds your contract with Rust 1.100.1 and releases it. Add `"own_build": true` when your build needs another version of Rust or other steps, or when your repository has symlinks or submodules. You then get all the steps to change, and the release account trusts the file in your repository. [Architecture](architecture.md#the-shared-workflow) compares the two.
 
 This prints the plan and writes the workflow file. It stops when there is a file with that name already:
 
@@ -65,7 +65,7 @@ The run shows the code of the contract and what to do. These are the usual reaso
 | 4006 `UnknownKey` | GitHub signs with a new key that the verifier does not have yet |
 | 4012 `EnvironmentMismatch` | The job names another environment, or none |
 | 4013 `WorkflowMismatch` | The rule trusts another workflow file |
-| 4014 `WorkflowCommitMismatch` | Your workflow calls `release.yml` at another commit than the plan |
+| 4014 `WorkflowCommitMismatch` | Your workflow calls `release.yml` at another commit than the [rule names](#later) |
 | 4015 `RefMismatch` | The run started from another branch |
 | 4017 `RerunNotAllowed` | Somebody pressed "Re-run". Start a new run. |
 
@@ -80,6 +80,14 @@ Run these in a clone of Nilkey after `npm ci`. The file `.env` has the secret ke
 ```bash
 npm run owner -- revoke --account C... --rule 1
 ```
+
+**Use the newest `release.yml`.** The rule names its commit, so your releases stop when only your workflow changes. The owner updates the rule in two calls, and the command prints the commit for your workflow:
+
+```bash
+npm run owner -- update-workflow --account C... --rule 1
+```
+
+A rule for the [Stellar Registry](#publish-in-the-stellar-registry) needs the same. Read what changed in `release.yml` first, because the new commit gets the right to release.
 
 **Take your contract back, or move it.** The owner can make any call as the release account. Save this as `move.ts`, fill in the addresses and run `node --env-file=.env move.ts`:
 
@@ -111,7 +119,7 @@ curl -s https://nilkey-api.vercel.app/api/v1/network
 stellar contract extend --network testnet --source <any funded key> --wasm-hash <hash> --ledgers-to-extend 1555200
 ```
 
-**Rename the environment, release from another branch, or call a newer `release.yml`.** The rule names these, so releases stop. Ask for a new plan, create its release account, and move the contract there with the script above. Your repository and your workflow file can get a new name, unless you build with steps of your own.
+**Rename the environment or release from another branch.** The rule names both, so releases stop. Ask for a new plan, create its release account, and move the contract there with the script above. Your repository and your workflow file can get a new name, unless you build with steps of your own.
 
 **An owner that is a contract** signs in its own way. Give `ownerCall()` a `signEntry` that lets your wallet sign the entry it gets.
 

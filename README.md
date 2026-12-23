@@ -96,6 +96,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 | Command | What it does |
 |---|---|
 | `npm run demo` | Runs the attacks and checks the newest release again |
+| `npm run rebuild -- <transaction>` | Checks a release of any contract again, and repeats its build. Needs git and Docker. |
 | `npm run dev` | Starts the API |
 | `npm test` | Tests the SDK, the action, the API and the workflows |
 | `npm test` in `frontend/` | Builds the website and tests it in Chrome, which has to be installed |
@@ -147,7 +148,7 @@ permissions: {}
 jobs:
   release:
     # The release account trusts this workflow only at this commit.
-    uses: lidxgoesgiri/Nilkey/.github/workflows/release.yml@8d8d57decbbff1360b99d200eeecc1281145c2fb
+    uses: lidxgoesgiri/Nilkey/.github/workflows/release.yml@a5492abeafac9f8dd1f2371cda580f067e83b1c5
     permissions: { contents: read, id-token: write, attestations: write }
     with:
       environment: "production"
