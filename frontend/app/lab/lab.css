@@ -123,6 +123,9 @@
     .nk-pick-s {
       display: none;
     }
+    .stage {
+      padding-top: 51px; /* as wide as the sides, because the list beside it is taller */
+    }
     .under {
       grid-template-columns: 1fr auto;
       align-items: center;
