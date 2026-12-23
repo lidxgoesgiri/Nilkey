@@ -1,9 +1,11 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
+import { findTransaction } from '../platform/chain.ts';
 import { required } from '../platform/database.ts';
 import { Problem, problems } from '../platform/problems.ts';
 import { Nullable } from '../platform/schemas.ts';
 import type { Services } from '../platform/services.ts';
+import { inspect, readIssuerKeys } from './inspect.ts';
 import { Release, ReleaseId, ReleaseRecord } from './schemas.ts';
 import { type CatchUp, readSyncState } from './sync.ts';
 
@@ -17,17 +19,18 @@ const Releases = Type.Object({
 });
 
 const PAGE_SIZE = 20;
+const TransactionHash = Type.String({ pattern: '^[0-9a-f]{64}$' });
 const Query = Type.Object({
   account: Type.Optional(Type.String({ pattern: '^C[A-Z2-7]{55}$' })),
   run_id: Type.Optional(Type.String({ pattern: '^[1-9][0-9]{0,19}$' })),
-  tx_hash: Type.Optional(Type.String({ pattern: '^[0-9a-f]{64}$' })),
+  tx_hash: Type.Optional(TransactionHash),
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 50, default: PAGE_SIZE })),
   cursor: Type.Optional(ReleaseId),
 });
 
 export const releaseRoutes: FastifyPluginAsyncTypebox<Services & { catchUp: CatchUp }> = async (
   app,
-  { sql: database, catchUp },
+  { node, sql: database, catchUp },
 ) => {
   const list = {
     operationId: 'listReleases',
@@ -73,5 +76,30 @@ export const releaseRoutes: FastifyPluginAsyncTypebox<Services & { catchUp: Catc
       SELECT details, record FROM releases WHERE id = ${request.params.id}`;
     if (!row) throw new Problem('not-found', 'No release has this number');
     return { ...row.details, record: row.record };
+  });
+
+  const { id: _, ...inspected } = Release.properties;
+  const any = {
+    operationId: 'inspectTransaction',
+    summary: 'Checks a release of any contract on testnet again',
+    description: 'Also of an account that is not on the list. The server stores nothing.',
+    params: Type.Object({ tx_hash: TransactionHash }),
+    response: {
+      200: Type.Object(inspected),
+      ...problems('invalid-request', 'not-found', 'not-a-release'),
+      ...problems('upstream-failed', 'upstream-timeout'),
+    },
+  };
+  app.get('/inspections/:tx_hash', { schema: any }, async (request) => {
+    const { tx_hash: txHash } = request.params;
+    const found = await findTransaction(txHash);
+    if (!found) throw new Problem('not-found', 'Testnet has no transaction with this hash');
+    if (!found.successful) throw new Problem('not-a-release', 'The network refused it');
+    const { ledger, envelope_xdr: envelope } = found;
+    const closedAt = Date.parse(found.created_at) / 1000;
+    const keys = await readIssuerKeys(node);
+    return inspect({ txHash, ledger, closedAt, envelope }, keys).catch((error: Error) => {
+      throw new Problem('not-a-release', error.message);
+    });
   });
 };

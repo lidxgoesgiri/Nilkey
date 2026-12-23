@@ -1254,6 +1254,225 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/inspections/{tx_hash}:
+    get:
+      operationId: inspectTransaction
+      summary: Checks a release of any contract on testnet again
+      description: Also of an account that is not on the list. The server stores nothing.
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[0-9a-f]{64}$
+          in: path
+          name: tx_hash
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tx_hash
+                  - ledger
+                  - closed_at
+                  - account
+                  - rule_id
+                  - call
+                  - source
+                  - token
+                  - checks
+                  - verified
+                  - links
+                properties:
+                  tx_hash:
+                    type: string
+                    description: SHA-256 in hex
+                  ledger:
+                    type: integer
+                  closed_at:
+                    type: string
+                    format: date-time
+                  account:
+                    type: string
+                    description: Address of a contract
+                    examples:
+                      - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                  rule_id:
+                    type: integer
+                  call:
+                    type: object
+                    required:
+                      - contract
+                      - function
+                      - args
+                    properties:
+                      contract:
+                        type: string
+                        description: Address of a contract
+                        examples:
+                          - CANR35HAO5DL3HGAFNLDUQ5MTVHZCFTYKQKDZD7ZYJD56PDQZC47QMNG
+                      function:
+                        type: string
+                      args:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            - type
+                            - value
+                          properties:
+                            type:
+                              enum:
+                                - bytes
+                                - address
+                                - xdr
+                            value:
+                              type: string
+                              description: Bytes in hex, XDR in base64
+                  source:
+                    type: object
+                    required:
+                      - repository
+                      - repository_id
+                      - ref
+                      - commit
+                      - workflow
+                      - environment
+                      - event
+                      - run_id
+                      - run_attempt
+                      - actor
+                    properties:
+                      repository:
+                        type: string
+                      repository_id:
+                        type: string
+                      ref:
+                        type: string
+                      commit:
+                        type: string
+                        description: Full hash of a Git commit
+                      workflow:
+                        type: string
+                      environment:
+                        type: string
+                      event:
+                        type: string
+                      run_id:
+                        type: string
+                      run_attempt:
+                        type: integer
+                      actor:
+                        type: string
+                    description: The workflow run that signed the release, as its token says
+                  token:
+                    type: object
+                    required:
+                      - key_id
+                      - issued_at
+                      - expires_at
+                    properties:
+                      key_id:
+                        type: string
+                      issued_at:
+                        type: string
+                        format: date-time
+                      expires_at:
+                        type: string
+                        format: date-time
+                  checks:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - passed
+                      properties:
+                        id:
+                          anyOf:
+                            - type: string
+                              description: GitHub signed the token
+                              enum:
+                                - signature
+                            - type: string
+                              description: The token was issued for this call only
+                              enum:
+                                - audience
+                            - type: string
+                              description: The workflow is the one that the rule accepts
+                              enum:
+                                - identity
+                            - type: string
+                              description: The token was valid when the ledger closed
+                              enum:
+                                - time
+                            - type: string
+                              description: The transaction ran the call that was approved
+                              enum:
+                                - call
+                        passed:
+                          type: boolean
+                    description: What the server checked again, without the help of the contracts
+                  verified:
+                    type: boolean
+                    description: Whether every check passed
+                  links:
+                    type: object
+                    required:
+                      - transaction
+                      - run
+                      - commit
+                    properties:
+                      transaction:
+                        type: string
+                      run:
+                        type: string
+                      commit:
+                        type: string
+        "400":
+          description: The request does not follow the schema
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: There is nothing at this address
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: This transaction is not a release
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Something went wrong here
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The Stellar node or GitHub does not answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "504":
+          description: The Stellar node or GitHub takes too long to answer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/live-releases:
     post:
       operationId: startLiveRelease
