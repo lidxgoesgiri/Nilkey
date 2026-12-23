@@ -1,7 +1,10 @@
 # Builds the demo contract and upgrades it on testnet. The run itself signs the upgrade, so there is
 # no key to store, neither here nor in the settings of the repository.
 name: demo-release
-on: { workflow_dispatch: }
+on:
+  workflow_dispatch:
+  # Nodes forget a transaction after 7 days. This way they always have a release that one can check.
+  schedule: [{ cron: "41 3 * * 1,4" }]
 permissions: {}
 concurrency: { group: demo-release, cancel-in-progress: false }
 jobs:

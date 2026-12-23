@@ -62,7 +62,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 
 **Moving repositories.** After you rename or transfer your repository, its tokens stop to match and the owner has to add a new rule. The same holds for Nilkey: our verifiers accept new signing keys only from `lidxgoesgiri/Nilkey`, so this repository has to stay where it is.
 
-**New signing keys.** Somebody has to run [`key-watch.yml`](../.github/workflows/key-watch.yml), and an active key has to sign for the next set. If GitHub replaced all of its keys at once, the verifier could not follow. Owners would then add a rule with a new verifier. If GitHub withdraws a key while it waits, anyone can still activate it until the next proposal removes it.
+**New signing keys.** [`key-watch.yml`](../.github/workflows/key-watch.yml) looks for them every hour. GitHub stops that schedule after 60 days without activity in this repository, and then somebody has to start the workflow. An active key has to sign for the next set. If GitHub replaced all of its keys at once, the verifier could not follow. Owners would then add a rule with a new verifier. If GitHub withdraws a key while it waits, anyone can still activate it until the next proposal removes it.
 
 **Rent.** Stellar archives data when nobody pays rent for it. A release extends the lifetime of the rules, the signing key and the contracts to 30 days. It leaves out the code of the contracts, because rent can rise far: on 22 December 2026, 30 days for this code cost about 45,000 XLM on testnet, 170 times the usual price. [Anyone can pay](install.md#later) for the code. When it expires, the next release restores it and pays for seven days.
 

@@ -3,6 +3,7 @@
  * Only a run on GitHub gets those, so `.github/workflows/e2e.yml` starts this.
  *
  *   arena             a release of the arena contract, then three attacks on it
+ *   revoked           the same workflow after `npm run owner -- revoke`
  *   wrong-workflow    this workflow tries to release the demo contract, which is not its own
  *
  * What each of them did goes to evidence/, in the same form as the action writes it.
@@ -158,19 +159,19 @@ async function arena() {
   });
 }
 
-async function wrongWorkflow() {
-  const deployed = Buffer.from(contracts.demo_app.wasm_hash, 'hex');
-  const call = calls.upgrade(contracts.demo_app.id, deployed, contracts.demo_account.id);
-  await play({
-    name: 'other-workflow',
-    refusal: 'WorkflowMismatch (4013)',
-    signer: 'demo_account',
-    call,
-    run: () => releaseOf('demo_account', call),
-  });
-}
+/** Asks for a release that has to be refused. */
+const refused = (name: string, refusal: string, of: 'arena' | 'demo') => async () => {
+  const { id, wasm_hash } = contracts[`${of}_app`];
+  const signer = `${of}_account` as const;
+  const call = calls.upgrade(id, Buffer.from(wasm_hash, 'hex'), contracts[signer].id);
+  await play({ name, refusal, signer, call, run: () => releaseOf(signer, call) });
+};
 
-const suites: Record<string, () => Promise<void>> = { arena, 'wrong-workflow': wrongWorkflow };
+const suites: Record<string, () => Promise<void>> = {
+  arena,
+  revoked: refused('revoked', 'ContextRuleNotFound (3000)', 'arena'),
+  'wrong-workflow': refused('other-workflow', 'WorkflowMismatch (4013)', 'demo'),
+};
 const suite = suites[process.argv[2] ?? ''];
-if (!suite) throw new Error('Usage: e2e arena | wrong-workflow');
+if (!suite) throw new Error(`Usage: e2e ${Object.keys(suites).join(' | ')}`);
 await suite();
