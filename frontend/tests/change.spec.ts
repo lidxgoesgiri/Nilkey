@@ -62,7 +62,7 @@ const place = (page: Page, selector: string) =>
 // From where, what is clicked, which ticket goes along, and the heading of the new page.
 // The last one loads a new document, the others do not.
 const ways: [string, string, string, string][] = [
-  ['/', '.acts .nk-btn >> nth=0', '.panel .nk-ticket', 'Run an attack'],
+  ['/', '.nk-nav a >> nth=1', '.show .nk-ticket', 'Run an attack'],
   ['/lab', '.nk-nav a >> nth=0', '.stage .nk-ticket', 'Demo contract'],
   ['/releases', 'a.nk-rel >> nth=3', 'a.nk-rel >> nth=3 >> .nk-ticket', 'Release'],
   ['/releases/recorded', '.nk-nav a >> nth=1', '.nk-say .nk-ticket', 'Run an attack'],
@@ -92,7 +92,7 @@ test('the landing page draws its own ticket', async ({ page }) => {
   await page.goto('/lab');
   await running(page, 'header a');
   await page.locator('header .nk-logo').click();
-  await expect(page.locator('.panel')).toHaveClass(/is-playing/);
+  await expect(page.locator('.hero')).toHaveClass(/is-opening/);
   expect((await moved(page)).map(({ name }) => name)).not.toContain(TICKET);
 });
 

@@ -1,44 +1,68 @@
 :where(.home) {
-  /* Hero: the ticket is drawn, its facts arrive, and the 21 holes are punched in order.
-     Should the script not come within four seconds, the finished ticket appears by itself. */
-  @media (prefers-reduced-motion: reduce), (scripting: none) {
-    .replay {
-      display: none;
+  @media (prefers-reduced-motion: no-preference) {
+    /* A-02. The opening: title, 13 small tickets, the big one, its 21 holes, the word. It needs no script. */
+    .is-opening h1 > span {
+      animation: rise 700ms var(--nk-ease-out) backwards;
     }
-  }
-  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-    .hero:has(.is-waiting, .is-ready, .is-drawing) h1 {
-      animation: rise var(--nk-t-slow) var(--nk-ease-out) backwards;
+    .is-opening h1 > span + span {
+      animation-delay: 80ms;
     }
-    .hero:has(.is-waiting, .is-ready, .is-drawing) .nk-lead {
+    .is-opening .nk-lead {
       --rise: 12px;
-      animation: rise var(--nk-t-slow) var(--nk-ease-out) 140ms backwards;
-    } /* 24 px would touch the buttons */
-    .panel.is-waiting :is(.nk-ticket, .now) {
-      animation: nk-fade var(--nk-t-base) 4s backwards;
+      animation: rise 700ms var(--nk-ease-out) 160ms backwards;
     }
-    .panel.is-waiting .was {
-      animation: was var(--nk-t-base) 4s both;
+    .is-opening .deck li {
+      animation:
+        rise 300ms var(--nk-ease-out) calc(200ms + var(--k) * 30ms) backwards,
+        nk-fade 200ms linear calc(200ms + var(--k) * 30ms) backwards;
     }
-    .panel.is-ready :is(.nk-ticket, .now) {
-      opacity: 0;
+    .is-opening .show .nk-edge path {
+      animation: nk-draw 500ms var(--nk-ease-out) both;
     }
-    .panel.is-ready .was {
-      opacity: 1;
+    .is-opening .show .nk-sheet {
+      animation: nk-fade 150ms var(--nk-ease-out) 450ms backwards;
     }
-    .panel.is-playing dl > div {
-      animation: slide var(--nk-t-base) var(--nk-ease-out) calc(var(--t0) + var(--i) * 200ms)
-        backwards;
+    .is-opening .show dl > div {
+      animation: slide 300ms var(--nk-ease-out) calc(550ms + var(--i) * 60ms) backwards;
     }
-    .panel.is-playing .nk-hole::after {
-      animation: nk-punch-pop var(--nk-t-fast) var(--nk-ease-out)
-        calc(var(--t0) + 900ms + var(--i) * 100ms) both;
+    .is-opening .show .nk-hole::after {
+      animation: nk-punch-pop 150ms var(--nk-ease-out) calc(700ms + var(--i) * 45ms) both;
     }
-    .panel.is-playing .was {
-      animation: was var(--nk-t-base) var(--nk-ease-out) calc(var(--t0) + 3100ms) both;
+    .is-opening .show .word {
+      animation: stamp 200ms var(--nk-ease-out) 1700ms backwards;
     }
-    .panel.is-playing .now {
-      animation: nk-fade var(--nk-t-base) var(--nk-ease-out) calc(var(--t0) + 3100ms) backwards;
+    /* The number runs half a hole ahead, because it changes in the middle between two numbers */
+    .is-opening .num b {
+      animation: number calc(21 * 45ms) linear calc(700ms - 0.5 * 45ms) both;
+    }
+    /* A-10. The answer. When the last hole is there: ring, word and a push back, together. */
+    .show .is-judging .num b {
+      animation:
+        number calc((var(--n) - 1) * var(--gap)) linear calc(-0.5 * var(--gap)) both,
+        stop 1ms var(--land) forwards;
+    }
+    .show .is-judging:not(.is-stopped) .num b {
+      animation-name: number; /* no check stops this one */
+    }
+    .show .is-judging .word {
+      animation: stamp 200ms var(--nk-ease-out) var(--land) backwards;
+    }
+    .show > .is-judging.is-stopped {
+      animation: push var(--nk-t-base) var(--nk-ease-out) var(--land);
+    }
+    /* A-34. The small ones answer to the hand */
+    .slot {
+      transition:
+        translate var(--nk-t-fast) var(--nk-ease-out),
+        scale var(--nk-t-fast) var(--nk-ease-out);
+    }
+    .deck button:active .slot {
+      scale: 0.96;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .deck button:hover .slot {
+        translate: 0 -5px;
+      }
     }
   }
   /* The scenes that follow the scroll. Without them the page in home.css is complete. */
@@ -587,6 +611,39 @@
   from {
     opacity: 0;
     translate: -8px 0;
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 1.3;
+  }
+}
+@keyframes push {
+  35% {
+    translate: 0 10px;
+  }
+}
+@property --count {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+/* Blue as long as it counts. The check that stops is the one that turns it red. */
+@keyframes number {
+  from {
+    --count: 0;
+    color: var(--nk-blue);
+  }
+  to {
+    --count: calc(var(--n) - 1);
+    color: var(--nk-blue);
+  }
+}
+@keyframes stop {
+  to {
+    --count: var(--n);
+    color: var(--nk-refused);
   }
 }
 @keyframes was {

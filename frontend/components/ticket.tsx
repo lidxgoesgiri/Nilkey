@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 import { CHECKS, nameOf, type State } from '@/lib/checks';
 import { short } from '@/lib/format';
 import type { Facts } from '@/lib/token';
@@ -31,15 +31,32 @@ type Props = {
   marks?: Record<string, string | undefined>;
   /** For the tickets that only decorate. */
   hidden?: boolean;
+  style?: CSSProperties;
+  /** More on the paper, next to the facts and the key. */
+  children?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 };
 
 /** A token as a ticket: four facts, and a hole for each of the 21 checks. The holes form a key. */
-export function Ticket({ rows, state = 0, className = '', edge, marks, hidden, ref }: Props) {
+export function Ticket({
+  rows,
+  state = 0,
+  className = '',
+  edge,
+  marks,
+  hidden,
+  style,
+  children,
+  ref,
+}: Props) {
   const refused = typeof state === 'object' ? state.refused : 0;
   const passed = typeof state === 'object' ? state.refused - 1 : state;
   return (
-    <div ref={ref} className={`nk-ticket ${className}`} style={vars({ '--n': refused || 22 })}>
+    <div
+      ref={ref}
+      className={`nk-ticket ${className}`}
+      style={{ ...vars({ '--n': refused || 22 }), ...style }}
+    >
       {edge && (
         <>
           <svg className="nk-edge nk-edge-l" viewBox="0 0 690 276" aria-hidden="true">
@@ -79,7 +96,28 @@ export function Ticket({ rows, state = 0, className = '', edge, marks, hidden, r
             />
           ))}
         </div>
+        {children}
       </div>
     </div>
+  );
+}
+
+const HOLES = CHECKS.map(([line, column]) => [16 + (column - 1) * 6.8, 6.4 + (line - 1) * 6.8]);
+/** A line of no length with round ends is a dot. */
+const dots = (holes: number[][]) =>
+  holes.map(([x, y]) => `M${x?.toFixed(1)} ${y?.toFixed(1)}h0`).join('');
+
+/** A ticket without text as one picture, for many of them: with 21 elements each, 13 tickets doubled the time to the first picture of the page. */
+export function SmallTicket({ state }: { state: State }) {
+  const refused = typeof state === 'object' ? state.refused : 0;
+  const passed = typeof state === 'object' ? state.refused - 1 : state;
+  const [x, y] = HOLES[refused - 1] ?? [];
+  return (
+    <svg className="nk-small-ticket" viewBox="0 0 100 40" aria-hidden="true">
+      <path className="paper" d="M0 0H95L100 5V40H0Z" />
+      <path className="open" d={dots(HOLES.slice(0, passed))} />
+      <path className="closed" d={dots(HOLES.slice(refused || passed))} />
+      {refused > 0 && <circle className="ring" cx={x?.toFixed(1)} cy={y?.toFixed(1)} r="1.6" />}
+    </svg>
   );
 }

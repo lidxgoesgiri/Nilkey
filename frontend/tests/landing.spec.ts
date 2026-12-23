@@ -1,59 +1,16 @@
 import recorded from '../data/recorded.json' with { type: 'json' };
-import { expect, fakeApi, punched, reportTogether, running, scrollInto, test } from './kit';
+import { expect, fakeApi, punched, reportTogether, scrollInto, test } from './kit';
 
-const TICKET = '.panel .nk-ticket';
-const shown = '.panel .now';
+const TICKET = '.show .nk-ticket';
 
 test.beforeEach(async ({ page }) => {
   await fakeApi(page);
-});
-
-test('the opening punches 21 holes, once in a visit, and Replay plays it again', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await expect(page.locator('.panel')).toHaveClass(/is-playing/);
-  expect(await punched(page, TICKET)).toBe(0);
-  await expect.poll(() => punched(page, TICKET), { timeout: 9000 }).toBe(21);
-  await expect(page.locator(shown)).toHaveCSS('opacity', '1');
-
-  await page.getByRole('button', { name: 'Replay' }).click();
-  expect(await punched(page, TICKET)).toBeLessThan(3);
-  await expect.poll(() => punched(page, TICKET), { timeout: 9000 }).toBe(21);
-
-  // After a reload, and after a visit to another page, the ticket is there at once
-  await page.reload();
-  expect(await punched(page, TICKET)).toBe(21);
-  await expect(page.locator('.panel')).toHaveClass(/is-done/);
-  await running(page, 'main a');
-  await page.getByRole('link', { name: 'Run an attack' }).first().click();
-  await page.waitForURL('**/lab');
-  await page.goBack();
-  await expect(page.locator('.panel')).toHaveClass(/is-done/);
-  expect(await punched(page, TICKET)).toBe(21);
-
-  // Also when the reload was on that other page
-  await page.goto('/lab');
-  await running(page, 'main button');
-  await page.locator('.nk-bar .nk-logo').click();
-  await expect(page.locator('.panel')).toHaveClass(/is-done/);
-});
-
-test('the ticket comes in a window that is lower than the ticket', async ({ page }) => {
-  // A laptop at 400% zoom
-  await page.setViewportSize({ width: 341, height: 160 });
-  await page.goto('/');
-  await scrollInto(page, TICKET, 0.5);
-  await expect(page.locator(TICKET)).toHaveCSS('opacity', '1');
 });
 
 test('what comes on screen while the page still starts is seen', async ({ page }) => {
   await reportTogether(page);
   await page.setViewportSize({ width: 375, height: 500 });
   await page.goto('/');
-  await expect(page.locator('.panel')).toHaveClass(/is-ready/);
-  await scrollInto(page, TICKET, 0.5);
-  await expect.soft(page.locator('.panel')).toHaveClass(/is-playing/);
   for (const number of await page.locator('.numbers li').all()) {
     await number.scrollIntoViewIfNeeded();
     await expect.soft(number).toHaveClass('is-counting');
@@ -67,32 +24,19 @@ test('what comes on screen while the page still starts is seen', async ({ page }
   await expect(ticket).toHaveClass(/is-seen/);
 });
 
-test('the opening plays when the browser refuses storage', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, 'sessionStorage', {
-      get() {
-        throw new DOMException('blocked', 'SecurityError');
-      },
-    });
-  });
-  await page.goto('/');
-  await expect.poll(() => punched(page, TICKET), { timeout: 9000 }).toBe(21);
-});
-
-test('the ticket does not wait for a script that never comes', async ({ page }) => {
+test('nothing waits for a script that never comes', async ({ page }) => {
   await page.route('**/*.js', (route) => route.abort());
   await page.goto('/');
-  await expect(page.locator(TICKET)).toHaveCSS('opacity', '0');
-  await expect(page.locator(TICKET)).toHaveCSS('opacity', '1', { timeout: 6000 });
-  expect(await punched(page, TICKET)).toBe(21);
+  await expect.poll(() => punched(page, TICKET)).toBe(21);
+  await expect(page.locator('.show .word')).toHaveCSS('opacity', '1');
   await expect(page.locator('.numbers .n').first()).toHaveText('21');
 });
 
 /** The whole story, standing still. */
 async function expectStill(page: import('@playwright/test').Page) {
-  await expect(page.locator(TICKET)).toHaveCSS('opacity', '1');
-  await expect(page.locator(shown)).toHaveCSS('opacity', '1');
-  await expect(page.getByRole('button', { name: 'Replay' })).toBeHidden();
+  expect(await punched(page, TICKET)).toBe(21);
+  await expect(page.locator('.show .word')).toHaveText('Upgraded Ledger 6398825');
+  await expect(page.locator('.deck li')).toHaveCount(13);
   await expect(page.locator('.pin')).toHaveCSS('position', 'static');
   await expect(page.locator('.run .tk1, .run .tk2')).toHaveCount(2);
   for (const title of await page.locator('.run .hd').all())
@@ -116,9 +60,12 @@ test.describe('without JavaScript', () => {
   test('the page is complete', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('h1')).toHaveText('Upgrade your contract without a stored key.');
-    await expect(page.locator(TICKET)).toHaveCSS('opacity', '1');
+    await expect(page.locator('.show .word')).toHaveText('Upgraded Ledger 6398825');
+    await expect.poll(() => punched(page, TICKET)).toBe(21);
     await expect(page.locator('.pin')).toHaveCSS('position', 'static');
-    await expect(page.getByRole('button', { name: 'Replay' })).toBeHidden();
+    // Without a script nobody can press these
+    await expect(page.locator('.hero button').first()).toBeHidden();
+    await expect(page.locator('.hero button:visible')).toHaveCount(0);
     await expect(page.locator('.numbers .n')).toHaveText(['21', '12', '36', '3']);
   });
 });

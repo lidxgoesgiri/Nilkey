@@ -9,9 +9,10 @@ import MEASURED from '@/data/measured.json';
 import { checkOf, nameOf } from '@/lib/checks';
 import { ATTACKS, attack, NETWORK, RECORDED } from '@/lib/data';
 import { date, short } from '@/lib/format';
+import { inExplorer } from '@/lib/site';
 import { factsOf } from '@/lib/token';
 import { vars } from '@/lib/vars';
-import { Panel } from './_home/hero';
+import { Hero } from './_home/hero';
 import { CountUp } from './_home/numbers';
 import { RawToken } from './_home/token';
 
@@ -19,14 +20,14 @@ const { release, claims, facts, raw } = RECORDED;
 const DAY = date(release.token.issued_at);
 const SECONDS = (Date.parse(release.closed_at) - Date.parse(release.token.issued_at)) / 1000;
 
-const Actions = () => (
-  <div className="acts">
-    <ButtonLink href="/lab">Run an attack</ButtonLink>
-    <ButtonLink href="/install" className="nk-btn2">
-      Plan your install
-    </ButtonLink>
-  </div>
-);
+// From left to right each one gets one check further, and only the real release has a whole key
+const IN_ORDER = ATTACKS.map(({ id, title, description, expected, input }) => ({
+  id,
+  title,
+  description,
+  expected,
+  rows: rowsOf(factsOf(input.token.claims)),
+})).sort((a, b) => checkOf(a.expected.code) - checkOf(b.expected.code));
 
 const Contract = () => (
   <span>
@@ -147,30 +148,17 @@ export default function Home() {
   return (
     <Page field="blue" className="home">
       <Wake />
-      <section className="hero nk-f-blue" data-bar="blue">
-        <div className="nk-wrap">
-          <h1 className="nk-display">Upgrade your contract without a stored key.</h1>
-          <div className="grid">
-            <div className="say">
-              <div>
-                <p className="nk-lead">
-                  GitHub signs one approval for one exact call. A contract on Stellar runs 21 checks
-                  on it before anything changes.
-                </p>
-                <Actions />
-              </div>
-              <p className="nk-small">Testnet only. Not audited.</p>
-            </div>
-            <Panel
-              tag={`Recorded · ${DAY}`}
-              rows={rowsOf(facts)}
-              contract={<Contract />}
-              state={<Outcome />}
-              url={release.links.transaction}
-            />
-          </div>
-        </div>
-      </section>
+      <Hero
+        attacks={IN_ORDER}
+        rule={NETWORK.demo_rule.workflow}
+        release={{
+          rows: rowsOf(facts),
+          ledger: release.ledger,
+          day: DAY,
+          url: release.links.transaction,
+        }}
+        verifier={inExplorer(NETWORK.contracts.verifier.id)}
+      />
 
       <section className="sec problem nk-f-white">
         <div className="nk-wrap">
@@ -426,7 +414,12 @@ export default function Home() {
         <div className="nk-wrap">
           <h2 className="nk-title">After the upgrade, GitHub stores no key to steal.</h2>
           <div className="row">
-            <Actions />
+            <div className="acts">
+              <ButtonLink href="/install">Plan your install</ButtonLink>
+              <ButtonLink href="/lab" className="nk-btn2">
+                Run an attack
+              </ButtonLink>
+            </div>
             <Ticket className="is-auto is-xl" rows={rowsOf(facts)} state={21} edge hidden />
           </div>
         </div>

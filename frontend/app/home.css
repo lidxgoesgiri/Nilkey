@@ -18,39 +18,453 @@
       padding-block: 128px;
     }
   }
-  /* 1. Hero. Everything ends above 700 px on a 1440 px screen, so the padding follows the height. */
+  /* 1. Hero. It fills the window: the title, the big ticket, what its answer says, and 13 small tickets. */
   .hero {
-    padding-block: clamp(20px, 4.5svh, 48px) 48px;
-  }
-  .hero .grid {
+    --bar: 56px;
+    container-type: inline-size;
     display: grid;
-    gap: 32px;
-    margin-top: clamp(20px, 4.5svh, 40px);
+    min-height: calc(100svh - var(--bar));
+    overflow-x: clip; /* on a phone the word is wider than the window before it lands */
+  }
+  .hero .nk-wrap {
+    display: grid;
+    align-content: start;
+    gap: 16px;
+    padding-block: 8px 20px;
   }
   .hero .say {
     display: grid;
-    gap: 24px;
+    gap: 16px;
     align-content: start;
   }
-  .hero .say > div {
-    display: grid;
-    gap: 24px;
+  .hero .nk-lead {
+    max-width: 38ch;
   }
-  .panel {
-    display: grid;
-    gap: 12px;
+  .hero .acts {
+    display: flex;
+    flex-wrap: nowrap;
+    white-space: nowrap;
   }
-  .panel .line {
+  .hero .acts .nk-btn {
+    padding-inline: 14px;
+  }
+  .hero .note {
+    color: var(--fg2);
+  }
+
+  /* The big ticket. While one comes and one goes there are two, with a blue edge between them. */
+  .show {
+    position: relative;
+    aspect-ratio: 5 / 2;
+  }
+  .show > .nk-ticket {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+  }
+  .show > .nk-ticket::before {
+    content: "";
+    position: absolute;
+    inset: -0.7cqi;
+    background: var(--nk-blue);
+    clip-path: polygon(0 0, calc(100% - 5.4cqi) 0, 100% 5.4cqi, 100% 100%, 0 100%);
+  }
+  /* Only the first row is long, and next to it the key has not begun yet */
+  .show dl {
+    max-width: none;
+  }
+  .show dt {
+    font-size: max(0.8125rem, 1.5cqi);
+  }
+  .show dd {
+    font-size: max(0.8125rem, 1.72cqi);
+  }
+  /* The number stands in the bow of the key. CSS counts it, so it runs with the holes and before the script. */
+  .num {
+    position: absolute;
+    left: calc(var(--x0) + 0.5 * var(--p));
+    top: calc(var(--y0) + 0.5 * var(--p));
+    width: calc(3 * var(--p));
+    height: calc(3 * var(--p));
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    color: var(--nk-blue);
+    line-height: 1;
+  }
+  .num b {
+    --count: calc(var(--n) - 1);
+    min-height: 1em;
+    font-size: calc(1.95 * var(--p));
+    font-weight: 700;
+    font-stretch: 112%;
+    line-height: 0.86;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+  }
+  .num b::before {
+    counter-reset: number var(--count);
+    content: counter(number);
+  }
+  .num span {
+    font-size: max(0.75rem, 0.36 * var(--p));
+    font-weight: 600;
+    color: var(--nk-muted);
+  }
+  .num.is-none b {
+    --count: 0;
+    color: var(--nk-line-strong);
+  }
+  .is-stopped .num b {
+    --count: var(--n);
+    color: var(--nk-refused);
+  }
+  .word {
+    position: absolute;
+    left: calc(var(--x0) + 4.8 * var(--p));
+    top: calc(var(--y0) - 0.5 * var(--p));
+    width: calc(5.9 * var(--p));
+    display: grid;
+    justify-items: start;
+    transform-origin: 0 100%;
+  }
+  .word b {
+    font-size: calc(1.14 * var(--p));
+    font-weight: 700;
+    font-stretch: 112%;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+    color: var(--nk-blue);
+  }
+  .is-stopped .word b {
+    color: var(--nk-refused);
+  }
+  .word > span {
+    font: 400 max(0.75rem, 0.34 * var(--p)) / 1.5 var(--nk-mono);
+    font-stretch: 75%;
+    white-space: nowrap;
+  }
+  .word p {
+    font-size: max(0.75rem, min(0.8125rem, 0.5 * var(--p)), 0.4 * var(--p));
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--nk-muted);
+  }
+  .word strong {
+    display: block;
+    color: var(--nk-refused-text);
+    font-weight: 700;
+  }
+  /* A small ticket: phones, and windows of about 900 px. The longest code has 25 characters, the longest repository 27. */
+  @container (max-width: 559.98px) {
+    .word > span {
+      font: 500 0.75rem / 1.4 var(--nk-sans);
+      font-stretch: 82%;
+    }
+    .show :is(dt, dd) {
+      font-size: 0.75rem;
+    }
+    .show dd {
+      letter-spacing: -0.02em;
+    }
+  }
+  @container (max-width: 299.98px) {
+    .word p {
+      font-stretch: 82%;
+    }
+  } /* three lines above the holes at 320 px */
+
+  /* What the answer says */
+  .line {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 4px 24px;
-    min-height: 26px;
+    gap: 6px 14px;
+    min-height: 28px;
   }
-  .panel .nk-data {
-    color: var(--fg);
+  .line p {
+    flex: 1 1 20rem;
+    line-height: 1.4;
+    text-wrap: pretty;
   }
+  .line .nk-data {
+    font-size: 0.94em;
+    line-height: 1;
+  }
+  .by {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 14px;
+  }
+  /* As high as the longest text that comes by itself, so it moves nothing below it */
+  @media (max-width: 899.98px) {
+    .line {
+      align-content: start;
+      min-height: 76px;
+    }
+  }
+  @media (max-width: 539.98px) {
+    .line {
+      min-height: 108px;
+    }
+  }
+  @media (max-width: 374.98px) {
+    .line {
+      min-height: 130px;
+    }
+  }
+  .at {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--fg2);
+    white-space: nowrap;
+  }
+
+  /* The 13 small tickets. The key on them grows from left to right, and only the real release has a whole one. */
+  .deck {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .deck button {
+    display: grid;
+    gap: 7px;
+    align-content: start;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: none;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-align: left;
+    cursor: pointer;
+  }
+  .deck button:focus-visible {
+    outline-offset: 5px;
+  }
+  .deck b {
+    font-weight: inherit;
+  }
+  .deck [aria-current] b {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.25em;
+  }
+  .slot {
+    position: relative;
+    display: block;
+    aspect-ratio: 5 / 2;
+  }
+  .slot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px dashed rgb(255 255 255 / 0.65);
+    opacity: 0;
+  }
+  .is-away .slot::before {
+    opacity: 1;
+  }
+  .is-away .nk-small-ticket {
+    opacity: 0;
+  }
+  @media (scripting: none) {
+    .deck,
+    .hero .all {
+      display: none;
+    }
+  }
+  @media (max-width: 639.98px) {
+    .hero h1 {
+      font-size: clamp(2rem, 10.1cqw, 3.5rem);
+    }
+    .hero .acts {
+      flex-wrap: wrap;
+    }
+    .hero .acts .nk-btn {
+      flex: 1;
+    }
+    .show {
+      aspect-ratio: auto;
+      height: 252px;
+    }
+    .show > .nk-ticket {
+      --cut: 17px;
+      --p: min(27px, (100cqi - 32px) / 10.9);
+      --x0: calc((100cqi - 10 * var(--p)) / 2);
+      --y0: calc(18px + 0.36 * var(--p));
+      aspect-ratio: auto;
+      height: 100%;
+    }
+    .show .nk-edge {
+      display: none;
+    }
+    .show dl {
+      inset: auto 12px 14px;
+      height: auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) max-content;
+      gap: 8px;
+    }
+    .show dd {
+      max-width: 100%;
+    }
+    .deck li:last-child {
+      grid-column: 1 / -1;
+    }
+    .deck li:last-child button {
+      min-height: 44px;
+      grid-template-columns: calc((100% - 36px) / 4) 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+  }
+  @media (max-width: 359.98px) {
+    .deck {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 640px) and (max-width: 1099.98px) {
+    .deck {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      column-gap: 10px;
+    }
+  }
+  @media (min-width: 900px) {
+    .hero {
+      --bar: 68px;
+      /* In a tall window the ticket would float in an empty field */
+      min-height: calc(min(100svh, 80vw) - var(--bar));
+    }
+    .hero .nk-wrap {
+      --w: min(2200px, 100cqw - 2 * var(--nk-side));
+      --h1: clamp(3.6rem, min(6.9cqw, 11.5svh), 9rem);
+      --left: 23rem;
+      --rows: 1;
+      --text: 34px;
+      --line: 47px;
+      --mini: calc((var(--w) - 134px) / 13);
+      /* The small tickets, each with two lines of text */
+      --small: calc(var(--rows) * (0.4 * var(--mini) + 7px + var(--text) + 10px) - 10px);
+      grid-template: "h h" auto "s t" 1fr "r r" auto "k k" auto / minmax(20rem, 1fr) auto;
+      gap: 0 40px;
+      padding-block: 6px 14px;
+    }
+    .hero h1 {
+      grid-area: h;
+      margin-bottom: clamp(16px, 3svh, 40px);
+      font-size: var(--h1);
+      white-space: nowrap;
+    }
+    .hero h1 > span {
+      display: block;
+    }
+    .hero .say {
+      grid-area: s;
+      gap: clamp(16px, 2.6svh, 28px);
+    }
+    .hero .nk-lead {
+      font-size: clamp(1.125rem, 0.4rem + 1.05vw, 2rem);
+      line-height: 1.4;
+    }
+    .hero .acts .nk-btn {
+      padding-inline: 20px;
+    }
+    .hero .note {
+      grid-area: s;
+      align-self: end;
+    }
+    /* As large as the height that the rest leaves free, or the width next to the text */
+    .show {
+      grid-area: t;
+      align-self: center;
+      width: clamp(
+        480px,
+        (
+          100svh -
+          var(--bar) -
+          1.92 *
+          var(--h1) -
+          clamp(16px, 3svh, 40px) -
+          var(--small) -
+          var(--line) -
+          47px
+        ) *
+        2.5,
+        var(--w) -
+        40px -
+        var(--left)
+      );
+    }
+    .line {
+      grid-area: r;
+      margin-top: 14px;
+      min-height: var(--line);
+    }
+    .line .nk-btn {
+      min-height: 28px;
+    }
+    .deck {
+      grid-area: k;
+      margin-top: 12px;
+    }
+  }
+  @media (min-width: 900px) and (max-width: 1099.98px) {
+    .hero .nk-wrap {
+      --rows: 2;
+      --mini: calc((var(--w) - 60px) / 7);
+    }
+  }
+  @media (min-width: 900px) and (max-width: 1339.98px) {
+    .by {
+      display: grid;
+    }
+  }
+  @media (min-width: 1100px) {
+    .deck {
+      grid-template-columns: repeat(12, minmax(0, 1fr)) 4px minmax(0, 1fr);
+      gap: 10px;
+    }
+    .deck li:last-child {
+      grid-column: 14;
+    }
+  }
+  @media (min-width: 1100px) and (max-width: 1279.98px) {
+    .deck b {
+      font-stretch: 82%;
+    }
+  }
+  @media (min-width: 1340px) {
+    .hero .nk-wrap {
+      --line: 28px;
+    }
+  }
+  @media (min-width: 1700px) {
+    .hero .nk-wrap {
+      --left: 27rem;
+      --text: 39px;
+    }
+    .hero .acts .nk-btn {
+      min-height: 56px;
+      padding-inline: 26px;
+      font-size: 1.125rem;
+    }
+    .line {
+      font-size: 1.125rem;
+    }
+    .line :is(.at, .nk-tag),
+    .hero .note {
+      font-size: 1rem;
+    }
+    .deck button {
+      font-size: 0.9375rem;
+    }
+  }
+
+  /* What became of a call, under the tickets of the scene */
   .state {
     display: grid;
     font-size: 1rem;
@@ -66,23 +480,6 @@
     opacity: 0;
     font-weight: 500;
     color: var(--fg2);
-  }
-  @media (min-width: 900px) {
-    .hero .grid {
-      grid-template-columns: 5fr 7fr;
-      gap: 24px;
-    }
-    .hero .say {
-      align-content: space-between;
-    }
-    .state .was {
-      justify-content: flex-end;
-    }
-  }
-  @media (min-width: 1248px) {
-    .hero .grid {
-      grid-template-columns: 486px 690px;
-    }
   }
   /* 2. Problem */
   .problem .nk-wrap {

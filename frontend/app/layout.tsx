@@ -18,12 +18,11 @@ import './releases/[id]/release.css';
 import './install/install.css';
 
 const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo' });
-// Only small values use it, so it does not compete with the first picture.
+// Loaded ahead too: the first ticket shows its values half a second after the title.
 const mono = Martian_Mono({
   subsets: ['latin'],
   axes: ['wdth'],
   variable: '--font-martian-mono',
-  preload: false,
   // The one of Next.js is much wider. A monospace font of the system has about the same width.
   adjustFontFallback: false,
 });

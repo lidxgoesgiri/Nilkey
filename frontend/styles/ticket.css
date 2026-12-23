@@ -172,6 +172,28 @@
 .nk-ticket.is-mini .nk-hole::before {
   opacity: 0;
 }
+/* The same measures as one picture: 100 units wide */
+.nk-small-ticket {
+  display: block;
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 4.9;
+}
+.nk-small-ticket .paper {
+  fill: var(--nk-paper);
+}
+.nk-small-ticket .open {
+  stroke: var(--nk-blue);
+}
+.nk-small-ticket .closed {
+  stroke: var(--nk-ink);
+  stroke-width: 1.8;
+  opacity: 0.35;
+}
+.nk-small-ticket .ring {
+  stroke: var(--nk-refused);
+  stroke-width: 1.7;
+}
 .nk-f-white > .nk-wrap > .nk-logo .nk-paper,
 .nk-ticket.is-inverse .nk-paper {
   background: var(--nk-blue);

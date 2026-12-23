@@ -7,8 +7,15 @@ import { Icon } from './icon';
 import { Tag } from './parts';
 import { Ticket } from './ticket';
 
+/** On the home page the router stays where it is, so the logo takes the visitor to the top. */
 export const Logo = () => (
-  <Link className="nk-logo" href="/">
+  <Link
+    className="nk-logo"
+    href="/"
+    onNavigate={() => {
+      if (location.pathname === '/') scrollTo(0, 0);
+    }}
+  >
     <Ticket state={21} className="is-mini" hidden />
     Nilkey
   </Link>
@@ -45,7 +52,7 @@ export function Bar({ here, field: own }: { here?: string; field: string }) {
     <>
       <ViewTransition name="nk-bar" share="auto" default="none">
         <header className={`nk-bar nk-f-${field}`}>
-          <div className="nk-wrap">
+          <div className="nk-wrap is-wide">
             <Logo />
             <Tag>Testnet</Tag>
             <nav className="nk-nav" aria-label="Main">
@@ -73,14 +80,14 @@ export function Bar({ here, field: own }: { here?: string; field: string }) {
           if (!link) menu.current?.close();
         }}
       >
-        <div className="nk-wrap">
+        <div className="nk-wrap is-wide">
           <Logo />
           <Tag>Testnet</Tag>
           <button type="button" className="nk-menu-btn">
             Close
           </button>
         </div>
-        <ul className="nk-wrap">
+        <ul className="nk-wrap is-wide">
           {links(true).map((link) => (
             <li key={link.key}>{link}</li>
           ))}

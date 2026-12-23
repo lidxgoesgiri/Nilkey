@@ -2,28 +2,9 @@ import type { Page } from '@playwright/test';
 import sent from '../../evidence/testnet/other-workflow-sent.json' with { type: 'json' };
 import attacks from '../data/attacks.json' with { type: 'json' };
 import network from '../data/network.json' with { type: 'json' };
-import { expect, fakeApi, problem, scrollInto, test, translate } from './kit';
+import { answer, expect, fakeApi, problem, scrollInto, test, translate } from './kit';
 
 const RUN = 'POST /attacks/other-environment/runs';
-const RAN_AT = '2026-12-23T09:30:00.000Z';
-
-/** The answer of the API to an attack, with the token that data/attacks.json has. */
-function answer(id = 'other-environment', change = {}) {
-  const attack = attacks.find((one) => one.id === id);
-  if (!attack) throw new Error(id);
-  const { input, expected } = attack;
-  return {
-    attack_id: id,
-    outcome: 'rejected',
-    error: { ...expected, message: `Reason of ${id}.` },
-    matches_expected: true,
-    verifier: network.contracts.verifier.id,
-    ledger: 6386166,
-    ran_at: RAN_AT,
-    input: { ...input, identity: '01', token: { ...input.token, signature: 'c2lnbmF0dXJl' } },
-    ...change,
-  };
-}
 
 /** What a visitor sees of the answer. */
 const seen = (page: Page) =>
@@ -51,7 +32,7 @@ const WANT: Record<string, [number, string, RegExp, RegExp, string | null]> = {
   'forged-signature': [
     7,
     '4007 SignatureInvalid',
-    /^A signature, one bit changed$/,
+    /^A signature with one bit changed$/,
     /^GitHub's own signature$/,
     null,
   ],

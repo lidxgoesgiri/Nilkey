@@ -135,14 +135,24 @@ svg {
 }
 
 /* ---------- Layout ---------- */
+:root {
+  --nk-side: 20px;
+}
 .nk-wrap {
   width: min(1200px, 100% - 40px);
   margin-inline: auto;
 }
 @media (min-width: 640px) {
+  :root {
+    --nk-side: max(24px, 4vw - 26px);
+  }
   .nk-wrap {
     width: min(1200px, 100% - 48px);
   }
+}
+/* The first screen, and the bar on every page. In a window up to 1250 px they end where the rest ends. */
+.nk-wrap.is-wide {
+  width: min(2200px, 100% - 2 * var(--nk-side));
 }
 .nk-sr {
   position: absolute;
