@@ -1,21 +1,14 @@
 import { setTimeout } from 'node:timers/promises';
-import { inspectRelease } from '@nilkey/sdk';
-import { Address, type rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { Address, type rpc, xdr } from '@stellar/stellar-sdk';
 import type { FastifyBaseLogger } from 'fastify';
-import {
-  ask,
-  type ChainKey,
-  deployment,
-  hex,
-  PASSPHRASE,
-  transactionUrl,
-} from '../platform/chain.ts';
+import { type ChainKey, deployment, hex, PASSPHRASE } from '../platform/chain.ts';
 import { required, type Sql } from '../platform/database.ts';
 import type { Services } from '../platform/services.ts';
 import { cached } from '../platform/wait.ts';
+import { inspect, readIssuerKeys } from './inspect.ts';
 import type { Release, ReleaseRecord } from './schemas.ts';
 
-const { policy, demo_account, arena_account, verifier, lab_verifier } = deployment.contracts;
+const { policy, demo_account, arena_account } = deployment.contracts;
 
 /** For each page a node looks through 10,000 ledgers, and it keeps 120,960. */
 const PAGES = 15;
@@ -106,19 +99,12 @@ async function readReleases(
   events: rpc.Api.EventResponse[],
   log: FastifyBaseLogger,
 ) {
-  // The second verifier never changes its keys, so it still has those of older tokens.
-  const sets = await Promise.all(
-    [verifier, lab_verifier].map(({ id }) => ask<{ keys: ChainKey[] }>(node, id, 'key_set')),
-  );
-  const keys = new Map(
-    sets.flatMap(({ value }) => value.keys).map((key) => [hex(key.modulus), key] as const),
-  );
-
+  const keys = await readIssuerKeys(node);
   const rows = events.map(async (event) => {
     const transaction = await node.getTransaction(event.txHash);
     if (transaction.status !== 'SUCCESS') throw new Error(`Cannot find ${event.txHash}`);
     try {
-      return [await readRelease(event, transaction.envelopeXdr, [...keys.values()])];
+      return [await readRelease(event, transaction.envelopeXdr, keys)];
     } catch (error) {
       log.error({ err: error, event: event.id }, 'release_unreadable');
       return [];
@@ -132,43 +118,10 @@ async function readRelease(
   envelope: xdr.TransactionEnvelope,
   keys: ChainKey[],
 ) {
+  const { id, txHash, ledger } = event;
   const closedAt = Date.parse(event.ledgerClosedAt) / 1000;
-  const issuerKeys = keys.map((key) => ({ kidHash: key.kid_hash, modulus: key.modulus }));
-  const { account, ruleId, call, claims, keyId, checks } = await inspectRelease({
-    ...{ passphrase: PASSPHRASE, envelope, event, closedAt, issuerKeys },
-  });
-
-  const results = Object.entries(checks) as [Release['checks'][number]['id'], boolean][];
-  const repository = `https://github.com/${claims.repository}`;
-  const details: Release = {
-    id: event.id,
-    tx_hash: event.txHash,
-    ledger: event.ledger,
-    closed_at: timeOf(closedAt),
-    account,
-    rule_id: ruleId,
-    call: { ...call, args: call.args.map(describeArgument) },
-    source: {
-      repository: claims.repository,
-      repository_id: claims.repository_id,
-      ref: claims.ref,
-      commit: claims.sha,
-      workflow: claims.job_workflow_ref.split('@')[0] ?? '',
-      environment: claims.environment,
-      event: claims.event_name,
-      run_id: claims.run_id,
-      run_attempt: Number(claims.run_attempt),
-      actor: claims.actor,
-    },
-    token: { key_id: keyId, issued_at: timeOf(claims.iat), expires_at: timeOf(claims.exp) },
-    checks: results.map(([id, passed]) => ({ id, passed })),
-    verified: results.every(([, passed]) => passed),
-    links: {
-      transaction: transactionUrl(event.txHash),
-      run: `${repository}/actions/runs/${claims.run_id}`,
-      commit: `${repository}/commit/${claims.sha}`,
-    },
-  };
+  const inspected = await inspect({ txHash, ledger, closedAt, envelope, event }, keys);
+  const details: Release = { id, ...inspected };
   const record: ReleaseRecord = {
     network_passphrase: PASSPHRASE,
     envelope: envelope.toXdr('base64'),
@@ -179,14 +132,6 @@ async function readRelease(
     },
     issuer_keys: keys.map((key) => ({ kid_hash: hex(key.kid_hash), modulus: hex(key.modulus) })),
   };
-  const { id, tx_hash, source } = details;
+  const { account, tx_hash, source } = details;
   return { id, account, tx_hash, run_id: source.run_id, details, record };
-}
-
-const timeOf = (seconds: number) => new Date(seconds * 1000).toISOString();
-
-function describeArgument(argument: xdr.ScVal): Release['call']['args'][number] {
-  if (argument.type === 'scvBytes') return { type: 'bytes', value: hex(scValToNative(argument)) };
-  if (argument.type === 'scvAddress') return { type: 'address', value: scValToNative(argument) };
-  return { type: 'xdr', value: argument.toXdr('base64') };
 }

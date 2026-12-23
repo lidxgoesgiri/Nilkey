@@ -63,9 +63,10 @@ It exits with 0 when every line says `ok`.
 ```bash
 curl -X POST http://localhost:3000/api/v1/attacks/forged-signature/runs
 curl http://localhost:3000/api/v1/releases
+curl http://localhost:3000/api/v1/inspections/e8e07389e3452500146a18330f44196eb41d1918d9deb164d841df15809cc1bd
 ```
 
-It reads the releases of the last seven days from testnet and keeps them in a database inside the process.
+The second request reads our own releases of the last seven days from testnet and keeps them in a database inside the process. The third one checks a single release again. It takes the transaction of any contract that uses Nilkey.
 
 ### Website
 

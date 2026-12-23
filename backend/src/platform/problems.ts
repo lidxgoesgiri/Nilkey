@@ -9,6 +9,7 @@ const KINDS = {
   'unsupported-media-type': [415, 'The body has to be JSON'],
   'repository-unavailable': [422, 'GitHub does not show this repository to everyone'],
   'target-unsupported': [422, 'Nilkey cannot release this contract'],
+  'not-a-release': [422, 'This transaction is not a release'],
   'rate-limited': [429, 'Too many requests'],
   'cooldown-active': [429, 'The last live release was less than five minutes ago'],
   internal: [500, 'Something went wrong here'],
