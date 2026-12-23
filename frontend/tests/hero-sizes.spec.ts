@@ -5,6 +5,7 @@ import {
   expect,
   fakeApi,
   faults,
+  passing,
   problem,
   type Reply,
   running,
@@ -172,7 +173,7 @@ for (const [width, height] of [
 
     next = undefined;
     await page.locator('.hero .all').click();
-    await expect(page.locator('.line')).toContainText('1 refused so far.');
+    await passing(page, '1 refused so far.');
     expect.soft(await deck(), 'while all of them run').toBe(still);
     await page.locator('.line p').evaluate((p) => {
       p.textContent = `${p.textContent}`.replace('1 refused', '11 refused');

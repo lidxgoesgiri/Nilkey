@@ -173,6 +173,13 @@ export const running = (page: Page, selector: string) =>
     selector,
   );
 
+/** A text under the big ticket that soon makes room for the next one. `expect` looks once in a second, this at every frame. */
+export const passing = (page: Page, text: string) =>
+  page.waitForFunction(
+    (words) => document.querySelector('.line')?.textContent?.includes(words),
+    text,
+  );
+
 /** The number of holes that a visitor sees punched. */
 export const punched = (page: Page, selector: string) =>
   page.evaluate(
