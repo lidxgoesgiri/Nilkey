@@ -14,6 +14,8 @@ type Pair = {
   fact?: string;
 };
 
+const branch = (ref: unknown) => `${ref}`.replace('refs/heads/', '');
+
 /** What the token has, and what the contract wants instead. */
 export function differenceOf(run: AttackRun, rule: Rule): Pair | undefined {
   const { header, claims } = run.input.token;
@@ -51,6 +53,19 @@ export function differenceOf(run: AttackRun, rule: Rule): Pair | undefined {
         </>
       ),
     },
+    'other-repository': {
+      has: (
+        <>
+          Repository <Data>{claims.repository}</Data>
+        </>
+      ),
+      wants: (
+        <>
+          Repository <Data>{rule.repository}</Data>
+        </>
+      ),
+      fact: 'Repository',
+    },
     'other-environment': {
       has: (
         <>
@@ -76,6 +91,30 @@ export function differenceOf(run: AttackRun, rule: Rule): Pair | undefined {
         </>
       ),
       fact: 'Workflow',
+    },
+    'other-branch': {
+      has: (
+        <>
+          Branch <Data>{branch(claims.ref)}</Data>
+        </>
+      ),
+      wants: (
+        <>
+          Branch <Data>{branch(rule.ref)}</Data>
+        </>
+      ),
+    },
+    rerun: {
+      has: (
+        <>
+          Attempt <Data>{claims.run_attempt}</Data>
+        </>
+      ),
+      wants: (
+        <>
+          Attempt <Data>1</Data>
+        </>
+      ),
     },
     retarget: {
       has: (

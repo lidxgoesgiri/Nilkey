@@ -10,7 +10,7 @@ import { Lab } from './lab';
 export const metadata: Metadata = {
   title: 'Run an attack',
   description:
-    'Pick one of nine attacks. The contract on Stellar testnet answers, and you see at which of its 21 checks it stops.',
+    'Pick one of twelve attacks. The contract on Stellar testnet answers, and you see at which of its 21 checks it stops.',
 };
 
 export default function LabPage() {
@@ -37,7 +37,7 @@ export default function LabPage() {
           <section className="self">
             {REPO_PUBLIC && (
               <div>
-                <h2 className="nk-heading">Run all nine from your computer</h2>
+                <h2 className="nk-heading">Run all twelve from your computer</h2>
                 <Code>npm run demo</Code>
               </div>
             )}

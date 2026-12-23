@@ -44,9 +44,52 @@ test('lists the scenarios with the error that has to stop each one', async () =>
     title: 'Another workflow',
     description: expect.any(String),
     token_source: 'github',
-    origin_run_url: 'https://github.com/lidxgoesgiri/Nilkey/actions/runs/51001629575',
+    origin_run_url: 'https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662',
     expected: { code: 4013, name: 'WorkflowMismatch' },
   });
+  expect(items).toContainEqual(
+    expect.objectContaining({
+      id: 'other-repository',
+      origin_run_url: expect.stringMatching(
+        /^https:\/\/github\.com\/lidxgoesgiri\/nilkey-example\/actions\/runs\/\d+$/,
+      ),
+    }),
+  );
+});
+
+/** What the rule compares, in the order of the contract. */
+const compared: [code: number, of: (claims: Record<string, string>) => string | undefined][] = [
+  [4010, ({ repository_id }) => repository_id],
+  [4012, ({ environment }) => environment],
+  [4013, ({ job_workflow_ref }) => job_workflow_ref?.split('@')[0]],
+  [4015, ({ ref }) => ref],
+  [4017, ({ run_attempt }) => run_attempt],
+];
+const claimsOf = (id: string) => {
+  const [, claims = ''] =
+    scenarios
+      .find((one) => one.id === id)
+      ?.attempt()
+      .token.split('.') ?? [];
+  return JSON.parse(Buffer.from(claims, 'base64url').toString());
+};
+
+test('has a real token of GitHub for each thing that the rule compares', () => {
+  const released = claimsOf('replay');
+  const first = scenarios
+    .filter(({ code }) => code >= 4010 && code <= 4018)
+    .map(({ id, source, code }) => {
+      const claims = claimsOf(id);
+      const [found] = compared.find(([, of]) => of(claims) !== of(released)) ?? [];
+      return { id, source, code, found };
+    });
+  expect(first).toEqual([
+    { id: 'other-repository', source: 'github', code: 4010, found: 4010 },
+    { id: 'other-environment', source: 'github', code: 4012, found: 4012 },
+    { id: 'other-workflow', source: 'github', code: 4013, found: 4013 },
+    { id: 'other-branch', source: 'github', code: 4015, found: 4015 },
+    { id: 'rerun', source: 'github', code: 4017, found: 4017 },
+  ]);
 });
 
 /** Which of our own checks, in the order of the contract, has to notice each error first. */

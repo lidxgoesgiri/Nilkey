@@ -32,7 +32,7 @@ test('the website has the recorded release', async () => {
   const { id } = release.event;
   stubNetwork({ 'node.test': nodeWith([{ ...event(1), id, txHash: release.tx_hash }]) });
   await get('/releases');
-  // The server reads the ledgers since the deployment, and this release is older.
+  // The node of the tests puts it into another ledger.
   await expectFile('recorded', { ...(await get(`/releases/${id}`)), ledger: release.ledger });
 });
 

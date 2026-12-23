@@ -78,14 +78,14 @@ test('confirms a release from what the network recorded', async () => {
   const { account, ruleId, call, keyId, claims, checks } = await inspectRelease(release);
   expect(checks).toEqual(allPassed);
   expect({ account, ruleId, contract: call.contract, function: call.function }).toEqual({
-    account: 'CAD2WHJPTYKGGQUCXUM4J2SAJXAO6VHGOKK6IXOZKMBQN2YDCZ4Z27XY',
+    account: 'CDWOFXNJ6DEAUDXI6XLGR3GIU2RBRSCNQO24AWTI5G5ZJ36ZWGQCOT4C',
     ruleId: 1,
-    contract: 'CBKYA6QL7S3MO2QD77JQKOGRT5BIWE3FL3GPUYTGQU6TRFRUTATT5QNU',
+    contract: 'CCE2UYBYBM55TGEUNFTQIZCUHMM42X6JE7BK3VABCA5JNCONEZ3XILKT',
     function: 'upgrade',
   });
   expect(call.args.map((arg) => arg.type)).toEqual(['scvBytes', 'scvAddress']);
   expect(keyId).toBe('38826b17-6a30-5f9b-b169-8beb8202f723');
-  expect(claims).toMatchObject({ run_id: '51001629575', repository: 'lidxgoesgiri/Nilkey' });
+  expect(claims).toMatchObject({ run_id: '51296768141', repository: 'lidxgoesgiri/Nilkey' });
 });
 
 const { operations } = TransactionBuilder.fromXdr(
@@ -173,8 +173,8 @@ const changed = (
     }),
   ).toEnvelope(),
 });
-const target = 'CBKYA6QL7S3MO2QD77JQKOGRT5BIWE3FL3GPUYTGQU6TRFRUTATT5QNU';
-const operator = new Address('CAD2WHJPTYKGGQUCXUM4J2SAJXAO6VHGOKK6IXOZKMBQN2YDCZ4Z27XY').toScVal();
+const target = 'CCE2UYBYBM55TGEUNFTQIZCUHMM42X6JE7BK3VABCA5JNCONEZ3XILKT';
+const operator = new Address('CDWOFXNJ6DEAUDXI6XLGR3GIU2RBRSCNQO24AWTI5G5ZJ36ZWGQCOT4C').toScVal();
 const otherWasm = xdr.ScVal.scvBytes(hash('another wasm'));
 
 test.each<[string, Partial<ReleaseRecord>, string[]]>([

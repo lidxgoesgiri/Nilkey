@@ -6,7 +6,7 @@ import { testServer } from '../testkit/server.ts';
 
 const LIVE = '/api/v1/live-releases';
 /** The run of the recorded release. */
-const RUN = 51_001_629_575;
+const RUN = 51_296_768_141;
 const RUN_URL = `https://github.com/lidxgoesgiri/Nilkey/actions/runs/${RUN}`;
 
 let database: Awaited<ReturnType<typeof startDatabase>>;

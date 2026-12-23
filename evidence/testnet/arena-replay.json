@@ -1,0 +1,12 @@
+{
+  "network": "testnet",
+  "account": "CBHFNWZREBWA2GID5IUZCWC46E3T5RQSP2RXYABHW5AVWYT35ADUTCQF",
+  "rule_id": 1,
+  "contract": "CB7LEHPXXFZZ4IKB53QIWUCGBRR3D2TTURFRVAFQ7ACIKNC6ISEAA4KB",
+  "call": "upgrade",
+  "error": {
+    "code": "refused",
+    "stage": "authorize",
+    "message": "HostError: Error(Auth, ExistingValue): nonce already exists for address"
+  }
+}
