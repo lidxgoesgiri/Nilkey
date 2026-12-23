@@ -20,6 +20,8 @@ Nilkey puts a release account between a workflow and your contract. The account 
 
 Everybody on a network shares one verifier and one policy. Each project deploys its own release account. None of the three can be upgraded, and the verifier and the policy have no admin.
 
+A [Perch account](install.md#use-a-perch-account) can take the place of the release account. Its own rules then limit the calls, and our policy has no part in the release.
+
 Your contract stays as it is when it has `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)` and accepts a contract as its admin.
 
 The account uses the rules, signers and policies of OpenZeppelin's `stellar-accounts`. We wrote the verifier, the policy and the parts of the account that keep a workflow from changing it.

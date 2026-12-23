@@ -31,6 +31,7 @@ gh attestation verify contract.wasm --repo lidxgoesgiri/nilkey-example \
 - **GitHub**, for its signing keys and for what it says about a run.
 - **The admins of your repository.** They decide who can push to the release branch and who approves the environment.
 - **The owner of the release account**, who can change every rule.
+- **Perch**, when a [Perch account](install.md#use-a-perch-account) is the admin of your contract. Its code checks the rules there, and ours checks only the token.
 - **Everything that runs in the job that signs.** Our workflows run only pinned actions there and install nothing. Your rule pins the commit of the shared workflow, so we cannot change it for you.
 - **The code of `rotate-keys.yml` at one commit**, for new signing keys. Nobody can change that commit, us included.
 
