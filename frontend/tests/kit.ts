@@ -1,4 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import attacks from '../data/attacks.json' with { type: 'json' };
+import network from '../data/network.json' with { type: 'json' };
 
 export type Reply = {
   status?: number;
@@ -31,6 +33,24 @@ export const problem = (kind: string, status: number, headers = {}): Reply => ({
     errors: [],
   },
 });
+
+/** The answer of the API to an attack, with the token that data/attacks.json has. */
+export function answer(id = 'other-environment', change = {}) {
+  const attack = attacks.find((one) => one.id === id);
+  if (!attack) throw new Error(id);
+  const { input, expected } = attack;
+  return {
+    attack_id: id,
+    outcome: 'rejected',
+    error: { ...expected, message: `Reason of ${id}.` },
+    matches_expected: true,
+    verifier: network.contracts.verifier.id,
+    ledger: 6386166,
+    ran_at: '2026-12-23T09:30:00.000Z',
+    input: { ...input, identity: '01', token: { ...input.token, signature: 'c2lnbmF0dXJl' } },
+    ...change,
+  };
+}
 
 /** Answers for the API, by method and path, and the calls that the page made. */
 export async function fakeApi(page: Page, replies: Replies = {}) {

@@ -6,15 +6,15 @@ import { Icon } from '@/components/icon';
 import { FactTable, LabelButton, Value } from '@/components/parts';
 import { type Row, rowsOf, Ticket } from '@/components/ticket';
 import { LATE, Trouble } from '@/components/trouble';
+import { asExpected, differenceOf, type Rule, stateOf } from '@/lib/answer';
 import { type Attack, type AttackRun, ask, type Problem } from '@/lib/api';
-import { checkOf, type State } from '@/lib/checks';
 import { time } from '@/lib/format';
 import { calm, useLate, useMedia, useRetry } from '@/lib/hooks';
 import { inExplorer } from '@/lib/site';
 import { factsOf } from '@/lib/token';
 import { vars } from '@/lib/vars';
 import { TokenView } from './token-view';
-import { differenceOf, type Rule, Verdict } from './verdict';
+import { Verdict } from './verdict';
 
 type Phase =
   /** `left`: what the ticket showed when another attack was picked. */
@@ -104,10 +104,10 @@ export function Lab({ attacks, rule, recordedRun, children }: Props) {
   const run = phase.is === 'done' ? phase.run : undefined;
   const { token } = run?.input ?? attack.input;
   const rows = rowsOf(factsOf(token.claims));
-  const refused = run?.outcome === 'rejected' && run.error ? checkOf(run.error.code) : 0;
-  const state: State = refused ? { refused } : run?.outcome === 'accepted' ? 21 : 0;
-  const expected = run?.outcome === 'rejected' && run.matches_expected;
-  const difference = expected ? differenceOf(run, rule) : undefined;
+  const state = stateOf(run);
+  const refused = typeof state === 'object' ? state.refused : 0;
+  const expected = asExpected(run);
+  const difference = run && expected ? differenceOf(run, rule) : undefined;
   const judging = run ? 'is-judging' : '';
 
   const choose = (id: string) => {

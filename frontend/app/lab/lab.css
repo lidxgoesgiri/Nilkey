@@ -168,26 +168,7 @@
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    /* One beat of check 1 while the contract has not answered. Five beats, then it rests. */
-    .is-asking .nk-hole:first-child::before {
-      animation: nk-pulse var(--nk-t-slow) var(--nk-ease-loop) 150ms 5;
-    }
-    /* The answer: holes in the order of the contract, then ring, ticket, underline and verdict together */
-    .is-judging {
-      --land: calc((var(--n) - 2) * 40ms + 150ms);
-    }
-    .is-judging .is-passed::after {
-      animation: nk-punch var(--nk-t-fast) var(--nk-ease-out) calc(var(--i) * 40ms) both;
-    }
-    .is-judging .is-refused::before {
-      animation: nk-dot var(--nk-t-fast) var(--nk-ease-out) var(--land) both;
-    }
-    .is-judging .is-refused::after {
-      animation: nk-ring var(--nk-t-base) var(--nk-ease-out) var(--land) both;
-    }
-    .is-judging .is-wrong dd {
-      animation: nk-line var(--nk-t-base) var(--nk-ease-out) var(--land) both;
-    }
+    /* Ring, ticket, underline and verdict together: see motion.css */
     .stage .nk-ticket.is-judging {
       animation: nk-back var(--nk-t-base) var(--nk-ease-out) var(--land) backwards;
     }
@@ -224,15 +205,5 @@
 @keyframes nk-back {
   from {
     translate: 0 0;
-  }
-}
-@keyframes nk-dot {
-  from {
-    opacity: 0.5;
-  }
-}
-@keyframes nk-line {
-  from {
-    border-color: transparent;
   }
 }

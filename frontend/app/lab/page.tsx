@@ -4,7 +4,7 @@ import { Page } from '@/components/page';
 import { ExternalLink, Tag, TextLink } from '@/components/parts';
 import { Wake } from '@/components/wake';
 import { ATTACKS, NETWORK, RECORDED } from '@/lib/data';
-import { REPO_PUBLIC } from '@/lib/site';
+import { REFUSED, REPO_PUBLIC } from '@/lib/site';
 import { Lab } from './lab';
 
 export const metadata: Metadata = {
@@ -12,10 +12,6 @@ export const metadata: Metadata = {
   description:
     'Pick one of twelve attacks. The contract on Stellar testnet answers, and you see at which of its 21 checks it stops.',
 };
-
-/** "Another workflow", sent without a try on a node: evidence/testnet/other-workflow-sent.json */
-const REFUSED =
-  'https://stellar.expert/explorer/testnet/tx/4ae1db297994793253e8e6fe5ff658da8edb6e0aa76bbe1c3894e3872eae4367';
 
 export default function LabPage() {
   return (

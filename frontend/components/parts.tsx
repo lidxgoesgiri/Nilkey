@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { type ComponentProps, Fragment, type ReactNode } from 'react';
+import type { Side } from '@/lib/answer';
 import { canOpen } from '@/lib/site';
 import { vars } from '@/lib/vars';
 import { Copy } from './copy';
@@ -95,6 +96,16 @@ export const Data = ({ children }: { children: ReactNode }) => (
     {children}
   </span>
 );
+
+/** "environment" and the name of one, or only words. */
+export const Named = ({ of: [words, value] }: { of: Side }) =>
+  value === undefined ? (
+    words
+  ) : (
+    <>
+      {words} <Data>{value}</Data>
+    </>
+  );
 
 /** A long value may break after a sign, not inside a word. */
 export const Soft = ({ children }: { children: string }) =>

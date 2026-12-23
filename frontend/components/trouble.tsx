@@ -66,22 +66,29 @@ type Props = {
   className?: string;
 };
 
-export function Trouble({ problem, action, form, className }: Props) {
-  const [title, next] = textOf(problem.kind);
-  return (
-    <Notice kind="fail" title={title} action={action} requestId={problem.id} className={className}>
-      {/* Two elements: React cannot take away a text that the browser has translated */}
-      {problem.until ? (
-        <span key="wait">
-          Try again in <Countdown until={problem.until} />.
-        </span>
-      ) : (
-        <span key="next">
-          {form && next === AGAIN ? `Your input is still here. ${next}` : next}
-        </span>
-      )}
-    </Notice>
+/** What to do next. */
+export function Next({ problem, form }: Pick<Props, 'problem' | 'form'>) {
+  const [, next] = textOf(problem.kind);
+  // Two elements: React cannot take away a text that the browser has translated
+  return problem.until ? (
+    <span key="wait">
+      Try again in <Countdown until={problem.until} />.
+    </span>
+  ) : (
+    <span key="next">{form && next === AGAIN ? `Your input is still here. ${next}` : next}</span>
   );
 }
+
+export const Trouble = ({ problem, action, form, className }: Props) => (
+  <Notice
+    kind="fail"
+    title={textOf(problem.kind)[0]}
+    action={action}
+    requestId={problem.id}
+    className={className}
+  >
+    <Next problem={problem} form={form} />
+  </Notice>
+);
 
 export const LATE = 'Still waiting. Testnet or your connection may be slow.';
