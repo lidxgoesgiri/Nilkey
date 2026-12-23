@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { buildSetupPlan } from '@nilkey/sdk';
 import { expect, test } from 'vitest';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
-import { passphrase } from './testnet.ts';
+import { passphrase, REGISTRY } from './testnet.ts';
 
 const { contracts, owner } = deployment;
 /** The workflow that others get. */
@@ -77,9 +77,13 @@ test('installs packages without their scripts where it builds what the jobs of e
   expect(build?.match(/npm ci.*/g)).toEqual(['npm ci --ignore-scripts']);
 });
 
-test('plans workflows with the versions of our own', () => {
+test('plans workflows, and explains them, with the versions of our own', () => {
   const own = files.find(({ name }) => name === 'demo-release.yml')?.text;
-  for (const [action] of planned.matchAll(/\buses: .*/g)) expect(own).toContain(action);
+  const guide = readFileSync(new URL('../docs/install.md', import.meta.url), 'utf8');
+  const actions = [planned, guide].map((text) => text.match(/\buses: .*/g) ?? []);
+  expect(actions.map((all) => all.filter((action) => !own?.includes(action)))).toEqual([[], []]);
+  expect(actions.map((all) => all.length)).toEqual([7, 1]);
+  expect(guide).toContain(`contract: ${REGISTRY}`);
 });
 
 test('rotates keys with the workflow that the contracts trust', () => {

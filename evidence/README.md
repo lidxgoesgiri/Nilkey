@@ -4,9 +4,9 @@ All of this happened on 23 December 2026, with the [contracts on testnet](../con
 
 ## Releases
 
-Each run signed one upgrade with its own token. Neither repository stores a secret.
+Each row is one call, signed with a token of its own. Neither repository stores a secret.
 
-| Upgrade | Run | Transaction | File |
+| Released | Run | Transaction | File |
 |---|---|---|---|
 | The demo contract | [51295457114](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295457114) | [`97a1ebc3…`](https://stellar.expert/explorer/testnet/tx/97a1ebc3cf48294a0790853f897c5a83e734abc16cf3f9d3a9731ed74263580f) | [`release-1`](testnet/release-1.json) |
 | The demo contract, a second time | [51295864447](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51295864447) | [`c1f7d4e4…`](https://stellar.expert/explorer/testnet/tx/c1f7d4e4e91c92a01ff7b717765d0f6ba1841eca66b9d720eb1d6839e554299b) | [`release-2`](testnet/release-2.json) |
@@ -14,6 +14,10 @@ Each run signed one upgrade with its own token. Neither repository stores a secr
 | The arena, a contract for tests | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`b7a226a2…`](https://stellar.expert/explorer/testnet/tx/b7a226a28c7b4fc9fdea5702873e660bccc5ef6e3c317560ed45bec6429afab2) | [`arena-release`](testnet/arena-release.json) |
 | The contract of [another repository](https://github.com/lidxgoesgiri/nilkey-example) that installed Nilkey | [51300241887](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51300241887) | [`0afe466e…`](https://stellar.expert/explorer/testnet/tx/0afe466e1269cacaad6572c99a041e3eb76af0d72614a563bfd4c1813c576091) | [`example-release`](testnet/example-release.json) |
 | The arena, after its owner had [stopped and restored](#the-owner-stops-a-workflow) the workflow | [51396044104](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51396044104) | [`a79640c2…`](https://stellar.expert/explorer/testnet/tx/a79640c2376952bec6b69356340856329b0cc671b6ab9aa2a45a0d8cdc8e771c) | [`arena-release-2`](testnet/arena-release-2.json) |
+| The contract of the other repository, a second time | [51403108942](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51403108942) | [`b429e9e9…`](https://stellar.expert/explorer/testnet/tx/b429e9e9bfcde9bb6c9ba00cfc9053e8ea1bf58f9d642560ac9d587802e2ac45) | [`example-release-2`](testnet/example-release-2.json) |
+| The wasm of that contract, in the [Stellar Registry](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example) as `nilkey-example` 0.1.2 | the same | [`9b5c1273…`](https://stellar.expert/explorer/testnet/tx/9b5c1273fa51bb28c966ec53f203f60a9c06c60481872437a649452fd497ed28) | [`example-publish`](testnet/example-publish.json) |
+
+The owner of the release account had [allowed this workflow to publish](https://stellar.expert/explorer/testnet/tx/a96e1f03f64733010ba99d37e1ea760fd264312450dfc1eda3a5dd1bd28d3a52) with a second rule, only under this name.
 
 ## Refusals
 
