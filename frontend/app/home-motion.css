@@ -463,7 +463,7 @@
       /* The number of a step is punched while its card arrives. One animation for each number: it counts 0 to 30 vh, and every hole takes its own 5 of them. */
       @media (min-height: 640px) {
         .card .nk-digit {
-          animation: punch linear both;
+          animation: nk-punched linear both;
           animation-timeline: --cards;
           animation-range: cover calc(var(--i) * (var(--h) + 18vh) + 30vh) cover
             calc(var(--i) * (var(--h) + 18vh) + 60vh);
@@ -652,19 +652,6 @@
   }
   to {
     opacity: 0;
-  }
-}
-@property --punched {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-@keyframes punch {
-  from {
-    --punched: 0;
-  }
-  to {
-    --punched: 30;
   }
 }
 @keyframes count {

@@ -1,7 +1,17 @@
 import network from '../data/network.json' with { type: 'json' };
 import recorded from '../data/recorded.json' with { type: 'json' };
 import { REPO_PUBLIC } from '../lib/site';
-import { answer, covered, expect, fakeApi, faults, problem, sideways, test } from './kit';
+import {
+  answer,
+  covered,
+  expect,
+  fakeApi,
+  faults,
+  problem,
+  scrollInto,
+  sideways,
+  test,
+} from './kit';
 
 const PAGES = [
   ...['/', '/lab', '/demo', '/releases', '/releases/recorded', '/releases/12', '/install'],
@@ -154,7 +164,7 @@ for (const path of ['/demo', '/releases', '/releases/12'])
 test('what needs our repository is there only when everyone can open it', async ({ page }) => {
   await fakeApi(page);
   await page.goto('/');
-  await expect(page.locator('footer li')).toHaveText(
+  await expect(page.locator('footer ul').last().locator('li')).toHaveText(
     REPO_PUBLIC ? ['Source code', 'Docs', 'API', 'Security'] : ['API'],
   );
   for (const [path, text] of [
@@ -164,6 +174,61 @@ test('what needs our repository is there only when everyone can open it', async 
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole('main').getByText(text), path).toHaveCount(REPO_PUBLIC ? 1 : 0);
+  }
+});
+
+test('every page ends with what Nilkey is, its status, and the ways on', async ({ page }) => {
+  await fakeApi(page);
+  for (const path of PAGES) {
+    await page.goto(path);
+    const foot = page.getByRole('contentinfo');
+    await expect(foot.getByRole('heading'), path).toHaveText('21 checks replace the stored key.');
+    await expect(foot.getByText('Testnet only. Not audited.', { exact: true }), path).toBeVisible();
+    await expect(foot.locator('ul').first().getByRole('link'), path).toHaveText([
+      'Demo contract',
+      'Lab',
+      'Releases',
+      'Install',
+    ]);
+    await expect(foot, path).toContainText('based on templates by 8B (MIT)');
+  }
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Install' }).click();
+  await expect(page).toHaveURL('/install');
+});
+
+test('the key in the footer is punched in the order of the checks, and whole at the end', async ({
+  page,
+}) => {
+  await fakeApi(page);
+  /** The size of each hole. 0: still closed. */
+  const holes = () =>
+    page.locator('.nk-key .nk-hole').evaluateAll((all) =>
+      all.map((hole) => {
+        const { opacity, scale } = getComputedStyle(hole, '::after');
+        return Number(opacity) > 0.5 ? Number(scale) : 0;
+      }),
+    );
+  const closed = Array(21).fill(0);
+  const whole = Array(21).fill(1);
+
+  await page.goto('/');
+  for (const [width, height] of [...Object.values(SIZES), [320, 568], [1920, 1200]] as const) {
+    await page.setViewportSize({ width, height });
+    await scrollInto(page, '.close .nk-ticket', 1);
+    expect(await holes(), `${width} px, before the footer`).toEqual(closed);
+    await scrollInto(page, '.nk-key', 1);
+    const some = await holes();
+    expect(some.at(0), `${width} px, first hole`).toBe(1);
+    expect(some.at(-1), `${width} px, last hole`).toBe(0);
+    expect(some, `${width} px, in order`).toEqual([...some].sort((a, b) => b - a));
+  }
+  for (const path of PAGES) {
+    await page.goto(path);
+    for (const [width, height] of [...Object.values(SIZES), [320, 568], [1440, 2400]] as const) {
+      await page.setViewportSize({ width, height });
+      await scrollInto(page, 'footer', 1);
+      expect(await holes(), `${path}, ${width} × ${height}`).toEqual(whole);
+    }
   }
 });
 
