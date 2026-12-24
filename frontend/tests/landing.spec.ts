@@ -45,6 +45,7 @@ async function expectStill(page: import('@playwright/test').Page) {
   expect(await punched(page, '.tk2')).toBe(13); // 12 passed, and the ring of the one that stopped
   await expect(page.locator('.raw')).toBeHidden();
   await expect(page.locator('.close .nk-sheet')).toHaveCSS('opacity', '0');
+  expect(await punched(page, '.nk-key')).toBe(21);
 }
 
 test('with reduced motion nothing moves and every section is complete', async ({ page }) => {
@@ -126,6 +127,25 @@ test('the upgrade comes with the last hole, and stays long enough to stop at', a
     // One notch of a mouse wheel is 100 px: a shorter part can be jumped over
     expect.soft(px.upgraded, `${width} px wide: px of scroll`).toBeGreaterThan(100);
   }
+});
+
+test('the number of a step is punched while its card arrives', async ({ page }) => {
+  await page.goto('/');
+  /** The holes of the 2, with the top of its card this far down the window. */
+  const holes = async (share: number) => {
+    await page.evaluate((part) => {
+      scrollTo({ top: 0, behavior: 'instant' });
+      const top = document.querySelectorAll('.card')[1]?.getBoundingClientRect().top ?? 0;
+      scrollTo({ top: top - innerHeight * part, behavior: 'instant' });
+      return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }, share);
+    return punched(page, '.card:nth-child(2) .nk-digit');
+  };
+  expect(await holes(0.75)).toBe(0);
+  const some = await holes(0.55);
+  expect(some).toBeGreaterThan(0);
+  expect(some).toBeLessThan(11);
+  expect(await holes(0.35)).toBe(11);
 });
 
 test('the token comes apart, and its four values reach the ticket', async ({ page }) => {

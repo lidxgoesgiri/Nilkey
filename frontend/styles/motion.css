@@ -49,6 +49,23 @@
   }
 }
 
+/* The key in the footer: its holes come in the order of the checks while it scrolls into view.
+   One animation for all of them: it counts to 30, and every hole takes its own 5. */
+@supports (animation-timeline: view()) and (animation-range: 0% 100%) {
+  @media (prefers-reduced-motion: no-preference) {
+    .nk-key {
+      animation: nk-punched linear both;
+      animation-timeline: view();
+      animation-range: entry 20% entry 150%;
+    } /* past 100%: what is left to scroll below the key is always more than half of its height */
+    .nk-key .is-passed::after {
+      --open: clamp(0, (var(--punched) - var(--i) * 1.25) / 5, 1);
+      opacity: calc(var(--open) * 100);
+      scale: calc(0.28 + 0.72 * var(--open));
+    }
+  }
+}
+
 /* One page turns into the next, and the ticket goes along. Which ticket of the old page: see transition.tsx. */
 :is(.nk-say, .stage, .lost) .nk-ticket {
   view-transition-name: nk-ticket;
@@ -112,6 +129,19 @@
   to {
     opacity: 1;
     scale: 1;
+  }
+}
+@property --punched {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@keyframes nk-punched {
+  from {
+    --punched: 0;
+  }
+  to {
+    --punched: 30;
   }
 }
 @keyframes nk-dot {
