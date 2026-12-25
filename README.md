@@ -18,6 +18,8 @@ A run from a fork, another branch or another workflow gets a token too, and the 
 
 GitHub signed this token for a job in another environment. [Send it to the contract yourself](https://nilkey.vercel.app/lab?attack=other-environment), or one of the eleven others.
 
+To see a release that it accepts, [open this issue on GitHub](https://github.com/lidxgoesgiri/Nilkey/issues/new?template=release.md). It starts a real upgrade of the demo contract, and [a workflow](.github/workflows/visitor-release.yml) answers with the transaction after about two minutes. You need a GitHub account, and no key.
+
 ## How to run
 
 You need [Node.js](https://nodejs.org) 22.18 or newer. The demo needs no account, no key and no `.env` file.

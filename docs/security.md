@@ -68,6 +68,8 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 
 **Runs that wait for approval.** A run that waits stays a first attempt. Cancel the ones you do not want.
 
+**Workflows that react to strangers.** A workflow with `actions: write` can start your release workflow, and the contract cannot see who was behind that. It still releases only what is on your branch. We allow it on purpose for our demo contract: [`visitor-release.yml`](../.github/workflows/visitor-release.yml) starts a release when anyone opens an issue. For a real contract, give this right to no workflow that a stranger can trigger, and require a review for the environment.
+
 **The build job.** It runs the code of your dependencies, so it can produce a bad wasm together with the matching hash. Compare the hash with a build of your own before you approve. Bad code in a dependency changes that build too, so lock your dependencies and read their updates.
 
 **The owner.**
