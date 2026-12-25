@@ -1,0 +1,42 @@
+# Starts a release of the demo contract for everyone who opens the issue for it, and answers there.
+# This workflow cannot sign. demo-release.yml does, with the code of the main branch.
+name: visitor-release
+on:
+  issues: { types: [opened] }
+permissions: {}
+concurrency: { group: visitor-release, queue: max }
+jobs:
+  answer:
+    if: github.event.issue.title == 'Release the demo contract'
+    runs-on: ubuntu-latest
+    permissions: { actions: write, issues: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      # Visitors within five minutes share a release, so a crowd cannot start one after the other.
+      - run: |
+          run=$(gh run list --workflow demo-release.yml --limit 1 \
+            --json databaseId,createdAt,status,conclusion --jq '.[] | select(.status != "completed"
+              or (.conclusion == "success" and now - (.createdAt | fromdate) < 300)) | .databaseId')
+          if [ -z "$run" ]; then
+            run=$(gh api "repos/$GH_REPO/actions/workflows/demo-release.yml/dispatches" \
+              -H 'X-GitHub-Api-Version: 2026-03-10' -f ref=main --jq .workflow_run_id)
+          fi
+          echo "RUN=$run" >> "$GITHUB_ENV"
+          gh issue comment "$ISSUE" --body "[This run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run) \
+          builds the contract and releases it. That takes about two minutes."
+      - timeout-minutes: 15
+        run: |
+          until [ "$(gh run view "$RUN" --json status --jq .status)" = completed ]; do sleep 5; done
+          gh run download "$RUN" --name evidence
+          tx=$(jq -er 'select(.error | not) | .tx_hash' nilkey-evidence.json)
+          gh issue close "$ISSUE" --comment "Released in \
+          [this transaction](https://stellar.expert/explorer/testnet/tx/$tx). GitHub signed a token \
+          for this one upgrade, and the contracts on testnet checked it. The website \
+          [checks it again](https://nilkey.vercel.app/releases)."
+      - if: failure()
+        run: >-
+          gh issue comment "$ISSUE" --body "This release did not work.
+          [Its run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/${RUN:-$GITHUB_RUN_ID}) says why."
