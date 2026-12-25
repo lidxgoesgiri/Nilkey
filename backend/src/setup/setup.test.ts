@@ -3,7 +3,7 @@ import { Address, Contract, hash, Keypair, xdr } from '@stellar/stellar-sdk';
 import { expect, test, vi } from 'vitest';
 import deployment from '../../../contracts/deployments/testnet.json' with { type: 'json' };
 import { account, code, instance, nothing } from '../../../sdk/src/node-answers.ts';
-import { node, stubNetwork } from '../testkit/network.ts';
+import { ignoreNextRequest, node, stubNetwork } from '../testkit/network.ts';
 import { testServer } from '../testkit/server.ts';
 
 const TARGET = 'CDLLECEDOTZUMUEJ2QPJABF5CNLAVUAPWMROZPJCYSGS7GJIFTWVC2IB';
@@ -346,6 +346,12 @@ test.each([
     });
   }
 });
+
+test('asks the node again when it leaves a request without an answer', async () => {
+  stubWorld();
+  ignoreNextRequest();
+  expect((await plan()).statusCode).toBe(200);
+}, 10_000);
 
 test('does not wait for a node that says nothing', async () => {
   stubWorld();

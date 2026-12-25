@@ -1,5 +1,5 @@
 import { readContract } from '@nilkey/sdk';
-import { Networks, type rpc } from '@stellar/stellar-sdk';
+import { Networks, rpc } from '@stellar/stellar-sdk';
 import deployment from '../../../contracts/deployments/testnet.json' with { type: 'json' };
 import { fetchJson } from './http.ts';
 
@@ -9,6 +9,18 @@ export const PASSPHRASE = Networks.TESTNET;
 const EXPLORER = 'https://stellar.expert/explorer/testnet';
 export const contractUrl = (contract: string) => `${EXPLORER}/contract/${contract}`;
 export const transactionUrl = (txHash: string) => `${EXPLORER}/tx/${txHash}`;
+
+/**
+ * The node that the API reads from. Now and then a public node leaves a request without an answer,
+ * but not the next one, so each request has two tries. This is safe, because the API only reads.
+ */
+export function connectNode(url: string): rpc.Server {
+  const node = new rpc.Server(url, { timeout: 2_500 });
+  const { httpClient } = node;
+  const post = httpClient.post.bind(httpClient);
+  httpClient.post = (...request) => post(...request).catch(() => post(...request));
+  return node;
+}
 
 /** A transaction of testnet. Horizon keeps all of them, and an RPC node only those of a week. */
 export const findTransaction = (txHash: string) =>

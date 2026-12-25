@@ -1,4 +1,4 @@
-import { rpc } from '@stellar/stellar-sdk';
+import { connectNode } from './platform/chain.ts';
 import { connect } from './platform/database.ts';
 import { createServer } from './server.ts';
 
@@ -7,7 +7,7 @@ const { DATABASE_URL, GITHUB_PAT } = process.env;
 
 const server = createServer(
   {
-    node: new rpc.Server(RPC_URL, { timeout: 5_000 }),
+    node: connectNode(RPC_URL),
     sql: DATABASE_URL ? connect(DATABASE_URL) : undefined,
     githubToken: GITHUB_PAT,
   },

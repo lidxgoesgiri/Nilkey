@@ -9,7 +9,7 @@ import {
 import { expect, test } from 'vitest';
 import deployment from '../../../contracts/deployments/testnet.json' with { type: 'json' };
 import recorded from '../../../testdata/releases/github.json' with { type: 'json' };
-import { stubNetwork } from '../testkit/network.ts';
+import { ignoreNextRequest, stubNetwork } from '../testkit/network.ts';
 import { nodeWith, txHash } from '../testkit/releases.ts';
 import { testServer } from '../testkit/server.ts';
 
@@ -76,6 +76,14 @@ test.each<[title: string, answer: unknown, status: number, detail: string]>([
   expect(response.statusCode).toBe(status);
   expect(response.json()).toMatchObject({ status, detail });
 });
+
+test('asks Horizon again when it leaves a request without an answer', async () => {
+  const horizon = 'horizon-testnet.stellar.org';
+  stubNetwork({ 'node.test': nodeWith([]), [horizon]: () => transaction });
+  ignoreNextRequest(horizon);
+  const response = await testServer().inject(`/api/v1/inspections/${txHash(1)}`);
+  expect(response.statusCode).toBe(200);
+}, 10_000);
 
 test('takes only the hash of a transaction', async () => {
   const response = await testServer().inject('/api/v1/inspections/..%2Fledgers');

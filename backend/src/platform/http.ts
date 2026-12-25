@@ -7,8 +7,11 @@ export async function fetchJson<T>(
   init: RequestInit = {},
   check?: (headers: Headers) => void,
 ): Promise<T | null> {
+  const send = (ms: number) => fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
   try {
-    const response = await fetch(url, { ...init, signal: AbortSignal.timeout(5_000) });
+    // Two tries, as for the node. A POST has one, because it could start something twice.
+    const isRead = init.method !== 'POST';
+    const response = await (isRead ? send(2_500).catch(() => send(2_500)) : send(5_000));
     check?.(response.headers);
     if (response.ok) return (await response.json()) as T;
     if (response.status === 404) return null;

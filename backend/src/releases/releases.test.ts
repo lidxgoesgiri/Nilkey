@@ -5,7 +5,7 @@ import { address } from '../../../sdk/src/node-answers.ts';
 import recorded from '../../../testdata/releases/github.json' with { type: 'json' };
 import { connect } from '../platform/database.ts';
 import { startDatabase } from '../testkit/database.ts';
-import { stubNetwork } from '../testkit/network.ts';
+import { ignoreNextRequest, stubNetwork } from '../testkit/network.ts';
 import { cursorAt, event, eventId, LATEST, nodeWith, txHash } from '../testkit/releases.ts';
 import { testServer } from '../testkit/server.ts';
 
@@ -252,6 +252,14 @@ test('shows what it has while the node is down', async () => {
   const { items, sync } = await list();
   expect(items).toHaveLength(1);
   expect(sync).toEqual({ last_ledger: LATEST, stale: true });
+});
+
+test('has all releases although the node leaves a request without an answer', async () => {
+  stubNode([event(1)]);
+  ignoreNextRequest();
+  const { items, sync } = await list();
+  expect(items).toHaveLength(1);
+  expect(sync).toEqual({ last_ledger: LATEST, stale: false });
 });
 
 test('does not wait long for a slow node', async () => {

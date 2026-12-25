@@ -70,7 +70,7 @@ curl http://localhost:3000/api/v1/releases
 curl http://localhost:3000/api/v1/inspections/e8e07389e3452500146a18330f44196eb41d1918d9deb164d841df15809cc1bd
 ```
 
-The second request reads our own releases of the last seven days from testnet and keeps them in a database inside the process. The third one checks a single release again. It takes the transaction of any contract that uses Nilkey.
+The second request reads our own releases of the last seven days from testnet and keeps them in a database inside the process. If that takes longer than four seconds, the answer has what was read so far and says `"stale": true`, so ask again. The third one checks a single release again. It takes the transaction of any contract that uses Nilkey.
 
 ### Website
 
@@ -181,7 +181,7 @@ The same run can [publish the wasm in the Stellar Registry](docs/install.md#publ
 | Perch accounts | [One release](evidence/README.md#a-perch-account), through an account that we made for it |
 | Second build | [Three](evidence/README.md#a-second-build), all of nilkey-example. The wasm of the demo contract does not say how it was built, so `npm run rebuild` refuses it. |
 | Stellar Registry | Workflow runs published four versions of [nilkey-example](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example) and one of [nilkey-example-perch](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example-perch) in the registry on testnet where everybody can publish |
-| Workflows | All of them have run on GitHub. `key-watch.yml` also [runs on its schedule](https://github.com/lidxgoesgiri/Nilkey/actions/workflows/key-watch.yml?query=event%3Aschedule). The schedule of `demo-release.yml` has not started a run yet. |
+| Workflows | All of them have run on GitHub. Two also run on a schedule: [`key-watch.yml`](https://github.com/lidxgoesgiri/Nilkey/actions/workflows/key-watch.yml?query=event%3Aschedule) and [`demo-release.yml`](https://github.com/lidxgoesgiri/Nilkey/actions/workflows/demo-release.yml?query=event%3Aschedule). |
 | New signing keys | A token of GitHub [changed the keys](evidence/README.md#new-signing-keys) of a verifier that exists for this test. The verifier of the demo still has its first keys, because GitHub has not changed them since. |
 | Installation | [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#how-it-was-installed) followed the plan of our API. Its workflow is the [one above](#use-it-for-your-contract) with two lines for the Registry, and [this run](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51433627403) released a new version with it. |
 | API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/releases). It has no GitHub token yet, so live releases answer 503 there. |
