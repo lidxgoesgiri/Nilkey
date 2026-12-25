@@ -48,5 +48,5 @@ if (!/^[0-9a-f]{64}$/.test(wasmHash)) {
   throw new Error('Add a transaction, or a repository, a commit and the hash of its wasm');
 }
 const { rebuilt, options } = await buildAgain({ repository, commit, wasmHash });
-console.log(`\nReleased ${wasmHash}\nRebuilt  ${rebuilt}\n`);
+console.log(`\nOn testnet ${wasmHash}\nBuilt here ${rebuilt}\n`);
 report(rebuilt === wasmHash, 'build', `Commit ${commit} gives this wasm with ${options}`);
