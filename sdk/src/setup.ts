@@ -4,7 +4,7 @@ import { encodeIdentity, type IdentitySource } from './identity.ts';
 /** Our workflow that builds and releases for other repositories, at the commit that a rule trusts. */
 export const SHARED_WORKFLOW = {
   workflowPath: 'lidxgoesgiri/Nilkey/.github/workflows/release.yml',
-  workflowCommit: '1fe9858ceba1d94edc1eec573ed8122dec7d3f0f',
+  workflowCommit: 'ab2d5343fdf304e3949687c8dcb23549fd5c0617',
 };
 
 export interface SetupInput {
