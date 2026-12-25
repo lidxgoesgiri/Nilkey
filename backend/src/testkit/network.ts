@@ -24,6 +24,20 @@ export function stubNetwork(hosts: Record<string, Answer>) {
   onTestFinished(() => void vi.unstubAllGlobals());
 }
 
+/** This host leaves the next request without an answer, until the server gives up on it. */
+export function ignoreNextRequest(host = 'node.test') {
+  const { fetch } = globalThis;
+  let isNext = true;
+  globalThis.fetch = (input, init = {}) => {
+    const { signal } = init;
+    if (!isNext || new URL(`${input}`).host !== host) return fetch(input, init);
+    isNext = false;
+    return new Promise((_, reject) =>
+      signal?.addEventListener('abort', () => reject(signal.reason)),
+    );
+  };
+}
+
 interface RpcRequest {
   method: string;
   params: never;
