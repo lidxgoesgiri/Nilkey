@@ -30,6 +30,8 @@ gh attestation verify contract.wasm --repo lidxgoesgiri/nilkey-example \
 
 - **GitHub**, for its signing keys and for what it says about a run.
 - **The admins of your repository.** They decide who can push to the release branch and who approves the environment.
+
+  Neither of these two can release alone when the rule also names [a person](install.md#let-a-person-approve-each-release). The contract then wants a signature that GitHub cannot make. A rule for something else, such as the one that publishes in the Registry, does not ask that person.
 - **The owner of the release account**, who can change every rule.
 - **Perch**, when a [Perch account](install.md#use-a-perch-account) is the admin of your contract. Its code checks the rules there, and ours checks only the token.
 - **Everything that runs in the job that signs.** Our workflows run only pinned actions there and install nothing. Your rule pins the commit of the shared workflow, so we cannot change it for you.
@@ -55,6 +57,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 | Take over a workflow and call `set_admin` | The policy allows the listed functions only | `allows_only_the_listed_functions_of_the_target` |
 | Use one token for two calls | A workflow signs for one call at a time | `lets_a_workflow_sign_for_one_call_at_a_time` |
 | Use a rule without its signer | The policy counts the signers | `needs_every_signer_of_the_rule` |
+| Release without the person whom a rule names, or claim that they approved | The policy counts the signers, and the account asks the person | `releases_only_with_the_workflow_and_the_person_that_a_rule_names` |
 | Let a workflow change its own account | The account, its owner, its verifier and its policy cannot be targets | `gives_a_workflow_no_power_over_the_account`, `deploys_only_with_valid_rules` |
 | Lock the owner out | Rule 0 changes only when the old and the new owner sign | `keeps_the_rule_of_the_owner_unchanged`, `changes_the_owner_when_the_old_and_the_new_one_sign` |
 | Install a false signing key | Only a token of the pinned workflow can propose keys, and they wait in public | `gives_every_proposal_its_code`, `a_set_does_not_become_active_before_its_wait_is_over` |
@@ -72,6 +75,8 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 
 **The build job.** It runs the code of your dependencies, so it can produce a bad wasm together with the matching hash. Compare the hash with a build of your own before you approve. Bad code in a dependency changes that build too, so lock your dependencies and read their updates.
 
+**A person who approves.** `npm run approve` builds the commit again and signs only for the same wasm. It cannot say whether the code is good, so the person still reads everything that changed since the last release. They need a clone for that: GitHub also shows the commits of a fork under the address of your repository. To take an approval back before it ends, change the key of that account, or let the owner remove the rule. The person cannot stop the owner, who can change the contract alone.
+
 **The owner.**
 
 - An owner that is a contract must not accept the release account as its signer. Each would then approve the other, without any key.
@@ -80,7 +85,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 - People who sign together in a wallet see a hash, not the call. Each of them should compute it with the SDK.
 - The owner of our demo needs two of three keys, but all three are on one computer. They show how it works and protect nothing.
 
-**The RPC node.** The SDK refuses to sign when the node asks for anything besides the intended call. It does take the current ledger and the fee from the node. A dishonest node could keep an approval of the owner and use it months later. Use a node that you trust, and keep little money on the account that pays the fees.
+**The RPC node.** The SDK refuses to sign when the node asks for anything besides the intended call. It does take the current ledger and the fee from the node. A dishonest node could keep a signature of the owner and use it months later, or let the approval of a person last for months. `npm run approve` prints the last ledger, so that you can compare it with an explorer. Use a node that you trust, and keep little money on the account that pays the fees.
 
 **Moving repositories.** After you transfer your repository, its tokens stop to match and the owner has to add a new rule. A new name has the same effect when the rule trusts a file in your repository. The same holds for Nilkey: our verifiers accept new signing keys only from `lidxgoesgiri/Nilkey`, so this repository has to stay where it is.
 

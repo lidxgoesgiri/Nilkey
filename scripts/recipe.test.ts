@@ -42,9 +42,8 @@ const withImage = (other: string): Entries =>
 test('builds again with the same options, and writes the same entries', () => {
   expect(recipeOf(wasmWith(compiler, cli))).toEqual({
     image,
-    options: [
-      '--locked',
-      '--package=token',
+    options: ['--locked', '--package=token'],
+    entries: [
       '--meta=source_repo=github:octo/token',
       `--meta=source_sha256=${'ab'.repeat(32)}`,
       `--meta=bldimg=${image}`,
@@ -65,7 +64,8 @@ test('builds again what the shared workflow built', () => {
   expect(workflow).toMatch(/"\$IMAGE" contract build "\$\{options\[@\]\}"/);
   expect(workflow).toMatch(/"bldimg=\$IMAGE" "\$\{options\[@\]\/#\/--meta=bldopt=\}"/);
 
-  const options = list.replaceAll('"', '').split(' ');
+  const inputs = list.replace('$DIRECTORY', 'contracts/token').replace('$PACKAGE', 'token');
+  const options = inputs.replaceAll('"', '').split(' ');
   const written = [
     ...cli.filter(([key]) => !key.startsWith('bld')),
     ['bldimg', pinned],
@@ -73,7 +73,7 @@ test('builds again what the shared workflow built', () => {
   ] as Entries;
   const recipe = recipeOf(wasmWith(compiler, written));
   expect(recipe.image).toBe(pinned);
-  expect(recipe.options.slice(0, options.length)).toEqual(options);
+  expect(recipe.options).toEqual(options);
 });
 
 test.each<[string, Entries[]]>([
@@ -91,6 +91,21 @@ test.each<[string, Entries]>([
   ['two images', withEntry('bldimg', image)],
   ['another command', withEntry('bldarg', 'version')],
   ['an option that is none', withEntry('bldopt', 'archive')],
+  // This one gives another contract from the same commit.
+  ['an option that the shared workflow never uses', withEntry('bldopt', '--features=dev')],
 ])('refuses %s', (_, entries) => {
   expect(() => recipeOf(wasmWith(compiler, entries))).toThrow(/will not build/);
+});
+
+// The wasm can come from somebody who wants the person to read "ok".
+test.each([
+  ['a new line', '\nok     build'],
+  ['a command for the terminal', '\u001b[8m'],
+  ['the same command in one sign', '\u009b8m'],
+  ['a change of direction', '\u202e'],
+])('refuses %s in the text of a wasm, and does not print it', (_, text) => {
+  for (const entry of [withEntry('source_repo', text), withEntry('bldopt', `--package=a${text}`)]) {
+    const read = () => recipeOf(wasmWith(compiler, entry));
+    expect(read).toThrow(/^We will not build this: [ -~]+$/);
+  }
 });

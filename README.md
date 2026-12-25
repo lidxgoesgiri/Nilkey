@@ -103,7 +103,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 | Command | What it does |
 |---|---|
 | `npm run demo` | Runs the attacks and checks the newest release again |
-| `npm run rebuild -- <transaction>` | Checks a release of any contract again, and repeats its build. Needs git and Docker. |
+| `npm run rebuild -- <transaction>` | Checks a release of any contract again. Repeats its build when the shared workflow made it, which needs git and Docker. |
 | `npm run dev` | Starts the API |
 | `npm test` | Tests the SDK, the action, the API and the workflows |
 | `npm test` in `frontend/` | Builds the website and tests it in Chrome, which has to be installed |
@@ -159,7 +159,7 @@ permissions: {}
 jobs:
   release:
     # The release account trusts this workflow only at this commit.
-    uses: lidxgoesgiri/Nilkey/.github/workflows/release.yml@1fe9858ceba1d94edc1eec573ed8122dec7d3f0f
+    uses: lidxgoesgiri/Nilkey/.github/workflows/release.yml@ab2d5343fdf304e3949687c8dcb23549fd5c0617
     permissions: { contents: read, id-token: write, attestations: write }
     with:
       environment: "production"
@@ -170,6 +170,8 @@ jobs:
 ```
 
 [Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
+
+If GitHub alone should not be able to release, let the rule [name a person too](docs/install.md#let-a-person-approve-each-release). One command builds the commit again on their computer and signs only when that gives the same wasm. The contract refuses a release that has only one of the two signatures.
 
 The same run can [publish the wasm in the Stellar Registry](docs/install.md#publish-in-the-stellar-registry), with a second rule and still without a key. When a [Perch account](docs/install.md#use-a-perch-account) is the admin of your contract, it can stay: one grant of its owner lets the workflow in.
 
@@ -201,7 +203,7 @@ Rent comes on top and changes with the network. A release pays for the rules, th
 
 - **Permission to upgrade is full control.** New code can change the admin or move funds. Nilkey removes the key that someone can steal. The people who review the GitHub environment still decide what gets released.
 - **A release proves which run asked for it.** With the [shared workflow](docs/architecture.md#the-shared-workflow) it also shows that the run built the wasm from its commit, and everyone can [repeat that build](docs/security.md#what-a-release-proves). It says nothing about the quality of the code.
-- **You trust GitHub**, and the admins of your repository.
+- **You trust GitHub**, and the admins of your repository, unless your rule also [names a person](docs/install.md#let-a-person-approve-each-release).
 - **The token stays public**, with the names of the repository and of the GitHub user who started the run.
 
 [Security](docs/security.md#limits) has all of them.

@@ -3,6 +3,7 @@ import type { ReleaseAttempt } from './authorize.ts';
 export type NilkeyErrorCode =
   | 'rule_unsupported'
   | 'account_unsupported'
+  | 'approval_mismatch'
   | 'unexpected_authorization'
   | 'token_unavailable'
   | 'refused'

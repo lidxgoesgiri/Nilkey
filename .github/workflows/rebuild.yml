@@ -1,9 +1,12 @@
-# Checks a release on testnet again, and builds its wasm a second time: npm run rebuild
+# Builds the wasm of a release a second time, or of a commit without a release: npm run rebuild
 name: rebuild
 on:
   workflow_dispatch:
     inputs:
-      transaction: { required: true, description: The transaction of the release }
+      transaction: { description: The transaction of a release }
+      repository: { description: 'Without a release: the repository, as owner/name' }
+      commit: { description: The commit }
+      wasm-sha256: { description: The hash of its wasm }
 permissions: {}
 jobs:
   rebuild:
@@ -15,5 +18,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run rebuild -- "$TRANSACTION"
-        env: { TRANSACTION: "${{ inputs.transaction }}" }
+      - run: npm run rebuild -- "$TRANSACTION" --repository "$REPOSITORY" --commit "$COMMIT" --wasm-sha256 "$WASM_SHA256"
+        env:
+          TRANSACTION: ${{ inputs.transaction }}
+          REPOSITORY: ${{ inputs.repository }}
+          COMMIT: ${{ inputs.commit }}
+          WASM_SHA256: ${{ inputs.wasm-sha256 }}

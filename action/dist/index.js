@@ -54488,23 +54488,66 @@ var releaseAudience = (digest) => `nilkey:release:v1:${Buffer.from(digest).toStr
 // ../sdk/src/authorize.ts
 var { scvBytes, scvMap, scvSymbol, scvU32, scvVec, scvVoid } = xdr_exports.ScVal;
 async function authorizeRelease(unsigned, signer, validUntilLedger, networkPassphrase) {
-  const { account, ruleId, verifier, identity, digestFor = authDigest } = signer;
+  const { account, ruleId, verifier, identity, approver, digestFor = authDigest } = signer;
   const preimage = buildAuthorizationEntryPreimage(unsigned, validUntilLedger, networkPassphrase);
   const digest = digestFor(account, ruleId, hash(preimage.toXdr()));
   const audience = releaseAudience(digest);
   const token = await signer.getToken(audience);
-  const key = scvVec([scvSymbol("External"), new Address(verifier).toScVal(), scvBytes(identity)]);
-  const sign3 = async () => ({ signatureScVal: authPayload(ruleId, key, Buffer.from(token)) });
+  const workflow = new xdr_exports.ScMapEntry({
+    key: scvVec([scvSymbol("External"), new Address(verifier).toScVal(), scvBytes(identity)]),
+    val: scvBytes(Buffer.from(token))
+  });
+  const signers = approver ? [delegated(approver), workflow] : [workflow];
+  const sign3 = async () => ({ signatureScVal: authPayload(ruleId, signers) });
   const entry = await authorizeEntry(unsigned, sign3, validUntilLedger, networkPassphrase);
   return { entry, digest, audience, identity, token };
 }
-var authPayload = (ruleId, key, proof) => nativeToScVal(
-  {
-    context_rule_ids: [scvU32(ruleId)],
-    signers: scvMap([new xdr_exports.ScMapEntry({ key, val: scvBytes(proof) })])
-  },
+function questionTo(signer, { account, ruleId }, ofAccount, validUntilLedger, networkPassphrase) {
+  const preimage = buildAuthorizationEntryPreimage(ofAccount, validUntilLedger, networkPassphrase);
+  const args = [authPreimage(account, ruleId, hash(preimage.toXdr()))];
+  const question = invocationOf({ contract: account, function: "__check_auth", args });
+  const nonce = inspectAuthEntry(ofAccount).nonce;
+  return unsignedEntry(signer, nonce, validUntilLedger, question);
+}
+var unsignedEntry = (address, nonce, signatureExpirationLedger, rootInvocation) => new xdr_exports.SorobanAuthorizationEntry({
+  credentials: xdr_exports.SorobanCredentials.sorobanCredentialsAddress(
+    new xdr_exports.SorobanAddressCredentials({
+      address: new Address(address).toScAddress(),
+      nonce,
+      signatureExpirationLedger,
+      signature: scvVoid()
+    })
+  ),
+  rootInvocation
+});
+var delegated = (signer) => new xdr_exports.ScMapEntry({
+  key: scvVec([scvSymbol("Delegated"), new Address(signer).toScVal()]),
+  val: scvBytes(new Uint8Array())
+});
+var authPayload = (ruleId, signers) => nativeToScVal(
+  { context_rule_ids: [scvU32(ruleId)], signers: scvMap(signers) },
   { type: { context_rule_ids: ["symbol"], signers: ["symbol"] } }
 );
+
+// ../sdk/src/approval.ts
+function approvedBy(approval, release2) {
+  const { address, nonce, signatureExpirationLedger, invocation } = inspectAuthEntry(approval);
+  if (address !== null && nonce !== null && signatureExpirationLedger !== null) {
+    const validUntilLedger = signatureExpirationLedger;
+    const expected = authorizationsOf(release2, address, nonce, validUntilLedger);
+    if (expected.ofApprover.rootInvocation.equals(invocation)) {
+      return { ofAccount: expected.ofAccount, approver: address, validUntilLedger };
+    }
+  }
+  const message = "The approval is for another wasm, contract, account, rule or network. A new commit can give another wasm.";
+  throw new NilkeyError("approval_mismatch", "prepare", message);
+}
+function authorizationsOf(release2, approver, nonce, until) {
+  const { passphrase, account, ruleId, call } = release2;
+  const ofAccount = unsignedEntry(account, nonce, until, invocationOf(call));
+  const ofApprover = questionTo(approver, { account, ruleId }, ofAccount, until, passphrase);
+  return { ofAccount, ofApprover };
+}
 
 // ../sdk/src/node.ts
 var SIGNATURE_LEDGERS = 60;
@@ -54676,7 +54719,7 @@ var EXPLANATIONS = {
   3016: [
     "UnauthorizedSigner",
     "The signer does not belong to this rule.",
-    "Sign with the verifier and the identity that the rule names."
+    "Sign with the verifier and the identity that the rule names. An approval has to come from the person that it names."
   ],
   4001: [
     "InvalidHash",
@@ -54828,7 +54871,7 @@ var EXPLANATIONS = {
   4105: [
     "SignersMissing",
     "A signer of the rule did not sign.",
-    "Sign with a token of the workflow that the rule names."
+    "If the rule names a person besides the workflow, start a new run with their approval."
   ],
   4106: [
     "CallNotAllowed",
@@ -54907,10 +54950,10 @@ async function onlySigner(network, account, ruleId, kind) {
   const read = new Contract(account).call("get_context_rule", xdr_exports.ScVal.scvU32(ruleId));
   const { result } = await network.simulate(read, "prepare");
   const { signers } = scValToNative(result?.retval ?? xdr_exports.ScVal.scvVoid());
-  const [signer, ...others] = signers;
-  if (signer?.[0] !== kind || others.length > 0) {
-    const expected = kind === "External" ? "a workflow" : "an address";
-    const message = `Rule ${ruleId} must have exactly one signer, ${expected}`;
+  const [signer, ...others] = signers.filter(([other]) => other === kind);
+  if (!signer || others.length > 0) {
+    const expected = kind === "External" ? "workflow" : "address";
+    const message = `Rule ${ruleId} must have exactly one ${expected} as a signer`;
     throw new NilkeyError("rule_unsupported", "prepare", message);
   }
   return signer.slice(1);
@@ -54939,7 +54982,8 @@ async function readContract(input) {
 
 // ../sdk/src/release.ts
 async function release(input) {
-  const { rpc: node, passphrase, account, ruleId, call, feePayer } = input;
+  const { rpc: node, passphrase, account, ruleId, call, feePayer, approval } = input;
+  const approved = approval && approvedBy(approval, input);
   const network = await payWith(node, passphrase, feePayer);
   const [verifier, identity] = await onlySigner(network, account, ruleId, "External");
   const digestFor = await digestOf(network, account);
@@ -54950,19 +54994,21 @@ async function release(input) {
     throw unexpectedAuthorization(`A workflow can only make a call that ${account} approves`);
   }
   const { entry, ...attempt } = await authorizeRelease(
-    unsigned,
+    approved?.ofAccount ?? unsigned,
     {
       account,
       ruleId,
       verifier,
       identity,
+      approver: approved?.approver,
       digestFor,
       getToken: orTokenUnavailable(input.getToken)
     },
-    recorded.latestLedger + SIGNATURE_LEDGERS,
+    approved?.validUntilLedger ?? recorded.latestLedger + SIGNATURE_LEDGERS,
     passphrase
   );
-  const signed = Operation2.invokeContractFunction({ ...call, auth: [entry] });
+  const auth = approval ? [entry, approval] : [entry];
+  const signed = Operation2.invokeContractFunction({ ...call, auth });
   return { ...await network.send(signed, attempt), ...attempt };
 }
 var orTokenUnavailable = (getToken) => (audience) => repeat(
@@ -55022,6 +55068,7 @@ function evidenceOf(inputs, { release: release2, error }) {
     ledger: release2?.ledger,
     fee: release2?.fee?.toString(),
     instructions: release2?.instructions,
+    approved_by: release2 && inputs?.approval && inspectAuthEntry(inputs.approval).address,
     digest: hex(digest),
     identity: hex(identity),
     token: token && { header, payload, signature },
@@ -55035,15 +55082,34 @@ var describe = (error) => ({
   message: describeError(error)
 });
 var hex = (bytes) => bytes && Buffer.from(bytes).toString("hex");
+var SIGNERS_MISSING = 4105;
+function howToApprove(evidence, payload = "") {
+  const { account, rule_id, contract, wasm_hash } = evidence;
+  const { repository, sha } = JSON.parse(Buffer.from(payload, "base64url").toString());
+  return `
+The new code is for the contract \`${contract}\`. That person reads what has changed since the last
+release, then runs this in a clone of Nilkey. It builds the commit again, compares the two files and
+prints the approval.
+
+\`\`\`
+npm run approve -- --account ${account} --rule ${rule_id} --repository ${repository} --commit ${sha} --wasm-sha256 ${wasm_hash}
+\`\`\`
+`;
+}
 function summaryOf(evidence) {
   const { network, account, rule_id, contract, wasm_hash, tx_hash, ledger, fee, error } = evidence;
-  const { registry_name: name, registry_version: version2 } = evidence;
-  if (error) return `### Not released
+  const { registry_name: name, registry_version: version2, approved_by, token } = evidence;
+  if (error) {
+    const isUnapproved = error.contract_error === SIGNERS_MISSING && token && !name;
+    const help = isUnapproved ? howToApprove(evidence, token.payload) : "";
+    return `### Not released
 
 ${error.message}
-`;
+${help}`;
+  }
   const explorer = `https://stellar.expert/explorer/${network === "mainnet" ? "public" : network}`;
   const target = `[\`${contract}\`](${explorer}/contract/${contract})`;
+  const signers = approved_by ? `this run and \`${approved_by}\`` : "this run";
   if (!tx_hash) {
     const state = name ? `The newest version of \`${name}\` is already` : `${target} already runs`;
     return `### Nothing to release
@@ -55059,7 +55125,7 @@ ${name ? `| Name | \`${name}\` ${version2} |
 | Registry` : "| Contract"} | ${target} |
 | Wasm | \`${wasm_hash}\` |
 | Transaction | [\`${tx_hash}\`](${explorer}/tx/${tx_hash}) in ledger ${ledger} |
-| Signed by | this run, for rule ${rule_id} of [\`${account}\`](${explorer}/contract/${account}) |
+| Signed by | ${signers}, for rule ${rule_id} of [\`${account}\`](${explorer}/contract/${account}) |
 | Fee | ${Number(fee) / 1e7} XLM |
 `;
 }
@@ -55134,6 +55200,11 @@ function readInputs(env) {
       name: input("registry-name", "the name of the wasm in the Registry", anyText),
       version: input("registry-version", "the new version, such as 1.2.0", anyText)
     } : void 0,
+    approval: input(
+      "approval",
+      "what `npm run approve` printed",
+      (text) => text ? xdr_exports.SorobanAuthorizationEntry.fromXdr(text, "base64") : void 0
+    ),
     node: input(
       "rpc-url",
       "the https address of a node",
@@ -55213,7 +55284,7 @@ function callOf({ call, contract, wasmHash, account, publication }) {
 }
 async function releaseWasm(inputs, getToken) {
   const { network, node, passphrase, account, ruleId, contract, wasm, wasmHash } = inputs;
-  const { publication } = inputs;
+  const { publication, approval } = inputs;
   const releasedWasm = () => publication ? publishedWasm({ rpc: node, passphrase, registry: contract, name: publication.name }) : installedWasm(node, contract);
   const released = await releasedWasm();
   if (!released && !publication) {
@@ -55228,7 +55299,7 @@ async function releaseWasm(inputs, getToken) {
   let error;
   try {
     const target = { rpc: node, passphrase, account, ruleId, call: callOf(inputs) };
-    receipt = await release({ ...target, feePayer, getToken });
+    receipt = await release({ ...target, feePayer, getToken, approval });
     error = new ActionError("state_mismatch", `${contract} took the call, but nothing changed`);
   } catch (cause) {
     if (!(cause instanceof NilkeyError) || cause.stage !== "submit") throw cause;

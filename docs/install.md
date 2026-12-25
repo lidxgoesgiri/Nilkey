@@ -68,6 +68,7 @@ The run shows the code of the contract and what to do. These are the usual reaso
 | 4014 `WorkflowCommitMismatch` | Your workflow calls `release.yml` at another commit than the [rule names](#later) |
 | 4015 `RefMismatch` | The run started from another branch |
 | 4017 `RerunNotAllowed` | Somebody pressed "Re-run". Start a new run. |
+| 4105 `SignersMissing` | The rule also names [a person](#let-a-person-approve-each-release), who has not approved this release |
 
 [Protocol](protocol.md#token-checks) lists all of them.
 
@@ -124,6 +125,43 @@ stellar contract extend --network testnet --source <any funded key> --wasm-hash 
 **An owner that is a contract** signs in its own way. Give `ownerCall()` a `signEntry` that lets your wallet sign the entry it gets.
 
 **An admin that has to accept.** Some contracts hand over in two steps. Start the transfer with the old admin, then let the owner call the function that accepts it with the script above.
+
+## Let a person approve each release
+
+A rule can name a person besides the workflow. The contract then wants GitHub's signature and theirs, so neither GitHub nor an admin of your repository can use that rule alone. Do this when your contract holds something of value.
+
+The owner adds the person by the address of their Stellar account:
+
+```bash
+npm run owner -- add-approver --account C... --rule 1 --approver G...
+```
+
+Your workflow needs a field for the approval. Change how it starts, and add a last line to it:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      approval: { description: What npm run approve printed }
+```
+
+```yaml
+      approval: ${{ inputs.approval }}
+```
+
+A release now takes two runs of the same commit. Push nothing to the branch between them, because a new commit gives another wasm.
+
+1. Start the workflow and leave the field empty. The run builds the wasm, and the contract refuses it with 4105. The page of the run shows a command for the person.
+2. In a clone of your repository, the person reads everything that changed since the last release: `git diff <commit of that release> <commit>`. Then they run the command in a clone of Nilkey. It [builds the commit again](security.md#what-a-release-proves), stops when that gives another wasm, and prints the approval as its last line.
+3. Start the workflow again, with the approval in the field.
+
+An approval is for one wasm, one contract and one rule. It works once and ends after a day. You can send it in a chat, because it does nothing without a run of your workflow.
+
+The command needs git, Docker and the secret key of the person, as `APPROVER_KEYS=S...` in the file `.env`. Never store that key in GitHub. The build runs code of your repository in a container. To keep the key away from it, run `npm run rebuild` with the same repository, commit and hash on one computer. Then run `approve` on the one that has the key, without `--repository` and `--commit`.
+
+A rule can name one person, and there is no command yet that collects the signatures of several. The rule that [publishes in the Registry](#publish-in-the-stellar-registry) does not ask anybody. To release without a person again, run `remove-approver` with the same account and rule.
+
+The rule has to name a `release.yml` that knows the field. If you installed Nilkey before 26 December 2026, [update it](#later) first. With steps of your own, give the `approval` to the action. The person then builds the wasm as your steps do and also leaves out `--repository` and `--commit`. We have not tried this with a Perch account.
 
 ## Publish in the Stellar Registry
 

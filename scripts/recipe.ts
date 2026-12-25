@@ -1,6 +1,9 @@
 /** The image of the Stellar CLI. One with this digest never changes, and Stellar publishes it. */
 const IMAGE = /^docker\.io\/stellar\/stellar-cli@sha256:[0-9a-f]{64}$/;
-const OPTION = /^--[A-Za-z][A-Za-z0-9_-]*(=.+)?$/;
+/** What the shared workflow uses. Any other option can give another contract from the same commit. */
+const OPTION = /^--(locked|manifest-path=.+|package=[\w-]+)$/;
+/** Whoever built the wasm wrote its texts. A terminal must not take them for commands. */
+const PRINTABLE = /^[ -~]*$/;
 
 // Node has it. Its types do not.
 declare const WebAssembly: {
@@ -12,9 +15,9 @@ declare const WebAssembly: {
 
 /**
  * How to build a wasm again, as it says itself (SEP-58). The image gets the options after
- * `contract build`, and the commit as the folder `/source`.
+ * `contract build`, then the entries to write, and the commit as the folder `/source`.
  */
-export function recipeOf(wasm: Uint8Array): { image: string; options: string[] } {
+export function recipeOf(wasm: Uint8Array) {
   // The compiler writes the entries of the source again. The Stellar CLI puts its own in a section
   // that starts with its version, and those are only there when it gets them as options.
   const [, ...entries] = metadataOf(wasm).find(([first]) => first?.[0] === 'cliver') ?? [];
@@ -24,13 +27,12 @@ export function recipeOf(wasm: Uint8Array): { image: string; options: string[] }
   if (!image) throw new Error('This wasm does not say how to build it again');
   const options = valuesOf('bldopt');
   const isBuild = valuesOf('bldarg').length === 0 && options.every((option) => OPTION.test(option));
-  if (!IMAGE.test(image) || others.length > 0 || !isBuild) {
-    throw new Error(`We will not build this: ${JSON.stringify(entries)}`);
+  const isPrintable = PRINTABLE.test(entries.flat().join(''));
+  if (!IMAGE.test(image) || others.length > 0 || !isBuild || !isPrintable) {
+    const shown = JSON.stringify(entries).replace(/[^ -~]/g, '?');
+    throw new Error(`We will not build this: ${shown}`);
   }
-  return {
-    image,
-    options: [...options, ...entries.map(([key, value]) => `--meta=${key}=${value}`)],
-  };
+  return { image, options, entries: entries.map(([key, value]) => `--meta=${key}=${value}`) };
 }
 
 function metadataOf(wasm: Uint8Array) {

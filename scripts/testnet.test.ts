@@ -17,7 +17,9 @@ import { account, diagnostic, finished } from '../sdk/src/node-answers.ts';
 import recorded from '../testdata/releases/github.json' with { type: 'json' };
 import {
   allowedPublications,
+  allowedUpgrade,
   atNewestCommit,
+  canSign,
   identityOf,
   newestRelease,
   REGISTRY,
@@ -49,6 +51,55 @@ test.each([
   });
   const release = await newestRelease(deployment.contracts.demo_account.id);
   expect(release?.ledger).toBe(found);
+});
+
+test('makes the kind of upgrade that a rule allows', () => {
+  const [account, target] = [
+    deployment.contracts.demo_account.id,
+    deployment.contracts.demo_app.id,
+  ];
+  const wasmHash = hash('the new wasm');
+  const rule = (name: string, pinned = {}) => [{ function: name, pinned }];
+  const upgrade = allowedUpgrade(rule('upgrade', { 1: '76f7a225' }), target, wasmHash, account);
+  expect(upgrade).toEqual(calls.upgrade(target, wasmHash, account));
+  const hashOnly = allowedUpgrade(rule('upgrade'), target, wasmHash, account);
+  expect(hashOnly).toEqual(calls.upgradeHashOnly(target, wasmHash));
+  const publish = () => allowedUpgrade(rule('publish_hash'), target, wasmHash, account);
+  expect(publish).toThrow('allows no upgrade');
+});
+
+test('knows which keys the network accepts for an account', () => {
+  const [person, second, other] = [1, 2, 3].map((n) =>
+    Keypair.fromRawEd25519Seed(Buffer.alloc(32, n)),
+  );
+  if (!person || !second || !other) throw new Error('no keys');
+  /** The network wants the middle threshold. */
+  const accountWith = (own: number, middle: number, ofSecond: number) =>
+    new xdr.AccountEntry({
+      accountId: person.xdrPublicKey(),
+      ...{ balance: 0n, seqNum: 0n, numSubEntries: 0, inflationDest: null, flags: 0 },
+      ...{ homeDomain: '', thresholds: Buffer.from([own, 0, middle, 255]) },
+      signers: [
+        new xdr.Signer({
+          key: xdr.SignerKey.signerKeyTypeEd25519(second.rawPublicKey()),
+          weight: ofSecond,
+        }),
+      ],
+      ext: xdr.AccountEntryExt.v0(),
+    });
+  const byDefault = accountWith(1, 0, 1);
+  expect(canSign(byDefault, [person])).toBe(true);
+  expect(canSign(byDefault, [second])).toBe(true);
+  expect(canSign(byDefault, [])).toBe(false);
+  expect(canSign(byDefault, [person, other])).toBe(false);
+
+  const needsBoth = accountWith(1, 2, 1);
+  expect(canSign(needsBoth, [person])).toBe(false);
+  expect(canSign(needsBoth, [person, second])).toBe(true);
+
+  const withAnotherKey = accountWith(0, 0, 1);
+  expect(canSign(withAnotherKey, [person])).toBe(false);
+  expect(canSign(withAnotherKey, [second])).toBe(true);
 });
 
 test('sends a call that no node would send', async () => {

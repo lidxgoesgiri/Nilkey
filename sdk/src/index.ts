@@ -1,3 +1,4 @@
+export { type ApprovalInput, approveRelease } from './approval.ts';
 export {
   authorizeRelease,
   type ReleaseAttempt,

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { hash, Keypair, Networks, rpc, StrKey } from '@stellar/stellar-sdk';
+import { hash, Keypair, Networks, rpc, StrKey, xdr } from '@stellar/stellar-sdk';
 
 const NETWORKS = {
   testnet: { passphrase: Networks.TESTNET, rpcUrl: 'https://soroban-testnet.stellar.org' },
@@ -21,6 +21,8 @@ export interface Inputs {
   publication: { name: string; version: string } | undefined;
   wasm: Uint8Array;
   wasmHash: Uint8Array;
+  /** Of a person, when the rule names one besides the workflow. */
+  approval: xdr.SorobanAuthorizationEntry | undefined;
   /** Missing on testnet, where friendbot can make one. */
   feePayer: Keypair | undefined;
 }
@@ -91,6 +93,9 @@ export function readInputs(env: NodeJS.ProcessEnv): Inputs {
             version: input('registry-version', 'the new version, such as 1.2.0', anyText),
           }
         : undefined,
+    approval: input('approval', 'what `npm run approve` printed', (text) =>
+      text ? xdr.SorobanAuthorizationEntry.fromXdr(text, 'base64') : undefined,
+    ),
     node: input(
       'rpc-url',
       'the https address of a node',

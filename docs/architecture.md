@@ -10,12 +10,12 @@ Nilkey puts a release account between a workflow and your contract. The account 
 | Verifier | [`contracts/oidc-verifier`](../contracts/oidc-verifier) | Checks tokens and stores GitHub's public keys |
 | Policy | [`contracts/release-policy`](../contracts/release-policy) | Limits a rule to named functions and fixed arguments, and records each release as an event |
 | Demo contract | [`contracts/demo-app`](../contracts/demo-app) | Something to upgrade |
-| SDK | [`sdk`](../sdk) | Builds identities, sends releases, signs for the owner, checks a release again |
+| SDK | [`sdk`](../sdk) | Builds identities, sends releases, signs for the owner or for a person who approves, checks a release again |
 | Action | [`action`](../action) | Runs the SDK in the job that signs |
 | Shared workflow | [`release.yml`](../.github/workflows/release.yml) | Builds and releases a contract for any repository that calls it |
 | API | [`backend`](../backend) | Lists and checks releases, replays attacks, starts the demo workflow, plans an installation |
 | Website | [`frontend`](../frontend) | Runs the attacks, shows releases and plans an installation, all through the API |
-| Scripts | [`scripts`](../scripts) | Deployment, demo, second build, end-to-end test, new signing keys |
+| Scripts | [`scripts`](../scripts) | Deployment, demo, second build, approval of a person, end-to-end test, new signing keys |
 | Evidence | [`evidence`](../evidence/README.md) | What workflow runs did on testnet, and what the contracts refused |
 
 Everybody on a network shares one verifier and one policy. Each project deploys its own release account. None of the three can be upgraded, and the verifier and the policy have no admin.
@@ -37,6 +37,8 @@ The account uses the rules, signers and policies of OpenZeppelin's `stellar-acco
 7. The action reads the contract to see that the new code runs, and writes `nilkey-evidence.json` with everything that someone needs to check the release.
 
 [Protocol](protocol.md) has the bytes and every check. An account without rights over anything pays the fee. On testnet the action creates one for each run.
+
+A rule can also name [a person](install.md#let-a-person-approve-each-release), who signs before the run starts. The policy then lets the call pass only with both signatures.
 
 A second step of the job can [publish the wasm in the Stellar Registry](install.md#publish-in-the-stellar-registry). It works in the same way, with another rule and a token of its own.
 

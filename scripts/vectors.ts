@@ -14,6 +14,7 @@ import {
   releaseAudience,
 } from '@nilkey/sdk';
 import { Address, Networks, StrKey, xdr } from '@stellar/stellar-sdk';
+import { questionTo } from '../sdk/src/authorize.ts';
 
 type Claims = Record<string, unknown>;
 interface Case {
@@ -356,10 +357,14 @@ const unsigned = new xdr.SorobanAddressCredentials({
 const RULE = 1;
 const EXPIRATION_LEDGER = 60;
 
-async function authorization(credentials: xdr.SorobanCredentials) {
-  const entry = new xdr.SorobanAuthorizationEntry({ credentials, rootInvocation: upgrade });
+const entryWith = (credentials: xdr.SorobanCredentials) =>
+  new xdr.SorobanAuthorizationEntry({ credentials, rootInvocation: upgrade });
+const rule = { account, ruleId: RULE };
+
+async function authorization(credentials: xdr.SorobanCredentials, approver?: string) {
+  const entry = entryWith(credentials);
   const getToken = async (aud: string) => (await signClaims({ aud })).join('.');
-  const signer = { account, ruleId: RULE, verifier, identity: encodeIdentity(source), getToken };
+  const signer = { ...rule, verifier, identity: encodeIdentity(source), approver, getToken };
   const signed = await authorizeRelease(entry, signer, EXPIRATION_LEDGER, Networks.TESTNET);
   return {
     credentials: credentials.type,
@@ -368,6 +373,16 @@ async function authorization(credentials: xdr.SorobanCredentials) {
     signed: signed.entry.toXdr('hex'),
   };
 }
+const credentials = xdr.SorobanCredentials.sorobanCredentialsAddress(unsigned);
+/** The contract tests put a contract there that approves everything, so it needs no signature. */
+const approver = contractId('approver');
+const approval = questionTo(
+  approver,
+  rule,
+  entryWith(credentials),
+  EXPIRATION_LEDGER,
+  Networks.TESTNET,
+);
 const release = {
   network_passphrase: Networks.TESTNET,
   ledger_time: ISSUED_AT + 30,
@@ -379,9 +394,14 @@ const release = {
   identity,
   wasm: hex(wasm),
   authorizations: [
-    await authorization(xdr.SorobanCredentials.sorobanCredentialsAddress(unsigned)),
+    await authorization(credentials),
     await authorization(xdr.SorobanCredentials.sorobanCredentialsAddressV2(unsigned)),
   ],
+  approved: {
+    approver,
+    approval: approval.toXdr('hex'),
+    signed: (await authorization(credentials, approver)).signed,
+  },
 };
 
 // ---- Key sets ----
