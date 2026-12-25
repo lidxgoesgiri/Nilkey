@@ -54539,7 +54539,7 @@ function approvedBy(approval, release2) {
       return { ofAccount: expected.ofAccount, approver: address, validUntilLedger };
     }
   }
-  const message = "The approval is for another wasm, contract, account, rule or network";
+  const message = "The approval is for another wasm, contract, account, rule or network. A new commit can give another wasm.";
   throw new NilkeyError("approval_mismatch", "prepare", message);
 }
 function authorizationsOf(release2, approver, nonce, until) {
@@ -54719,7 +54719,7 @@ var EXPLANATIONS = {
   3016: [
     "UnauthorizedSigner",
     "The signer does not belong to this rule.",
-    "Sign with the verifier and the identity that the rule names."
+    "Sign with the verifier and the identity that the rule names. An approval has to come from the person that it names."
   ],
   4001: [
     "InvalidHash",
@@ -55083,15 +55083,16 @@ var describe = (error) => ({
 });
 var hex = (bytes) => bytes && Buffer.from(bytes).toString("hex");
 var SIGNERS_MISSING = 4105;
-function howToApprove({ account, rule_id, wasm_hash }, payload = "") {
+function howToApprove(evidence, payload = "") {
+  const { account, rule_id, contract, wasm_hash } = evidence;
   const { repository, sha } = JSON.parse(Buffer.from(payload, "base64url").toString());
   return `
-That person reads the commit and runs this in a clone of Nilkey. The first command builds the wasm
-again and compares the two. The second one prints the approval.
+The new code is for the contract \`${contract}\`. That person reads what has changed since the last
+release, then runs this in a clone of Nilkey. It builds the commit again, compares the two files and
+prints the approval.
 
 \`\`\`
-npm run rebuild -- --repository ${repository} --commit ${sha} --wasm-sha256 ${wasm_hash}
-npm run approve -- --account ${account} --rule ${rule_id} --wasm-sha256 ${wasm_hash}
+npm run approve -- --account ${account} --rule ${rule_id} --repository ${repository} --commit ${sha} --wasm-sha256 ${wasm_hash}
 \`\`\`
 `;
 }

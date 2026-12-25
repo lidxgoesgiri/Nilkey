@@ -29,7 +29,7 @@ const EXPLANATIONS: Record<number, [name: string, title: string, fix: string]> =
   3016: [
     'UnauthorizedSigner',
     'The signer does not belong to this rule.',
-    'Sign with the verifier and the identity that the rule names.',
+    'Sign with the verifier and the identity that the rule names. An approval has to come from the person that it names.',
   ],
 
   4001: [

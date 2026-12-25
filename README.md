@@ -103,7 +103,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 | Command | What it does |
 |---|---|
 | `npm run demo` | Runs the attacks and checks the newest release again |
-| `npm run rebuild -- <transaction>` | Checks a release of any contract again, and repeats its build. Needs git and Docker. |
+| `npm run rebuild -- <transaction>` | Checks a release of any contract again. Repeats its build when the shared workflow made it, which needs git and Docker. |
 | `npm run dev` | Starts the API |
 | `npm test` | Tests the SDK, the action, the API and the workflows |
 | `npm test` in `frontend/` | Builds the website and tests it in Chrome, which has to be installed |
@@ -171,7 +171,7 @@ jobs:
 
 [Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
 
-If GitHub alone should not be able to release, let the rule [name a person too](docs/install.md#let-a-person-approve-each-release). They build the commit again on their own computer and sign for that wasm. The contract refuses a release that has only one of the two signatures.
+If GitHub alone should not be able to release, let the rule [name a person too](docs/install.md#let-a-person-approve-each-release). One command builds the commit again on their computer and signs only when that gives the same wasm. The contract refuses a release that has only one of the two signatures.
 
 The same run can [publish the wasm in the Stellar Registry](docs/install.md#publish-in-the-stellar-registry), with a second rule and still without a key. When a [Perch account](docs/install.md#use-a-perch-account) is the admin of your contract, it can stay: one grant of its owner lets the workflow in.
 

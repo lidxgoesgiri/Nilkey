@@ -18,12 +18,14 @@
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { keypairSigner, ownerCall, SHARED_WORKFLOW, testnetFeePayer } from '@nilkey/sdk';
-import { contract, Keypair, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { contract, Keypair, StrKey, scValToNative, xdr } from '@stellar/stellar-sdk';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
 import {
+  type AllowedCall,
   address,
   allowedCalls,
   allowedPublications,
+  allowedUpgrade,
   atNewestCommit,
   DEPLOYMENT,
   node,
@@ -96,6 +98,7 @@ async function addRule(rule: NewRule): Promise<number> {
 /** The rule of a workflow, which has a contract that checks its tokens and a policy. */
 async function workflowRule() {
   const found = (await read(account, 'get_context_rule', ruleId)) as {
+    context_type: [kind: string, target: string];
     signers: [kind: string, address: string, identity?: string][];
     signer_ids: number[];
     policies: string[];
@@ -136,17 +139,23 @@ const commands: Record<string, () => Promise<unknown>> = {
   async 'allow-publish'() {
     const { name } = values;
     if (!name) throw new Error('Add the name in the Registry, such as --name my-contract');
-    const { verifier, identity, policy } = await workflowRule();
+    const { verifier, identity, policy, approver } = await workflowRule();
     const allowed = allowedPublications(name, account);
     const target = REGISTRY;
     const id = await addRule({ name: 'publish', verifier, identity, target, policy, allowed });
     console.log(`The workflow of rule ${rule} can now publish ${name} with rule ${id}`);
+    if (approver) console.log(`It needs no approval of ${approver.person} for that`);
   },
   async 'add-approver'() {
-    const person = values.approver;
-    if (!person) throw new Error('Add the address of the person, such as --approver G…');
-    const { approver } = await workflowRule();
+    const { approver: person = '' } = values;
+    if (!StrKey.isValidEd25519PublicKey(person)) {
+      throw new Error('Add the address of the person, such as --approver G…');
+    }
+    const { approver, policy, context_type } = await workflowRule();
     if (approver) throw new Error(`Rule ${rule} already names ${approver.person}`);
+    // An approval is always for an upgrade, so any other rule would allow nothing any more.
+    const calls = await read(policy, 'allowed_calls', address(account), ruleId);
+    allowedUpgrade(calls as AllowedCall[], context_type[1], new Uint8Array(32), account);
     const parts = [xdr.ScVal.scvSymbol('Delegated'), address(person)];
     await call('add_signer', [ruleId, xdr.ScVal.scvVec(parts)]);
     console.log(`Rule ${rule} now releases only what ${person} approves too`);

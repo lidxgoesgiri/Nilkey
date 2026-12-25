@@ -36,7 +36,8 @@ export function approvedBy(approval: xdr.SorobanAuthorizationEntry, release: Rel
       return { ofAccount: expected.ofAccount, approver: address, validUntilLedger };
     }
   }
-  const message = 'The approval is for another wasm, contract, account, rule or network';
+  const message =
+    'The approval is for another wasm, contract, account, rule or network. A new commit can give another wasm.';
   throw new NilkeyError('approval_mismatch', 'prepare', message);
 }
 

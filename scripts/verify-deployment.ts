@@ -6,10 +6,10 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import { fetchIssuerKeys, installedWasm } from '@nilkey/sdk';
-import { Address, Contract, hash, SignerKey, xdr } from '@stellar/stellar-sdk';
+import { Address, Contract, hash, xdr } from '@stellar/stellar-sdk';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
 import { ask } from '../sdk/src/node.ts';
-import { hex, identityOf, type KeySet, LEDGERS_PER_DAY, node, read } from './testnet.ts';
+import { hex, identityOf, type KeySet, LEDGERS_PER_DAY, node, read, weightsOf } from './testnet.ts';
 
 const { contracts, owner, owner_keys, rotation, rules } = deployment;
 
@@ -72,11 +72,8 @@ for (const [name, expected] of Object.entries(verifiers)) {
 }
 
 const account = await ask(() => node.getAccountEntry(owner), 'prepare');
-const [master, ...thresholds] = account.thresholds.toBytes();
-const weights = Object.fromEntries([
-  [owner, master],
-  ...account.signers.map(({ key, weight }) => [SignerKey.encodeSignerKey(key), weight]),
-]);
+const [, ...thresholds] = account.thresholds.toBytes();
+const weights = Object.fromEntries(weightsOf(account));
 const equal = Object.fromEntries(owner_keys.map((key) => [key, 1]));
 check('the owner has three keys of the same weight', weights, equal);
 check('the owner needs two of them', thresholds, [2, 2, 2]);

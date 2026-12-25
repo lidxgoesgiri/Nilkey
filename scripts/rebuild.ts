@@ -4,21 +4,16 @@
  *
  *   npm run rebuild -- <transaction>
  *
- * Whoever approves a release builds the wasm before there is a transaction, from the commit that
- * they have read. The run that was refused without their approval has uploaded it:
+ * It also builds a commit that has no release yet. `npm run approve` does the same before it signs,
+ * so this is for a person whose key is on another computer:
  *
  *   npm run rebuild -- --repository owner/name --commit <hash> --wasm-sha256 <hash>
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { Horizon, hash } from '@stellar/stellar-sdk';
-import { ask } from '../sdk/src/node.ts';
+import { Horizon } from '@stellar/stellar-sdk';
 import { checkRelease, report } from './check.ts';
-import { recipeOf } from './recipe.ts';
-import { hex, node } from './testnet.ts';
+import { buildAgain } from './second-build.ts';
+import { hex } from './testnet.ts';
 
 /** The code of a release, as GitHub signed it. */
 async function releasedIn(transaction: string) {
@@ -46,37 +41,12 @@ const { positionals, values } = parseArgs({
     'wasm-sha256': { type: 'string', default: '' },
   },
 });
-const {
-  repository,
-  commit,
-  'wasm-sha256': released,
-} = positionals[0] ? await releasedIn(positionals[0]) : values;
-// Git would take a branch too, and an option in its place.
-if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('Add a transaction, or the full commit');
-const { image, options } = recipeOf(
-  await ask(() => node.getContractWasmByHash(Buffer.from(released, 'hex')), 'prepare'),
-);
-
-const folder = mkdtempSync(join(tmpdir(), 'nilkey-'));
-process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
-const [source, home] = [join(folder, 'source'), join(folder, 'home')];
-mkdirSync(home);
-function run(command: string, ...args: string[]) {
-  console.log(`\n$ ${command} ${args.join(' ')}`);
-  execFileSync(command, args, { stdio: 'inherit' });
+const asked = positionals[0] ? await releasedIn(positionals[0]) : values;
+const { repository, commit } = asked;
+const wasmHash = asked['wasm-sha256'].toLowerCase();
+if (!/^[0-9a-f]{64}$/.test(wasmHash)) {
+  throw new Error('Add a transaction, or a repository, a commit and the hash of its wasm');
 }
-run('git', 'init', '--quiet', source);
-const remote = `https://github.com/${repository}`;
-run('git', '-C', source, 'fetch', '--quiet', '--depth=1', remote, commit);
-// Without this, Git for Windows can write other line ends than the commit has.
-run('git', '-C', source, '-c', 'core.autocrlf=input', 'checkout', '--quiet', commit);
-// On Linux, files from a container belong to its user, so it gets ours.
-const user = process.platform === 'linux' ? [`--user=${process.getuid?.()}`] : [];
-const mounts = [`--volume=${home}:/stellar`, `--volume=${source}:/source`];
-const build = ['contract', 'build', ...options, '--out-dir=/stellar/out'];
-run('docker', 'run', '--rm', ...user, ...mounts, image, ...build);
-
-const [file = ''] = readdirSync(join(home, 'out'));
-const rebuilt = hex(hash(readFileSync(join(home, 'out', file))));
-console.log(`\nReleased ${released}\nRebuilt  ${rebuilt}\n`);
-report(rebuilt === released, 'build', `Commit ${commit} gives this wasm`);
+const { rebuilt, options } = await buildAgain({ repository, commit, wasmHash });
+console.log(`\nReleased ${wasmHash}\nRebuilt  ${rebuilt}\n`);
+report(rebuilt === wasmHash, 'build', `Commit ${commit} gives this wasm with ${options}`);

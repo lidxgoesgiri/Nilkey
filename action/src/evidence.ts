@@ -58,16 +58,17 @@ const hex = (bytes: Uint8Array | undefined) => bytes && Buffer.from(bytes).toStr
 /** The code of the policy when somebody whom the rule names did not sign. */
 const SIGNERS_MISSING = 4105;
 
-/** For that person. The first command builds the commit again and compares the two files. */
-function howToApprove({ account, rule_id, wasm_hash }: Evidence, payload = ''): string {
+/** For that person. The command builds the commit again before it signs. */
+function howToApprove(evidence: Evidence, payload = ''): string {
+  const { account, rule_id, contract, wasm_hash } = evidence;
   const { repository, sha } = JSON.parse(Buffer.from(payload, 'base64url').toString());
   return `
-That person reads the commit and runs this in a clone of Nilkey. The first command builds the wasm
-again and compares the two. The second one prints the approval.
+The new code is for the contract \`${contract}\`. That person reads what has changed since the last
+release, then runs this in a clone of Nilkey. It builds the commit again, compares the two files and
+prints the approval.
 
 \`\`\`
-npm run rebuild -- --repository ${repository} --commit ${sha} --wasm-sha256 ${wasm_hash}
-npm run approve -- --account ${account} --rule ${rule_id} --wasm-sha256 ${wasm_hash}
+npm run approve -- --account ${account} --rule ${rule_id} --repository ${repository} --commit ${sha} --wasm-sha256 ${wasm_hash}
 \`\`\`
 `;
 }

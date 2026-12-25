@@ -31,7 +31,7 @@ gh attestation verify contract.wasm --repo lidxgoesgiri/nilkey-example \
 - **GitHub**, for its signing keys and for what it says about a run.
 - **The admins of your repository.** They decide who can push to the release branch and who approves the environment.
 
-  Neither of these two can release alone when the rule also names [a person](install.md#let-a-person-approve-each-release). The contract then wants a signature that GitHub cannot make.
+  Neither of these two can release alone when the rule also names [a person](install.md#let-a-person-approve-each-release). The contract then wants a signature that GitHub cannot make. A rule for something else, such as the one that publishes in the Registry, does not ask that person.
 - **The owner of the release account**, who can change every rule.
 - **Perch**, when a [Perch account](install.md#use-a-perch-account) is the admin of your contract. Its code checks the rules there, and ours checks only the token.
 - **Everything that runs in the job that signs.** Our workflows run only pinned actions there and install nothing. Your rule pins the commit of the shared workflow, so we cannot change it for you.
@@ -75,7 +75,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 
 **The build job.** It runs the code of your dependencies, so it can produce a bad wasm together with the matching hash. Compare the hash with a build of your own before you approve. Bad code in a dependency changes that build too, so lock your dependencies and read their updates.
 
-**A person who approves.** They approve a wasm by its hash, so they have to build it on a computer that they trust and read the code. Nobody can take an approval back. Until it ends, do not start a run with it, or let the owner remove the rule. The person cannot stop the owner, who can change the contract alone.
+**A person who approves.** `npm run approve` builds the commit again and signs only for the same wasm. It cannot say whether the code is good, so the person still reads everything that changed since the last release. They need a clone for that: GitHub also shows the commits of a fork under the address of your repository. To take an approval back before it ends, change the key of that account, or let the owner remove the rule. The person cannot stop the owner, who can change the contract alone.
 
 **The owner.**
 
@@ -85,7 +85,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 - People who sign together in a wallet see a hash, not the call. Each of them should compute it with the SDK.
 - The owner of our demo needs two of three keys, but all three are on one computer. They show how it works and protect nothing.
 
-**The RPC node.** The SDK refuses to sign when the node asks for anything besides the intended call. It does take the current ledger and the fee from the node. A dishonest node could keep an approval of the owner and use it months later. Use a node that you trust, and keep little money on the account that pays the fees.
+**The RPC node.** The SDK refuses to sign when the node asks for anything besides the intended call. It does take the current ledger and the fee from the node. A dishonest node could keep a signature of the owner and use it months later, or let the approval of a person last for months. `npm run approve` prints the last ledger, so that you can compare it with an explorer. Use a node that you trust, and keep little money on the account that pays the fees.
 
 **Moving repositories.** After you transfer your repository, its tokens stop to match and the owner has to add a new rule. A new name has the same effect when the rule trusts a file in your repository. The same holds for Nilkey: our verifiers accept new signing keys only from `lidxgoesgiri/Nilkey`, so this repository has to stay where it is.
 

@@ -17,7 +17,9 @@ import {
   Networks,
   Operation,
   rpc,
+  SignerKey,
   SorobanDataBuilder,
+  StrKey,
   TransactionBuilder,
   xdr,
 } from '@stellar/stellar-sdk';
@@ -177,6 +179,22 @@ export function allowedUpgrade(
   return Object.keys(upgrade.pinned).length > 0
     ? calls.upgrade(target, wasmHash, account)
     : calls.upgradeHashOnly(target, wasmHash);
+}
+
+/** How much each key of an account weighs. */
+export const weightsOf = ({ accountId, thresholds, signers }: xdr.AccountEntry) =>
+  new Map([
+    [StrKey.encodeEd25519PublicKey(accountId.value.toBytes()), thresholds.toBytes()[0] ?? 0],
+    ...signers.map(({ key, weight }) => [SignerKey.encodeSignerKey(key), weight] as const),
+  ]);
+
+/** Whether a contract takes these keys for an account. It refuses one that weighs nothing. */
+export function canSign(account: xdr.AccountEntry, keys: Keypair[]) {
+  const weights = weightsOf(account);
+  const found = keys.map((key) => weights.get(key.publicKey()) ?? 0);
+  const [, , middle = 0] = account.thresholds.toBytes();
+  const sum = found.reduce((total, weight) => total + weight, 0);
+  return keys.length > 0 && !found.includes(0) && sum >= middle;
 }
 
 /** A workflow in the words of the deployment file. */

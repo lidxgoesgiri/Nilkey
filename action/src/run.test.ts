@@ -157,9 +157,10 @@ test('tells how to approve a release that nobody has approved', async () => {
   const { payload } = evidence().token;
   const { repository, sha } = JSON.parse(Buffer.from(payload, 'base64url').toString());
   expect(read('summary')).toContain(`
-npm run rebuild -- --repository ${repository} --commit ${sha} --wasm-sha256 ${wasmHex}
-npm run approve -- --account ${vector.account} --rule 1 --wasm-sha256 ${wasmHex}
+npm run approve -- --account ${vector.account} --rule 1 --repository ${repository} --commit ${sha} --wasm-sha256 ${wasmHex}
 `);
+  // One repository can have several contracts, so the person compares this one too.
+  expect(read('summary')).toContain(`for the contract \`${vector.target}\``);
 });
 
 test('waits for no answer longer than ten seconds, because a token lives for five minutes', async () => {
