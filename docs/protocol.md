@@ -46,6 +46,29 @@ Map {
 
 A token therefore fits one call. The network accepts each nonce once, and the SDK lets the approval end after 60 ledgers, which is about five minutes.
 
+### A person besides the workflow
+
+A rule can have a second signer, the address of a person. The policy wants every signer of a rule, so a release then needs both. The signature has one more entry, which comes first:
+
+```text
+signers: Map {
+  Vec[Symbol("Delegated"), Address(person)]: Bytes(),
+  Vec[Symbol("External"), Address(verifier), Bytes(identity)]: Bytes(token)
+}
+```
+
+This entry proves nothing. The account therefore asks the network whether the person approves the following call, and the transaction has a second authorization with their signature:
+
+```text
+account.__check_auth(Map { account, context_rule_ids, signature_payload })
+```
+
+It has the same map that the digest is made of, so it is for the same nonce, last ledger and call. The person signs it before the run starts. Their authorization, as XDR in base64, is what we call an approval.
+
+Both authorizations have the same nonce and the same last ledger. The run reads the two from the approval and knows from them what the account has to sign. `npm run approve` sets the last ledger 17,280 ledgers ahead, which is about a day.
+
+The digest does not name the signers. A token is good for its call with or without an approval, and only the policy counts who signed.
+
 ### Perch accounts
 
 [Perch](https://github.com/stellar-registry/perch) is a smart account from the Stellar Registry project. It takes the same signature for another digest of the same three values:

@@ -11,6 +11,9 @@ const { unsigned, token } = vector.authorizations[1];
 export const jwt: string = token.join('.');
 export const identity = Buffer.from(vector.identity, 'hex');
 export const authorization = () => xdr.SorobanAuthorizationEntry.fromXdr(unsigned, 'hex');
+/** Of a person, for the same release. */
+export const approval = () =>
+  xdr.SorobanAuthorizationEntry.fromXdr(vector.approved.approval, 'hex');
 
 const { scvSymbol, scvVec, scvBytes, scvVoid } = xdr.ScVal;
 export const workflow = scvVec([
@@ -18,6 +21,8 @@ export const workflow = scvVec([
   address(vector.verifier),
   scvBytes(identity),
 ]);
+/** A person whose approval the rule wants besides the token of the workflow. */
+export const approver = scvVec([scvSymbol('Delegated'), address(vector.approved.approver)]);
 
 /** The answers of a node that lets the release pass. */
 export const accepting = {

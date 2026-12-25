@@ -59,7 +59,7 @@ function callOf({ call, contract, wasmHash, account, publication }: Inputs) {
 
 async function releaseWasm(inputs: Inputs, getToken: TokenSource): Promise<Outcome> {
   const { network, node, passphrase, account, ruleId, contract, wasm, wasmHash } = inputs;
-  const { publication } = inputs;
+  const { publication, approval } = inputs;
   /** The wasm that the contract runs, or the newest one that the Registry has under the name. */
   const releasedWasm = () =>
     publication
@@ -81,7 +81,7 @@ async function releaseWasm(inputs: Inputs, getToken: TokenSource): Promise<Outco
   let error: unknown;
   try {
     const target = { rpc: node, passphrase, account, ruleId, call: callOf(inputs) };
-    receipt = await release({ ...target, feePayer, getToken });
+    receipt = await release({ ...target, feePayer, getToken, approval });
     error = new ActionError('state_mismatch', `${contract} took the call, but nothing changed`);
   } catch (cause) {
     if (!(cause instanceof NilkeyError) || cause.stage !== 'submit') throw cause;

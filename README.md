@@ -171,6 +171,8 @@ jobs:
 
 [Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
 
+If GitHub alone should not be able to release, let the rule [name a person too](docs/install.md#let-a-person-approve-each-release). They build the commit again on their own computer and sign for that wasm. The contract refuses a release that has only one of the two signatures.
+
 The same run can [publish the wasm in the Stellar Registry](docs/install.md#publish-in-the-stellar-registry), with a second rule and still without a key. When a [Perch account](docs/install.md#use-a-perch-account) is the admin of your contract, it can stay: one grant of its owner lets the workflow in.
 
 ## What is real
@@ -201,7 +203,7 @@ Rent comes on top and changes with the network. A release pays for the rules, th
 
 - **Permission to upgrade is full control.** New code can change the admin or move funds. Nilkey removes the key that someone can steal. The people who review the GitHub environment still decide what gets released.
 - **A release proves which run asked for it.** With the [shared workflow](docs/architecture.md#the-shared-workflow) it also shows that the run built the wasm from its commit, and everyone can [repeat that build](docs/security.md#what-a-release-proves). It says nothing about the quality of the code.
-- **You trust GitHub**, and the admins of your repository.
+- **You trust GitHub**, and the admins of your repository, unless your rule also [names a person](docs/install.md#let-a-person-approve-each-release).
 - **The token stays public**, with the names of the repository and of the GitHub user who started the run.
 
 [Security](docs/security.md#limits) has all of them.

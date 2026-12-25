@@ -32,6 +32,7 @@ export const DEPLOYMENT = 'contracts/deployments/testnet.json';
 export const LEDGERS_PER_DAY = 17_280;
 
 export const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
+export const address = (id: string) => new Address(id).toScVal();
 
 /** Asks a contract something. The answer has the same form as in a JSON file. */
 export async function read(contract: string, name: string, ...args: ContractCall['args']) {
@@ -156,6 +157,27 @@ export function allowedPublications(name: string, account: string) {
 export const allowedCalls = (account: string) => [
   { function: 'upgrade', pinned: new Map([[1, hash(new Address(account).toScVal().toXdr())]]) },
 ];
+
+/** One of the calls that the policy has stored for a rule. */
+export interface AllowedCall {
+  function: string;
+  /** The hash of each argument that the rule fixes, by its place. */
+  pinned: Record<string, string>;
+}
+
+/** The upgrade that a rule allows. A plan fixes the operator, when the contract takes one. */
+export function allowedUpgrade(
+  allowed: AllowedCall[],
+  target: string,
+  wasmHash: Uint8Array,
+  account: string,
+): ContractCall {
+  const upgrade = allowed.find(({ function: name }) => name === 'upgrade');
+  if (!upgrade) throw new Error('This rule allows no upgrade');
+  return Object.keys(upgrade.pinned).length > 0
+    ? calls.upgrade(target, wasmHash, account)
+    : calls.upgradeHashOnly(target, wasmHash);
+}
 
 /** A workflow in the words of the deployment file. */
 export interface Workflow {

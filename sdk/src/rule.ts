@@ -10,7 +10,7 @@ interface Signers {
   Delegated: [address: string];
 }
 
-/** Reads the signer of a rule that has exactly one. */
+/** Reads the only signer of this kind. The policy of the rule wants the others to sign too. */
 export async function onlySigner<Kind extends keyof Signers>(
   network: Network,
   account: string,
@@ -22,10 +22,10 @@ export async function onlySigner<Kind extends keyof Signers>(
   const { signers } = scValToNative(result?.retval ?? xdr.ScVal.scvVoid()) as {
     signers: [kind: string, ...Signers[Kind]][];
   };
-  const [signer, ...others] = signers;
-  if (signer?.[0] !== kind || others.length > 0) {
-    const expected = kind === 'External' ? 'a workflow' : 'an address';
-    const message = `Rule ${ruleId} must have exactly one signer, ${expected}`;
+  const [signer, ...others] = signers.filter(([other]) => other === kind);
+  if (!signer || others.length > 0) {
+    const expected = kind === 'External' ? 'workflow' : 'address';
+    const message = `Rule ${ruleId} must have exactly one ${expected} as a signer`;
     throw new NilkeyError('rule_unsupported', 'prepare', message);
   }
   return signer.slice(1) as unknown as Signers[Kind];

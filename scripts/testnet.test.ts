@@ -17,6 +17,7 @@ import { account, diagnostic, finished } from '../sdk/src/node-answers.ts';
 import recorded from '../testdata/releases/github.json' with { type: 'json' };
 import {
   allowedPublications,
+  allowedUpgrade,
   atNewestCommit,
   identityOf,
   newestRelease,
@@ -49,6 +50,21 @@ test.each([
   });
   const release = await newestRelease(deployment.contracts.demo_account.id);
   expect(release?.ledger).toBe(found);
+});
+
+test('makes the kind of upgrade that a rule allows', () => {
+  const [account, target] = [
+    deployment.contracts.demo_account.id,
+    deployment.contracts.demo_app.id,
+  ];
+  const wasmHash = hash('the new wasm');
+  const rule = (name: string, pinned = {}) => [{ function: name, pinned }];
+  const upgrade = allowedUpgrade(rule('upgrade', { 1: '76f7a225' }), target, wasmHash, account);
+  expect(upgrade).toEqual(calls.upgrade(target, wasmHash, account));
+  const hashOnly = allowedUpgrade(rule('upgrade'), target, wasmHash, account);
+  expect(hashOnly).toEqual(calls.upgradeHashOnly(target, wasmHash));
+  const publish = () => allowedUpgrade(rule('publish_hash'), target, wasmHash, account);
+  expect(publish).toThrow('allows no upgrade');
 });
 
 test('sends a call that no node would send', async () => {

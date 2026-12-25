@@ -1,4 +1,5 @@
-import { type Keypair, Operation, type rpc } from '@stellar/stellar-sdk';
+import { type Keypair, Operation, type rpc, type xdr } from '@stellar/stellar-sdk';
+import { approvedBy } from './approval.ts';
 import { authorizeRelease, type ReleaseAttempt, type TokenSource } from './authorize.ts';
 import { authorizationsFor, type ContractCall, unexpectedAuthorization } from './call.ts';
 import { NilkeyError } from './errors.ts';
@@ -15,6 +16,8 @@ export interface ReleaseInput {
   /** Pays for the transaction. It needs no rights over the account or the contract. */
   feePayer: Keypair;
   getToken: TokenSource;
+  /** From `approveRelease`, when the rule wants a person to approve the release too. */
+  approval?: xdr.SorobanAuthorizationEntry | undefined;
 }
 
 export interface ReleaseReceipt extends TransactionReceipt, ReleaseAttempt {}
@@ -25,7 +28,8 @@ export interface ReleaseReceipt extends TransactionReceipt, ReleaseAttempt {}
  * A release that fails throws a `NilkeyError`. This does not look at what the call changed.
  */
 export async function release(input: ReleaseInput): Promise<ReleaseReceipt> {
-  const { rpc: node, passphrase, account, ruleId, call, feePayer } = input;
+  const { rpc: node, passphrase, account, ruleId, call, feePayer, approval } = input;
+  const approved = approval && approvedBy(approval, input);
   const network = await payWith(node, passphrase, feePayer);
 
   const [verifier, identity] = await onlySigner(network, account, ruleId, 'External');
@@ -38,19 +42,21 @@ export async function release(input: ReleaseInput): Promise<ReleaseReceipt> {
   }
 
   const { entry, ...attempt } = await authorizeRelease(
-    unsigned,
+    approved?.ofAccount ?? unsigned,
     {
       account,
       ruleId,
       verifier,
       identity,
+      approver: approved?.approver,
       digestFor,
       getToken: orTokenUnavailable(input.getToken),
     },
-    recorded.latestLedger + SIGNATURE_LEDGERS,
+    approved?.validUntilLedger ?? recorded.latestLedger + SIGNATURE_LEDGERS,
     passphrase,
   );
-  const signed = Operation.invokeContractFunction({ ...call, auth: [entry] });
+  const auth = approval ? [entry, approval] : [entry];
+  const signed = Operation.invokeContractFunction({ ...call, auth });
   return { ...(await network.send(signed, attempt)), ...attempt };
 }
 

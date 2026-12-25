@@ -20,7 +20,8 @@
     "dev": "node --env-file-if-exists=.env backend/src/dev.ts",
     "deploy": "node --env-file-if-exists=.env scripts/deploy.ts",
     "verify:deployment": "node scripts/verify-deployment.ts",
-    "owner": "node --env-file-if-exists=.env scripts/owner.ts"
+    "owner": "node --env-file-if-exists=.env scripts/owner.ts",
+    "approve": "node --env-file-if-exists=.env scripts/approve.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

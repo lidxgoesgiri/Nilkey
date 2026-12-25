@@ -22,6 +22,7 @@ on:
       registry-name: { type: string, description: The name to publish the wasm as. None by default. }
       registry-version: { type: string, description: "The version to publish, such as 1.2.0" }
       registry-rule-id: { type: number, default: 2, description: The rule that allows to publish }
+      approval: { type: string, description: The approval of the person whom the rule names too }
 permissions: {}
 concurrency: { group: "nilkey-${{ inputs.contract }}", cancel-in-progress: false }
 jobs:
@@ -81,6 +82,7 @@ jobs:
           wasm: contract.wasm
           wasm-sha256: ${{ needs.build.outputs.sha256 }}
           call: ${{ inputs.call }}
+          approval: ${{ inputs.approval }}
       # In the registry `unverified` of testnet, where everybody can publish.
       - if: inputs.registry-name
         uses: lidxgoesgiri/Nilkey/action@4f09da4966503f158ba93e37428ca6b69c92b0c2

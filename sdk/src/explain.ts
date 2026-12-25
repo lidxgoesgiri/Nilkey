@@ -184,7 +184,7 @@ const EXPLANATIONS: Record<number, [name: string, title: string, fix: string]> =
   4105: [
     'SignersMissing',
     'A signer of the rule did not sign.',
-    'Sign with a token of the workflow that the rule names.',
+    'If the rule names a person besides the workflow, start a new run with their approval.',
   ],
   4106: [
     'CallNotAllowed',

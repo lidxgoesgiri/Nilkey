@@ -9,7 +9,6 @@ import { expect, test, vi } from 'vitest';
 import { perchDigest, releaseAudience } from './digest.ts';
 import { NilkeyError } from './errors.ts';
 import {
-  address,
   against,
   allAnswers,
   count,
@@ -28,8 +27,17 @@ import {
   sentTransactions,
   simulated,
 } from './fake-node.ts';
-import { accepting, authorization, identity, jwt, vector, workflow } from './fake-release.ts';
-import { release } from './release.ts';
+import {
+  accepting,
+  approval,
+  approver,
+  authorization,
+  identity,
+  jwt,
+  vector,
+  workflow,
+} from './fake-release.ts';
+import { type ReleaseInput, release } from './release.ts';
 
 const { token, signed } = vector.authorizations[1];
 const call = {
@@ -43,7 +51,11 @@ const call = {
 
 const { scvMap, scvString, scvSymbol, scvVec } = xdr.ScVal;
 
-const run = (node: Partial<FakeNode> = {}, getToken = async (_audience: string) => jwt) =>
+const run = (
+  node: Partial<FakeNode> = {},
+  getToken = async (_audience: string) => jwt,
+  change: Partial<ReleaseInput> = {},
+) =>
   against({ ...accepting, ...node }, vector.network_passphrase, (server: rpc.Server) =>
     release({
       rpc: server,
@@ -53,6 +65,7 @@ const run = (node: Partial<FakeNode> = {}, getToken = async (_audience: string) 
       call,
       feePayer,
       getToken,
+      ...change,
     }),
   );
 
@@ -83,6 +96,34 @@ test('releases a contract with one token', async () => {
     digest: new Uint8Array(Buffer.from(aud.slice(-64), 'hex')),
     token: jwt,
   });
+});
+
+test('sends the approval of a person along with the token of the run', async () => {
+  const { approved, authorizations } = vector;
+  const getToken = async () => authorizations[0].token.join('.');
+  const twoSigners = () => simulated(rule(workflow, approver));
+  await run({ rule: twoSigners }, getToken, { approval: approval() });
+
+  const [operation] = sentTransactions()[0]?.operations ?? [];
+  if (operation?.type !== 'invokeHostFunction') throw new Error('not a call');
+  const sent = operation.auth?.map((entry) => entry.toXdr('hex'));
+  expect(sent).toEqual([approved.signed, approved.approval]);
+});
+
+test('leaves it to the contract to refuse a release that nobody approved', async () => {
+  const { error } = await run({
+    rule: () => simulated(rule(workflow, approver)),
+    enforce: () => refused(xdr.ScError.sceContract(4105)),
+  });
+  expect(error).toMatchObject({ code: 'refused', stage: 'authorize', contractError: 4105 });
+  expect(count('send')).toBe(0);
+});
+
+test('stops before asking for a token when the approval is for another release', async () => {
+  const getToken = vi.fn(async () => jwt);
+  const { error } = await run({}, getToken, { approval: approval(), ruleId: 2 });
+  expect(error).toMatchObject({ code: 'approval_mismatch', stage: 'prepare' });
+  expect(getToken).not.toHaveBeenCalled();
 });
 
 /** What a Perch account tells about itself, as far as the SDK reads it. */
@@ -166,8 +207,7 @@ test('stops before asking for a token when the rule cannot be used', async () =>
     contractError: 3000,
   });
 
-  const delegated = scvVec([scvSymbol('Delegated'), address(vector.account)]);
-  for (const signers of [[], [delegated], [workflow, delegated]]) {
+  for (const signers of [[], [approver], [workflow, workflow]]) {
     const { error } = await run({ rule: () => simulated(rule(...signers)) }, getToken);
     expect(error).toMatchObject({ code: 'rule_unsupported', stage: 'prepare' });
   }

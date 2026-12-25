@@ -17,10 +17,19 @@ import {
   NODE_URL,
   nothing,
   refused,
+  rule,
   sentTransactions,
   simulated,
 } from '../../sdk/src/fake-node.ts';
-import { accepting, authorization, jwt, vector } from '../../sdk/src/fake-release.ts';
+import {
+  accepting,
+  approval,
+  approver,
+  authorization,
+  jwt,
+  vector,
+  workflow,
+} from '../../sdk/src/fake-release.ts';
 import { run } from './run.ts';
 
 const wasm = Buffer.from(vector.wasm, 'hex');
@@ -126,6 +135,33 @@ test('releases a wasm and leaves the evidence', async () => {
   expect(request?.headers.get('authorization')).toBe('Bearer request-token');
 });
 
+test('releases with the approval of a person when the rule wants one', async () => {
+  const { approved, authorizations } = vector;
+  tokenAnswer = () => Response.json({ value: authorizations[0].token.join('.') });
+  const twoSigners = () => simulated(rule(workflow, approver));
+  const env = { INPUT_APPROVAL: approval().toXdr('base64') };
+  expect(await start(env, { rule: twoSigners })).toBe(true);
+
+  const [, release] = sentTransactions();
+  const [operation] = release?.operations ?? [];
+  if (operation?.type !== 'invokeHostFunction') throw new Error('not a call');
+  expect(operation.auth?.map((entry) => entry.toXdr('hex'))).toContain(approved.approval);
+  expect(evidence()).toMatchObject({ ledger: 1234, approved_by: approved.approver });
+  expect(read('summary')).toContain(`| this run and \`${approved.approver}\`, for rule 1 of`);
+});
+
+test('tells how to approve a release that nobody has approved', async () => {
+  const unapproved = () => refused(xdr.ScError.sceContract(4105));
+  expect(await start({}, { enforce: unapproved, instance: oldWasm })).toBe(false);
+  expect(evidence().error.message).toContain('start a new run with their approval');
+  const { payload } = evidence().token;
+  const { repository, sha } = JSON.parse(Buffer.from(payload, 'base64url').toString());
+  expect(read('summary')).toContain(`
+npm run rebuild -- --repository ${repository} --commit ${sha} --wasm-sha256 ${wasmHex}
+npm run approve -- --account ${vector.account} --rule 1 --wasm-sha256 ${wasmHex}
+`);
+});
+
 test('waits for no answer longer than ten seconds, because a token lives for five minutes', async () => {
   const limit = vi.spyOn(AbortSignal, 'timeout');
   await start();
@@ -164,6 +200,7 @@ test.each([
   ['INPUT_CALL', 'set_admin', 'call'],
   ['INPUT_RPC-URL', 'node', 'rpc-url'],
   ['INPUT_FEE-SECRET', 'SECRET', 'fee-secret'],
+  ['INPUT_APPROVAL', 'yes', 'approval'],
 ])('stops when %s is "%s"', async (name, value, input) => {
   expect(await start({ [name]: value })).toBe(false);
   expect(evidence().error).toMatchObject({ code: 'invalid_input' });

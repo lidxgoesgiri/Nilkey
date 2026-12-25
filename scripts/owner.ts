@@ -7,6 +7,9 @@
  *   npm run owner -- update-workflow  makes a rule trust the newest commit of the shared workflow
  *   npm run owner -- allow-publish    lets the workflow of a rule also publish in the Stellar
  *                                     Registry, only as `--name my-contract`
+ *   npm run owner -- add-approver     makes a rule want the approval of a person for each release,
+ *                                     with `--approver G…`
+ *   npm run owner -- remove-approver  lets the workflow release without that person again
  *   npm run owner -- restore          adds the rule of the arena again, under a new number
  *
  * This is about the arena on testnet. For another account, all but `restore` take
@@ -15,9 +18,10 @@
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { keypairSigner, ownerCall, SHARED_WORKFLOW, testnetFeePayer } from '@nilkey/sdk';
-import { Address, contract, Keypair, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { contract, Keypair, scValToNative, xdr } from '@stellar/stellar-sdk';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
 import {
+  address,
   allowedCalls,
   allowedPublications,
   atNewestCommit,
@@ -35,6 +39,7 @@ const { positionals, values } = parseArgs({
     account: { type: 'string' },
     rule: { type: 'string' },
     name: { type: 'string' },
+    approver: { type: 'string' },
   },
 });
 const { account = contracts.arena_account.id, rule = rules.arena_account.id } = values;
@@ -91,13 +96,18 @@ async function addRule(rule: NewRule): Promise<number> {
 /** The rule of a workflow, which has a contract that checks its tokens and a policy. */
 async function workflowRule() {
   const found = (await read(account, 'get_context_rule', ruleId)) as {
-    signers: [kind: string, verifier: string, identity?: string][];
+    signers: [kind: string, address: string, identity?: string][];
     signer_ids: number[];
     policies: string[];
   };
-  const [[[, verifier, identity] = []], [policy]] = [found.signers, found.policies];
+  const [, verifier, identity] = found.signers.find(([kind]) => kind === 'External') ?? [];
+  const [policy] = found.policies;
   if (!verifier || !identity || !policy) throw new Error(`Rule ${rule} is not for a workflow`);
-  return { ...found, verifier, identity, policy };
+  const place = found.signers.findIndex(([kind]) => kind === 'Delegated');
+  const [person, id] = [found.signers[place]?.[1], found.signer_ids[place]];
+  // The person whom the rule names besides the workflow. A release can carry one approval.
+  const approver = person && id !== undefined ? { person, id } : undefined;
+  return { ...found, verifier, identity, policy, approver };
 }
 
 const commands: Record<string, () => Promise<unknown>> = {
@@ -112,10 +122,7 @@ const commands: Record<string, () => Promise<unknown>> = {
     const identities = signers.map(([, , other]) => other);
     // With two signers a rule needs both, so nothing can be released between these calls.
     if (!identities.includes(newest)) {
-      const parts = [
-        new Address(verifier).toScVal(),
-        xdr.ScVal.scvBytes(Buffer.from(newest, 'hex')),
-      ];
+      const parts = [address(verifier), xdr.ScVal.scvBytes(Buffer.from(newest, 'hex'))];
       const signer = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('External'), ...parts]);
       await call('add_signer', [ruleId, signer]);
     }
@@ -134,6 +141,21 @@ const commands: Record<string, () => Promise<unknown>> = {
     const target = REGISTRY;
     const id = await addRule({ name: 'publish', verifier, identity, target, policy, allowed });
     console.log(`The workflow of rule ${rule} can now publish ${name} with rule ${id}`);
+  },
+  async 'add-approver'() {
+    const person = values.approver;
+    if (!person) throw new Error('Add the address of the person, such as --approver G…');
+    const { approver } = await workflowRule();
+    if (approver) throw new Error(`Rule ${rule} already names ${approver.person}`);
+    const parts = [xdr.ScVal.scvSymbol('Delegated'), address(person)];
+    await call('add_signer', [ruleId, xdr.ScVal.scvVec(parts)]);
+    console.log(`Rule ${rule} now releases only what ${person} approves too`);
+  },
+  async 'remove-approver'() {
+    const { approver } = await workflowRule();
+    if (!approver) throw new Error(`Rule ${rule} names no person`);
+    await call('remove_signer', [ruleId, xdr.ScVal.scvU32(approver.id)]);
+    console.log(`Rule ${rule} releases without ${approver.person} again`);
   },
   async restore() {
     const [verifier, policy] = [contracts.verifier.id, contracts.policy.id];

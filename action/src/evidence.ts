@@ -1,4 +1,5 @@
 import { describeError, type NilkeyError, type ReleaseReceipt } from '@nilkey/sdk';
+import { inspectAuthEntry } from '@stellar/stellar-sdk';
 import type { ActionError, Inputs } from './inputs.ts';
 
 /** What a run did. All of it is missing when the contract had the wasm already. */
@@ -12,7 +13,7 @@ export type Evidence = ReturnType<typeof evidenceOf>;
 /** What a run was asked to do. */
 interface Request
   extends Pick<Inputs, 'network' | 'account' | 'ruleId' | 'contract'>,
-    Partial<Pick<Inputs, 'publication'>> {
+    Partial<Pick<Inputs, 'publication' | 'approval'>> {
   call: string;
   wasmHash?: Uint8Array;
 }
@@ -37,6 +38,7 @@ export function evidenceOf(inputs: Request | undefined, { release, error }: Outc
     ledger: release?.ledger,
     fee: release?.fee?.toString(),
     instructions: release?.instructions,
+    approved_by: release && inputs?.approval && inspectAuthEntry(inputs.approval).address,
     digest: hex(digest),
     identity: hex(identity),
     token: token && { header, payload, signature },
@@ -53,14 +55,36 @@ const describe = (error: Partial<NilkeyError> | ActionError) => ({
 
 const hex = (bytes: Uint8Array | undefined) => bytes && Buffer.from(bytes).toString('hex');
 
+/** The code of the policy when somebody whom the rule names did not sign. */
+const SIGNERS_MISSING = 4105;
+
+/** For that person. The first command builds the commit again and compares the two files. */
+function howToApprove({ account, rule_id, wasm_hash }: Evidence, payload = ''): string {
+  const { repository, sha } = JSON.parse(Buffer.from(payload, 'base64url').toString());
+  return `
+That person reads the commit and runs this in a clone of Nilkey. The first command builds the wasm
+again and compares the two. The second one prints the approval.
+
+\`\`\`
+npm run rebuild -- --repository ${repository} --commit ${sha} --wasm-sha256 ${wasm_hash}
+npm run approve -- --account ${account} --rule ${rule_id} --wasm-sha256 ${wasm_hash}
+\`\`\`
+`;
+}
+
 /** The page of the run shows this. */
 export function summaryOf(evidence: Evidence): string {
   const { network, account, rule_id, contract, wasm_hash, tx_hash, ledger, fee, error } = evidence;
-  const { registry_name: name, registry_version: version } = evidence;
-  if (error) return `### Not released\n\n${error.message}\n`;
+  const { registry_name: name, registry_version: version, approved_by, token } = evidence;
+  if (error) {
+    const isUnapproved = error.contract_error === SIGNERS_MISSING && token && !name;
+    const help = isUnapproved ? howToApprove(evidence, token.payload) : '';
+    return `### Not released\n\n${error.message}\n${help}`;
+  }
 
   const explorer = `https://stellar.expert/explorer/${network === 'mainnet' ? 'public' : network}`;
   const target = `[\`${contract}\`](${explorer}/contract/${contract})`;
+  const signers = approved_by ? `this run and \`${approved_by}\`` : 'this run';
   if (!tx_hash) {
     const state = name ? `The newest version of \`${name}\` is already` : `${target} already runs`;
     return `### Nothing to release\n\n${state} \`${wasm_hash}\`.\n`;
@@ -72,7 +96,7 @@ export function summaryOf(evidence: Evidence): string {
 ${name ? `| Name | \`${name}\` ${version} |\n| Registry` : '| Contract'} | ${target} |
 | Wasm | \`${wasm_hash}\` |
 | Transaction | [\`${tx_hash}\`](${explorer}/tx/${tx_hash}) in ledger ${ledger} |
-| Signed by | this run, for rule ${rule_id} of [\`${account}\`](${explorer}/contract/${account}) |
+| Signed by | ${signers}, for rule ${rule_id} of [\`${account}\`](${explorer}/contract/${account}) |
 | Fee | ${Number(fee) / 10_000_000} XLM |
 `;
 }

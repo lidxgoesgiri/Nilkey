@@ -6,6 +6,7 @@ use std::{
     fmt::Debug,
     format, fs,
     panic::{catch_unwind, AssertUnwindSafe},
+    slice,
     string::String,
     vec,
     vec::Vec,
@@ -33,7 +34,7 @@ use stellar_accounts::smart_account::{
     AuthDigestPreimage, AuthPayload, ContextRuleType, Signer, SmartAccountError,
 };
 
-use crate::{ReleaseAccountClient, ReleaseRule};
+use crate::{ReleaseAccountClient, ReleaseRule, OWNER_RULE};
 
 const RELEASE_RULE: u32 = 1;
 const EXPIRATION_LEDGER: u32 = 60;
@@ -62,6 +63,7 @@ struct Release {
     identity: String,
     wasm: String,
     authorizations: Vec<Authorization>,
+    approved: Approved,
 }
 
 #[derive(Deserialize)]
@@ -70,8 +72,20 @@ struct Authorization {
     signed: String,
 }
 
+/// The first authorization once more, for a rule that a person has to sign too.
+#[derive(Deserialize)]
+struct Approved {
+    approver: String,
+    approval: String,
+    signed: String,
+}
+
 fn unhex(text: &str) -> Vec<u8> {
     hex::decode(text).unwrap()
+}
+
+fn decoded(authorization: &str) -> SorobanAuthorizationEntry {
+    SorobanAuthorizationEntry::from_xdr(unhex(authorization), Limits::none()).unwrap()
 }
 
 fn compiled(contract: &str) -> Vec<u8> {
@@ -225,8 +239,7 @@ impl World {
 
     /// The authorization that the SDK signed.
     fn signed(&self, index: usize) -> SorobanAuthorizationEntry {
-        let signed = unhex(&self.release.authorizations[index].signed);
-        SorobanAuthorizationEntry::from_xdr(signed, Limits::none()).unwrap()
+        decoded(&self.release.authorizations[index].signed)
     }
 
     fn upgrade(&self) -> SorobanAuthorizedInvocation {
@@ -260,10 +273,11 @@ impl World {
         entry(&self.account, 1, signature, root_invocation)
     }
 
-    /// The approval of an owner: the account names the owner, and the owner answers the account.
+    /// The approval of a person: the account names them, and they answer the account.
     fn approval(
         &self,
-        owner: &Address,
+        person: &Address,
+        rule: u32,
         nonce: i64,
         call: &SorobanAuthorizedInvocation,
     ) -> [SorobanAuthorizationEntry; 2] {
@@ -278,14 +292,14 @@ impl World {
         let question = AuthDigestPreimage {
             account: self.account.clone(),
             signature_payload: env.crypto().sha256(&preimage).to_bytes(),
-            context_rule_ids: soroban_sdk::vec![env, 0],
+            context_rule_ids: soroban_sdk::vec![env, rule],
         };
         let answer = self.invocation(&self.account, "__check_auth", (question,));
-        let signer = (Signer::Delegated(owner.clone()), Bytes::new(env));
-        let signature = self.signature(&[signer], &[0]);
+        let signer = (Signer::Delegated(person.clone()), Bytes::new(env));
+        let signature = self.signature(&[signer], &[rule]);
         [
             entry(&self.account, nonce, signature, call.clone()),
-            entry(owner, nonce, ScVal::Void, answer),
+            entry(person, nonce, ScVal::Void, answer),
         ]
     }
 
@@ -425,6 +439,36 @@ fn accepts_a_token_only_for_its_call_and_rule() {
     assert_eq!(refusal(&other_workflow, &[RELEASE_RULE]), [3016]);
     let other_verifier = signer(&Address::generate(&world.env), world.identity());
     assert_eq!(refusal(&other_verifier, &[RELEASE_RULE]), [3016]);
+}
+
+#[test]
+fn releases_only_with_the_workflow_and_the_person_that_a_rule_names() {
+    let world = World::new();
+    let env = &world.env;
+    let approved = &world.release.approved;
+    let person = Address::from_str(env, &approved.approver);
+    env.register_at(&person, Owner, ());
+    env.mock_all_auths();
+    let signer = Signer::Delegated(person.clone());
+    world.account().add_signer(&RELEASE_RULE, &signer);
+
+    let of_the_person = world.approval(&person, RELEASE_RULE, 1, &world.upgrade());
+    let of_the_workflow = [world.signed(0)];
+    for alone in [&of_the_person[..], &of_the_workflow[..]] {
+        assert!(!world.upgrades_with(alone));
+        assert_eq!(world.refusal(), [4105]);
+    }
+
+    // A run can claim that the person approved, but the account asks them.
+    let signed = decoded(&approved.signed);
+    assert!(!world.upgrades_with(slice::from_ref(&signed)));
+    let missing = ScError::Auth(ScErrorCode::InvalidAction);
+    assert!(world.errors().contains(&missing), "{:?}", world.errors());
+
+    let upgraded = world.upgrades_with(&[signed, decoded(&approved.approval)]);
+    assert!(upgraded, "{:?}", world.errors());
+    let installed = Executable::Wasm(world.new_wasm.clone());
+    assert_eq!(world.app.executable(), Some(installed));
 }
 
 #[test]
@@ -632,8 +676,8 @@ fn changes_the_owner_when_the_old_and_the_new_one_sign() {
     let env = &world.env;
     let new_owner = env.register(Owner, ());
     let set_owner = world.invocation(&world.account, "set_owner", (&new_owner,));
-    let [old_rule, old_owner] = world.approval(&world.owner, 1, &set_owner);
-    let [new_rule, answer] = world.approval(&new_owner, 2, &set_owner);
+    let [old_rule, old_owner] = world.approval(&world.owner, OWNER_RULE, 1, &set_owner);
+    let [new_rule, answer] = world.approval(&new_owner, OWNER_RULE, 2, &set_owner);
     let approvals = [old_rule, old_owner, new_rule, answer];
 
     for missing in 0..approvals.len() {
@@ -658,8 +702,8 @@ fn refuses_an_owner_that_can_only_make_calls() {
     let world = World::new();
     let timelock = world.env.register(Timelock, ());
     let set_owner = world.invocation(&world.account, "set_owner", (&timelock,));
-    let old = world.approval(&world.owner, 1, &set_owner);
-    let new = world.approval(&timelock, 2, &set_owner);
+    let old = world.approval(&world.owner, OWNER_RULE, 1, &set_owner);
+    let new = world.approval(&timelock, OWNER_RULE, 2, &set_owner);
 
     world.env.set_auths(&[old, new].concat());
     let timelock = TimelockClient::new(&world.env, &timelock);

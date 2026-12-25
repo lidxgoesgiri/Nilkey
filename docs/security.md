@@ -30,6 +30,8 @@ gh attestation verify contract.wasm --repo lidxgoesgiri/nilkey-example \
 
 - **GitHub**, for its signing keys and for what it says about a run.
 - **The admins of your repository.** They decide who can push to the release branch and who approves the environment.
+
+  Neither of these two can release alone when the rule also names [a person](install.md#let-a-person-approve-each-release). The contract then wants a signature that GitHub cannot make.
 - **The owner of the release account**, who can change every rule.
 - **Perch**, when a [Perch account](install.md#use-a-perch-account) is the admin of your contract. Its code checks the rules there, and ours checks only the token.
 - **Everything that runs in the job that signs.** Our workflows run only pinned actions there and install nothing. Your rule pins the commit of the shared workflow, so we cannot change it for you.
@@ -55,6 +57,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 | Take over a workflow and call `set_admin` | The policy allows the listed functions only | `allows_only_the_listed_functions_of_the_target` |
 | Use one token for two calls | A workflow signs for one call at a time | `lets_a_workflow_sign_for_one_call_at_a_time` |
 | Use a rule without its signer | The policy counts the signers | `needs_every_signer_of_the_rule` |
+| Release without the person whom a rule names, or claim that they approved | The policy counts the signers, and the account asks the person | `releases_only_with_the_workflow_and_the_person_that_a_rule_names` |
 | Let a workflow change its own account | The account, its owner, its verifier and its policy cannot be targets | `gives_a_workflow_no_power_over_the_account`, `deploys_only_with_valid_rules` |
 | Lock the owner out | Rule 0 changes only when the old and the new owner sign | `keeps_the_rule_of_the_owner_unchanged`, `changes_the_owner_when_the_old_and_the_new_one_sign` |
 | Install a false signing key | Only a token of the pinned workflow can propose keys, and they wait in public | `gives_every_proposal_its_code`, `a_set_does_not_become_active_before_its_wait_is_over` |
@@ -71,6 +74,8 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 **Workflows that react to strangers.** A workflow with `actions: write` can start your release workflow, and the contract cannot see who was behind that. It still releases only what is on your branch. We allow it on purpose for our demo contract: [`visitor-release.yml`](../.github/workflows/visitor-release.yml) starts a release when anyone opens an issue. For a real contract, give this right to no workflow that a stranger can trigger, and require a review for the environment.
 
 **The build job.** It runs the code of your dependencies, so it can produce a bad wasm together with the matching hash. Compare the hash with a build of your own before you approve. Bad code in a dependency changes that build too, so lock your dependencies and read their updates.
+
+**A person who approves.** They approve a wasm by its hash, so they have to build it on a computer that they trust and read the code. Nobody can take an approval back. Until it ends, do not start a run with it, or let the owner remove the rule. The person cannot stop the owner, who can change the contract alone.
 
 **The owner.**
 
