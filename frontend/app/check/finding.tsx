@@ -49,31 +49,29 @@ function excerpt(lines: string[], matter: number[]) {
   return rows.flatMap((n, i) => (n - 1 > (rows[i - 1] ?? n) ? [-1, n] : [n]));
 }
 
-/** By line, a pattern for the text that matters in it. */
+/** By line, a pattern for the text that matters in it. It can be empty: the line itself matters. */
 type Marks = Map<number, string>;
 
 /** ${{ … }} with this name in it. */
 const valueWith = (name: string) =>
   String.raw`\$\{\{(?:(?!\}\}).)*(?<!\w)${name.replace(/\W/g, '\\$&')}(?!\w).*?\}\}`;
 
-/** Where the file has the secret, and where it uses it. */
-function marksOf(file: Look): Marks {
-  const { found, nilkey } = file.says;
-  const signs = unclear(file);
+/** The same for a variable that holds the secret, in GitHub or in a shell. */
+const variable = (name: string) =>
+  String.raw`${valueWith(`env.${name}`)}|\$\{(?:env:)?${name}\b[^}]*\}|\$(?:env:)?${name}\b`;
+
+/** Where these lines have the secret, and where they use it. A file can have thousands of both. */
+function marksOf({ lines, says }: Look, rows: number[]): Marks {
   const marks: Marks = new Map();
-  const mark = (line: number, text: string) =>
-    marks.set(line, [marks.get(line), text].filter(Boolean).join('|'));
-  for (const { secret, names, from, by } of found) {
-    for (const line of from) mark(line, valueWith(secret));
-    for (const { use } of by)
-      if (!from.includes(use))
-        for (const name of names) {
-          mark(use, valueWith(`env.${name}`));
-          mark(use, String.raw`\$\{(?:env:)?${name}\b[^}]*\}|\$(?:env:)?${name}\b`);
-        }
+  for (const row of rows) {
+    const has = (name: string) => lines[row]?.includes(name);
+    const patterns = says.found.flatMap(({ secret, names, from, by }) => {
+      if (from.includes(row)) return has(secret) ? valueWith(secret) : '';
+      if (!by.some(({ use }) => use === row)) return [];
+      return ['', ...names.filter(has).map(variable)];
+    });
+    if (patterns.length) marks.set(row, patterns.filter(Boolean).join('|'));
   }
-  if (signs) mark(signs.line, signs.command.replaceAll(' ', '\\s+'));
-  else if (!found.length && nilkey >= 0) mark(nilkey, 'lidxgoesgiri/Nilkey/[^@\\s]*');
   return marks;
 }
 /** In the new file: who signs, and what lets it ask GitHub. */
@@ -84,8 +82,6 @@ const NEW: Marks = new Map([
 
 const BREAKS = /(?<=[/@=])(?=.)/;
 const indent = (line = '') => line.search(/\S|$/);
-/** Of a longer line the paper shows the start. No browser can lay out one of 500 KB. */
-const LONGEST = 2000;
 
 type CardProps = {
   name: string;
@@ -115,9 +111,8 @@ function Card({ name, lines, rows = [...lines.keys()], marks, good, tag, ...prop
         <ol aria-label={`Lines of ${name}`} translate="no">
           {rows.map((n, i) => {
             const pattern = marks?.get(n);
-            const kind = n < 0 ? 'is-gap' : pattern && (good ? 'is-good' : 'is-key');
-            const text = (lines[n] ?? '').trim().slice(0, LONGEST);
-            const parts = text.split(pattern ? RegExp(`(${pattern})`) : /$^/);
+            const kind = n < 0 ? 'is-gap' : pattern !== undefined && (good ? 'is-good' : 'is-key');
+            const parts = (lines[n] ?? '').trim().split(pattern ? RegExp(`(${pattern})`) : /$^/);
             const place = { '--n': i, '--at': i / rows.length, '--in': indent(lines[n]) - left };
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: the rows of one file never change
@@ -171,9 +166,14 @@ export function Finding({ repository, files, shown, isNew }: FindingProps) {
   /** When the last of them is nearly gone. */
   const wait = dealt.length && dealt.length * 170 + 260;
 
-  const marks = marksOf(shown);
+  // Without a key: the command that signs with one that nobody sees, or the line that calls our workflow
+  const signs = unclear(shown);
+  const other: Marks = new Map();
+  if (signs) other.set(signs.line, signs.command.replaceAll(' ', '\\s+'));
+  else if (says.nilkey >= 0) other.set(says.nilkey, 'lidxgoesgiri/Nilkey/[^@\\s]*');
   const [by] = first?.by ?? [];
-  const matter = first ? [first.from[0] ?? 0, ...(by ? [by.use, by.line] : [])] : [...marks.keys()];
+  const matter = first ? [first.from[0] ?? 0, ...(by ? [by.use, by.line] : [])] : [...other.keys()];
+  const rows = excerpt(lines, matter);
 
   // A long line takes more than one row, so the light needs to know where each line is
   useLayoutEffect(() => {
@@ -256,8 +256,8 @@ export function Finding({ repository, files, shown, isNew }: FindingProps) {
           className="is-old"
           name={name}
           lines={lines}
-          rows={excerpt(lines, matter)}
-          marks={marks}
+          rows={rows}
+          marks={first ? marksOf(shown, rows) : other}
           good={!first}
           tag={isExample ? 'Example' : undefined}
         />

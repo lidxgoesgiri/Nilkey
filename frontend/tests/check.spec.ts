@@ -481,6 +481,28 @@ test.describe('the answer', () => {
     await expect(page.locator('.files h2')).toHaveText('The only workflow file');
   });
 
+  test('a big file cannot stop the page, whatever is in it', async ({ page }) => {
+    const many = Array.from({ length: 4000 }, (_, i) => i);
+    const files = {
+      'a.yml': steps(
+        `      - run: stellar contract deploy${many.map((i) => ` --source ${secret(`K${i}`)}`).join('')}`,
+      ),
+      'b.yml': [
+        'env:',
+        ...many.map((i) => `  A${i}: ${secret('MY_KEY')}`),
+        steps('      - run: |'),
+        ...many.map((i) => `          stellar tx sign --sign-with-key $A${i}`),
+      ].join('\n'),
+    };
+    await fakeRepos(page, { 'octo/evil': { files } });
+    await page.goto('/check?repo=octo/evil');
+    await expect(title(page)).toHaveText('2 of 2 workflows store a key.');
+    await expect(old(page).locator('mark').first()).toHaveText(secret('K0'));
+    await page.getByRole('button', { name: 'Show b.yml' }).click();
+    await expect(old(page).locator('mark').first()).toHaveText(secret('MY_KEY'));
+    await expect(old(page).locator('mark', { hasText: /^\$A0$/ })).toBeVisible();
+  });
+
   test('keeps the text of somebody else a text', async ({ page }) => {
     const evil = '<img src=x onerror=alert(1)>';
     const text = steps(

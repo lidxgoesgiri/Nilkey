@@ -4,9 +4,15 @@ import type { WorkflowFile } from './workflows';
 /** A workflow file, and what the rule says about it. */
 export type Look = WorkflowFile & { lines: string[]; says: Scan };
 
+/** Of a longer line the paper shows the start. No browser can lay out one of 500 KB. */
+const LONGEST = 2000;
+
 export const look = (file: WorkflowFile): Look => ({
   ...file,
-  lines: file.text.trimEnd().split(/\r?\n/),
+  lines: file.text
+    .trimEnd()
+    .split(/\r?\n/)
+    .map((line) => line.slice(0, LONGEST)),
   says: scan(file.text),
 });
 
