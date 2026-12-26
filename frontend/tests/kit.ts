@@ -53,8 +53,32 @@ export function answer(id = 'other-environment', change = {}) {
   };
 }
 
-/** Answers for the API, by method and path, and the calls that the page made. */
+/** What GitHub tells everyone about the newest run of demo-release.yml. A test changes it while the page is open. */
+export async function fakeGitHub(page: Page) {
+  const github = {
+    status: 200,
+    run: {
+      id: 520010,
+      status: 'completed',
+      conclusion: 'success' as string | null,
+      created_at: '2026-12-23T09:21:16Z',
+    },
+    jobs: [] as { name: string; status: string; conclusion: string | null }[],
+    calls: [] as string[],
+  };
+  await page.route('https://api.github.com/**', async (route) => {
+    const { pathname, search } = new URL(route.request().url());
+    github.calls.push(pathname.replace('/repos/lidxgoesgiri/Nilkey/actions/', '') + search);
+    const { status, run, jobs } = github;
+    const body = pathname.endsWith('/jobs') ? { jobs } : { workflow_runs: [run] };
+    await route.fulfill(asJson({ status, body: status === 200 ? body : { message: 'no' } }));
+  });
+  return github;
+}
+
+/** Answers for the API, by method and path, and the calls that the page made. GitHub has only a run that ended long ago. */
 export async function fakeApi(page: Page, replies: Replies = {}) {
+  await fakeGitHub(page);
   const calls: { key: string; body: unknown }[] = [];
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();

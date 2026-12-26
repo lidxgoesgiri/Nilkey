@@ -168,7 +168,7 @@ test('what needs our repository is there only when everyone can open it', async 
     REPO_PUBLIC ? ['Source code', 'Docs', 'API', 'Security'] : ['API'],
   );
   for (const [path, text] of [
-    ['/demo', 'See the workflow on GitHub'],
+    ['/demo', 'Start a release'],
     ['/lab', 'npm run demo'],
     ['/releases/recorded', 'npm run demo'],
   ] as const) {
