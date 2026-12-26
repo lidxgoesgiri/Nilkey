@@ -395,11 +395,13 @@ test.describe('the plan', () => {
     await expect(page.getByText('You changed the form.')).toBeVisible();
   });
 
-  test('another plan fails: the page shows why, and the first plan stays', async ({ page }) => {
-    for (const [width, height] of [
-      [375, 667],
-      [1280, 720],
-    ] as const) {
+  for (const [width, height] of [
+    [375, 667],
+    [1280, 720],
+  ] as const)
+    test(`${width} px: another plan fails, the page shows why, and the first plan stays`, async ({
+      page,
+    }) => {
       await fakeApi(page, {
         [PLAN]: (call) => (call === 1 ? plan() : problem('upstream-failed', 502)),
       });
@@ -421,8 +423,7 @@ test.describe('the plan', () => {
         .toBe(true);
       await expect(title(page)).toBeAttached();
       await expect(page.getByText('You changed the form.')).toBeAttached();
-    }
-  });
+    });
 });
 
 test.describe('the server says no', () => {
@@ -574,10 +575,10 @@ test('nothing is wider than the screen, and every button of a step is in view', 
   page,
 }) => {
   await fakeApi(page, { [PLAN]: plan() });
+  await page.goto('/install');
+  await fill(page);
   for (const width of [320, 375, 640, 768, 1024, 1100, 1920]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/install');
-    await fill(page);
     await go(page).click();
     await expect(title(page)).toBeFocused();
     const { wider, tall } = await page.evaluate(() => ({
