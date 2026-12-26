@@ -1,6 +1,6 @@
 # Evidence from testnet
 
-All of this happened on 23 December 2026, with the [contracts on testnet](../contracts/deployments/testnet.json). Each file is what a workflow run on GitHub wrote down, unchanged.
+All of this happened in December 2026, with the [contracts on testnet](../contracts/deployments/testnet.json): version 7 of the contracts of the other repository on the 25th and 26th (UTC), everything else on the 23rd. Each file is what a workflow run on GitHub wrote down, unchanged.
 
 ## Releases
 
@@ -24,6 +24,9 @@ Each row is one call, signed with a token of its own. Neither repository stores 
 | The wasm of that contract, as [`nilkey-example-perch`](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example-perch) 0.1.1 | the same | [`01ff19b6…`](https://stellar.expert/explorer/testnet/tx/01ff19b6adf575f89b717f9bc5b361021b2db0cb69269a8b88064efbc326a387) | [`perch-publish`](testnet/perch-publish.json) |
 | The contract of the other repository, a fifth time | [51433627403](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51433627403) | [`2ded670a…`](https://stellar.expert/explorer/testnet/tx/2ded670a6f0084fbeb780517dfd60ae84f55e69202ce15ccebecb562a3a8d385) | [`example-release-5`](testnet/example-release-5.json) |
 | The wasm of that contract, as `nilkey-example` 0.1.9 | the same | [`6ca3f231…`](https://stellar.expert/explorer/testnet/tx/6ca3f2317684d2326600e6a4ba4d0d2898908e2c3a67e5c71a372fdce903c955) | [`example-publish-4`](testnet/example-publish-4.json) |
+| The contract of the other repository, a sixth time | [51867491274](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51867491274) | [`6b81b3d3…`](https://stellar.expert/explorer/testnet/tx/6b81b3d3d087c8b9c7f28ad0bf29b36b7c8e8f83f21351f22ba76c3ce4fd07ba) | [`example-release-6`](testnet/example-release-6.json) |
+| The wasm of that contract, as `nilkey-example` 0.1.12 | the same | [`dc39f807…`](https://stellar.expert/explorer/testnet/tx/dc39f807f3b640037d2c43879b590c8d65590eeceff6266ae659ecbe0031855a) | [`example-publish-5`](testnet/example-publish-5.json) |
+| A contract whose rule also wants [the approval of a person](#the-approval-of-a-person) | [51867670979](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51867670979) | [`4e98c65d…`](https://stellar.expert/explorer/testnet/tx/4e98c65d50663c34bc4af7138245d3023b455626baa9fa68a51d9fd6f39b76fb) | [`approved-release`](testnet/approved-release.json) |
 
 The owner of the release account had [allowed this workflow to publish](https://stellar.expert/explorer/testnet/tx/a96e1f03f64733010ba99d37e1ea760fd264312450dfc1eda3a5dd1bd28d3a52) with a second rule, only under this name.
 
@@ -41,15 +44,31 @@ A second contract of the other repository has a [Perch account](../docs/install.
 
 The run in the table above then released version 6.
 
+## The approval of a person
+
+A third contract of the other repository has a release account whose rule names [a person](../docs/install.md#let-a-person-approve-each-release) besides the workflow. We made the key of that person for this test. It was on our computer, as were the keys of the owner, and never in GitHub.
+
+| Step | Transaction or run |
+|---|---|
+| Create the release account | [`41349f96…`](https://stellar.expert/explorer/testnet/tx/41349f96e2086e053c50976090fd88a15f43b6374d260d0387edbb27f96ee02e) |
+| Make the account the admin of the contract | [`f614adf9…`](https://stellar.expert/explorer/testnet/tx/f614adf98ba73f59787a9786a807d966680372d69c8f9e00fe5a3b06b1a1a770) |
+| The owner adds the person to the rule | [`02a4f241…`](https://stellar.expert/explorer/testnet/tx/02a4f2413bec6bc1273b21072a29e89a276efca78c88f9872f1edf3f3278922d) |
+| A run without an approval builds version 7, and the contract [refuses it](#refusals) | [51867253404](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51867253404) |
+| Another run [builds the commit again](#a-second-build) and gets the same wasm. For a real release, the person does this on their own computer: `npm run approve` builds before it signs. | [51867488192](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51867488192) |
+| The person signs for that wasm. A second run of the same commit gets the approval and releases. | [51867670979](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51867670979) |
+
+[The transaction](https://stellar.expert/explorer/testnet/tx/4e98c65d50663c34bc4af7138245d3023b455626baa9fa68a51d9fd6f39b76fb) has both: the token of GitHub, and the signature of the person.
+
 ## A second build
 
-These runs got one input, the transaction of a release above. Each checked GitHub's signature, built the commit that the token names on a machine of its own, and compared the two files. The hashes are the same.
+The first three runs got one input, the transaction of a release above, and checked GitHub's signature first. The last one got a commit that had no release yet. Each run built the commit on a machine of its own and compared the two files. The hashes are the same.
 
 | Released | Built again | Hash of both files |
 |---|---|---|
 | Version 5 of the contract of the other repository | [51424128432](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51424128432) | `52d9a343a255a0e68e727a9bf4ba8c8103a8c741e06f9007a6979dc3e954a2e9` |
 | Version 6 of the contract with the Perch account | [51432747089](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51432747089) | `ef903ee9ce3ab3ebecb7691f9b17b0eee1025d29e303a50819fc765c9c95b98b` |
 | Version 6 of the contract of the other repository | [51434050864](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51434050864) | `3203fac9807fdd1775a5580d7d6cbe769283c1ca65586b3c5668448d3442d881` |
+| Version 7 of the contract of the other repository, and of the one with an approver | [51867488192](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51867488192) | `91ed194d0ef557f891995b57b2a37d76e6e8148bb04589cef3938e1a5fe244ee` |
 
 The releases before these do not [record how they were built](../docs/architecture.md#the-shared-workflow), so `npm run rebuild` refuses them.
 
@@ -71,6 +90,7 @@ A node tries each call before anybody sends it, so a refused call costs nothing 
 | Make somebody else the admin, with a token for exactly that call | 4106 `CallNotAllowed` | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`arena-takeover`](testnet/arena-takeover.json) |
 | Send a signed upgrade a second time | `nonce already exists`, from the network itself | [51297184662](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51297184662) | [`arena-replay`](testnet/arena-replay.json) |
 | Release after the owner has revoked the rule | 3000 `ContextRuleNotFound` | [51300999189](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51300999189) | [`arena-revoked`](testnet/arena-revoked.json) |
+| Release without the approval of the person whom the rule names | 4105 `SignersMissing` | [51867253404](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51867253404) | [`approved-missing`](testnet/approved-missing.json) |
 
 ## The owner stops a workflow
 
@@ -83,7 +103,7 @@ Two of the three keys of the owner signed each step. No workflow run took part.
 
 ## A newer shared workflow
 
-The owner of the release account of nilkey-example moved both of its rules to another commit of `release.yml`, with [`update-workflow`](../docs/install.md#later). That happened twice. The rules kept their numbers, and the contract kept its admin.
+The owner of the release account of nilkey-example moved both of its rules to another commit of `release.yml`, with [`update-workflow`](../docs/install.md#later). That happened three times. The rules kept their numbers, and the contract kept its admin.
 
 | New commit | Rule | It gets in | The old commit goes out |
 |---|---|---|---|
@@ -91,8 +111,10 @@ The owner of the release account of nilkey-example moved both of its rules to an
 | `a5492ab` | 2, to publish | [`21bc5e90…`](https://stellar.expert/explorer/testnet/tx/21bc5e90607fdae18ca0cf92bde058881fd7dd70289b138b9e86660440cd1986) | [`a22006ac…`](https://stellar.expert/explorer/testnet/tx/a22006ac53f810ed265645b64c321113e1ac24bef22999405e387bf16589bd7b) |
 | `1fe9858` | 1, to upgrade | [`85d013a9…`](https://stellar.expert/explorer/testnet/tx/85d013a9b4da1fa21b026c420467235180aabdb3c8f91714d0ddb59aa8c02e84) | [`09338274…`](https://stellar.expert/explorer/testnet/tx/093382747a100cc9a036453a7c43d10f3682b91697e5296c38c7197fbd995a50) |
 | `1fe9858` | 2, to publish | [`439f7f6b…`](https://stellar.expert/explorer/testnet/tx/439f7f6b0336e48a5e49dfcb20f78e58e8523471c551ff03a386ab8241fac258) | [`37f1a8d0…`](https://stellar.expert/explorer/testnet/tx/37f1a8d033c5423149995d91e8363fbf82c570533c7f9a18a1009f964015b57c) |
+| `ab2d534` | 1, to upgrade | [`e0851dc7…`](https://stellar.expert/explorer/testnet/tx/e0851dc751c5a042c6534fb8e7f5daa368aadad7690ed3a6be90fd994c722416) | [`0ea71aa2…`](https://stellar.expert/explorer/testnet/tx/0ea71aa28aa0c7246be45e2336e8d7e14d7902adf027d011f913f718f062c4e1) |
+| `ab2d534` | 2, to publish | [`1bcf17c9…`](https://stellar.expert/explorer/testnet/tx/1bcf17c955096591a3344f4466896aa12af28420189fbf90fa218350675abd64) | [`ca428d6e…`](https://stellar.expert/explorer/testnet/tx/ca428d6efab6a147342896bb825a6f5ac08230a538a9c2ef1222291a05d894db) |
 
-After the first change, a run that still called the old commit [got refused](#refusals). The next one called the new commit and released version 5. After the second change, a run released version 6.
+After the first change, a run that still called the old commit [got refused](#refusals). The next one called the new commit and released version 5. After the second change, a run released version 6, and after the third, version 7.
 
 ## New signing keys
 
