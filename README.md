@@ -227,4 +227,4 @@ The design of the website is based on templates by [8B](https://8b.com) (MIT). [
 
 [MIT](LICENSE)
 
-[^count]: We searched GitHub's code for `"stellar contract deploy" path:.github/workflows` and similar commands, read all 210 files that we found, and counted the repositories whose workflow deploys with a key from its secrets. We checked 22 of the 88 by hand. `npm run count:keys` repeats the search and the count. On 26 December it read 214 files and counted 89 repositories.
+[^count]: We searched GitHub's code for `"stellar contract deploy" path:.github/workflows` and similar commands, read all 210 files that we found, and counted the repositories with a workflow that deploys and takes a Stellar key from its secrets. We checked 22 of the 88 by hand. `npm run count:keys` repeats the search and the count. On 26 December it read 214 files and counted 90 repositories. In 81 of them the file shows the command that gets the key.

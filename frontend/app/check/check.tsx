@@ -8,11 +8,12 @@ import { Button, ExternalLink, Notice } from '@/components/parts';
 import { SmallTicket } from '@/components/ticket';
 import { TryAgain } from '@/components/trouble';
 import { calm } from '@/lib/hooks';
+import { nameOf } from '../install/fields';
 import { EXAMPLE } from './files';
 import { Finding, type FindingProps, Key, Reading } from './finding';
 import { inOrder, isSure, type Look, look } from './look';
 import { aboutFile, answerOf, noticeOf } from './words';
-import { nameOf, type Refusal, readWorkflows } from './workflows';
+import { type Refusal, readWorkflows } from './workflows';
 
 type Phase =
   | ({ is: 'shown' } & FindingProps)
@@ -37,11 +38,11 @@ export function Check({ children }: { children: ReactNode }) {
     setWhy(
       repository ? undefined : typed.trim() ? 'Use the form owner/name.' : 'Enter a repository.',
     );
+    if (field) field.value = repository ?? typed; // a whole address does not fit in the field
     if (!repository || !field) {
       field?.focus();
       return false;
     }
-    field.value = repository; // a whole address does not fit in the field
     if (matchMedia('(pointer: coarse)').matches) field.blur(); // or the keyboard covers the answer
     // With the state of Next.js, which it needs for the way back
     history.replaceState(history.state, '', `/check?repo=${repository}`);

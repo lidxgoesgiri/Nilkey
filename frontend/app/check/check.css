@@ -42,6 +42,7 @@
     display: grid;
     gap: 10px;
     max-width: 44ch;
+    overflow-wrap: anywhere; /* the name of a file has no place to break */
   }
   .say p:not(.nk-heading) {
     text-wrap: pretty;

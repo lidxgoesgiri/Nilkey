@@ -28,6 +28,7 @@ async function fakeRepos(page: Page, repos: Record<string, Repo>) {
     const list = Object.keys(files ?? {}).map((file) => ({
       type: 'file',
       name: file,
+      size: repo.files?.[file]?.length ?? 0,
       html_url: `https://github.com/${at}/blob/trunk/.github/workflows/${file}`,
       download_url: `https://raw.githubusercontent.com/${at}/trunk/.github/workflows/${encodeURIComponent(file)}`,
     }));
@@ -49,7 +50,8 @@ async function fakeRepos(page: Page, repos: Record<string, Repo>) {
 }
 
 const steps = (...lines: string[]) => ['jobs:', '  a:', '    steps:', ...lines].join('\n');
-const secret = (name: string) => `\${{ secrets.${name} }}`;
+const value = (expression: string) => `\${{ ${expression} }}`;
+const secret = (name: string) => value(`secrets.${name}`);
 const deploy = (key = 'MY_KEY') =>
   steps(
     '      - name: Deploy',
@@ -60,17 +62,21 @@ const deploy = (key = 'MY_KEY') =>
     '            --wasm target/wasm32v1-none/release/token.wasm \\',
     '            --source "$KEY" --network testnet',
   );
-const SCRIPT = steps(
+const KEEPER = [
   '      - env:',
   `          STELLAR_KEEPER_SECRET: ${secret('STELLAR_KEEPER_SECRET')}`,
   '        run: node extend.mjs',
-);
+];
+const SCRIPT = steps(...KEEPER);
 const PLAIN = steps('      - run: echo');
 const BUILD = steps('      - run: stellar contract build');
 const OWN = steps(
   '      - run: stellar keys generate me --fund',
   '      - run: stellar contract deploy --source me',
 );
+const LOGIN = steps('      - run: ./login.sh', '      - run: stellar contract deploy --source me');
+/** A name that depends on the run. It has no place to break. */
+const ANY = "secrets[format('{0}_SOROBAN_DEPLOYER_SECRET_KEY', github.event.inputs.network)]";
 
 const field = (page: Page) => page.locator('#repo');
 const button = (page: Page) => page.locator('.nk-ask button');
@@ -86,13 +92,24 @@ const old = (page: Page) => page.locator('.card.is-old');
 const fresh = (page: Page) => page.locator('.card.is-new');
 const without = (page: Page) => page.getByRole('button', { name: 'Show the file without a key' });
 const plan = (page: Page) => page.locator('.finding').getByRole('link');
-/** How much of a file sticks out of its paper, in pixels. */
+/** How many pixels stick out: of a file from its paper, or of the words and the paper from their column. */
 const beside = (page: Page) =>
-  page.locator('.finding .paper').evaluateAll((papers) =>
-    papers.reduce((most, paper) => {
-      const { right } = paper.getBoundingClientRect();
-      const parts = [...paper.querySelectorAll('.card:not(.is-other) li *')];
-      return Math.max(most, ...parts.map((part) => part.getBoundingClientRect().right - right));
+  page.locator('.finding').evaluateAll((findings) =>
+    findings.reduce((most, finding) => {
+      const right = (of: Element | Range) => of.getBoundingClientRect().right;
+      const edge = right(finding) - Number.parseFloat(getComputedStyle(finding).paddingRight);
+      const [say, paper] = finding.children as unknown as [Element, Element];
+      const isBelow = paper.getBoundingClientRect().top >= say.getBoundingClientRect().bottom;
+      const words = document.createRange();
+      words.selectNodeContents(say.querySelector('.text') ?? say);
+      return Math.max(
+        most,
+        right(words) - (isBelow ? edge : paper.getBoundingClientRect().left),
+        right(paper) - edge,
+        ...[...paper.querySelectorAll('.card:not(.is-other) li *')].map(
+          (part) => right(part) - right(paper),
+        ),
+      );
     }, 0),
   );
 
@@ -271,6 +288,13 @@ test.describe('the question', () => {
     await button(page).click();
     await expect(title(page)).toHaveText('This is what it looks for.');
     await expect(page.locator('.why')).toHaveCount(0);
+
+    await page.goBack();
+    await running(page, '#repo');
+    await field(page).fill('nilkey');
+    await button(page).click();
+    await expect(page.locator('.why')).toHaveText('Error: Use the form owner/name.');
+    await expect(field(page)).toHaveValue('nilkey');
   });
 });
 
@@ -296,10 +320,26 @@ const RESULTS: [what: string, Repo['files'], title: string, text: string, list: 
   ],
   [
     'two keys in one file',
-    { 'deploy.yml': deploy().replace('--source', `--sign-with-key ${secret('B_KEY')} --source`) },
+    { 'deploy.yml': `${deploy()} && stellar tx sign --sign-with-key ${secret('B_KEY')}` },
     'deploy.yml stores 2 keys.',
     'deploy.yml gives MY_KEY to stellar contract deploy in line 8.',
     ['deploy.yml Stores MY_KEY and B_KEY, in lines 6 and 10.'],
+  ],
+  [
+    'a key, and one for a script',
+    { 'deploy.yml': [deploy(), ...KEEPER].join('\n') },
+    FOUND,
+    'deploy.yml gives MY_KEY to stellar contract deploy in line 8.',
+    [
+      'deploy.yml Stores MY_KEY, in line 6. Takes STELLAR_KEEPER_SECRET, in line 12. The file does not show what uses it.',
+    ],
+  ],
+  [
+    'a key whose name depends on the run',
+    { 'deploy.yml': steps(`      - run: stellar contract deploy --source ${value(ANY)}`) },
+    FOUND,
+    `deploy.yml gives ${ANY} to stellar contract deploy in line 4.`,
+    [`deploy.yml Stores ${ANY}, in line 4.`],
   ],
   [
     'a key for a script',
@@ -307,6 +347,17 @@ const RESULTS: [what: string, Repo['files'], title: string, text: string, list: 
     'keeper.yml takes a secret that looks like a key.',
     'keeper.yml gives STELLAR_KEEPER_SECRET to something that this page cannot read, such as a script.',
     ['keeper.yml Takes STELLAR_KEEPER_SECRET, in line 5. The file does not show what uses it.'],
+  ],
+  [
+    'a key from somewhere else',
+    { 'ci.yml': OWN, 'deploy.yml': LOGIN, 'release.yml': withNilkey('token') },
+    'This page cannot tell.',
+    'deploy.yml runs stellar contract deploy in line 5. The file shows no stored key for it.',
+    [
+      'deploy.yml Runs stellar contract deploy in line 5. The file shows no stored key for it.',
+      'release.yml Uses Nilkey. No stored key found.',
+      'ci.yml Makes a new key in each run.',
+    ],
   ],
   [
     'our workflow',
@@ -326,20 +377,27 @@ const RESULTS: [what: string, Repo['files'], title: string, text: string, list: 
     'the CLI without a key',
     { 'ci.yml': PLAIN, 'build.yml': BUILD },
     'No stored key found in these 2 workflows.',
-    'A key on a laptop or on a server does not show here.',
+    'A key on a laptop, on a server or in another repository does not show here.',
     ['build.yml Uses the Stellar CLI. No stored key found.', 'ci.yml No Stellar key found.'],
   ],
   [
     'no Stellar at all',
     { 'ci.yml': PLAIN, 'docs.yml': '' },
     'None of these 2 workflows use the Stellar CLI.',
-    'No stored key found. A key on a laptop or on a server does not show here.',
+    'No stored key found. A key on a laptop, on a server or in another repository does not show here.',
     ['ci.yml No Stellar key found.', 'docs.yml No Stellar key found.'],
   ],
 ];
 const EVERY = Object.fromEntries(
   RESULTS.map(([, files], i) => [`octo/r${i}`, { files }] satisfies [string, Repo]),
 );
+const nameOf = (state: string) => `octo/r${RESULTS.findIndex(([what]) => what === state)}`;
+const [MANY, ELSEWHERE, OURS, MADE] = [
+  'keys in more than one file',
+  'a key from somewhere else',
+  'our workflow',
+  'a key for each run',
+].map(nameOf) as [string, string, string, string];
 
 test.describe('the answer', () => {
   for (const [i, [what, , wanted, text, list]] of RESULTS.entries())
@@ -360,7 +418,7 @@ test.describe('the answer', () => {
   test('shows another file with a key, and says which one is there', async ({ page }) => {
     await fakeRepos(page, EVERY);
     await page.goto('/check');
-    await ask(page, 'octo/r1');
+    await ask(page, MANY);
     await expect(old(page).locator('.name')).toHaveText('deploy.yml');
     const rows = page.locator('.files li');
     await expect(rows.first()).toContainText('Shown above');
@@ -369,7 +427,10 @@ test.describe('the answer', () => {
     await expect(old(page).locator('.name')).toHaveText('a.yaml');
     await expect(title(page)).toBeFocused();
     await expect(title(page)).toHaveText('2 of 4 workflows store a key.');
-    await expect(said(page).first()).toContainText('a.yaml gives STELLAR_KEEPER_SECRET to');
+    await expect(said(page)).toHaveText([
+      'a.yaml gives STELLAR_KEEPER_SECRET to something that this page cannot read, such as a script.',
+      'Look there to see what it signs.',
+    ]);
     await expect(rows.nth(2)).toContainText('Shown above');
     await expect(page.getByRole('button', { name: 'Show deploy.yml' })).toBeVisible();
   });
@@ -385,6 +446,39 @@ test.describe('the answer', () => {
     await expect(old(page).locator('mark')).toHaveText([secret('MY_KEY'), '$KEY']);
     expect(await old(page).locator('li').count()).toBeLessThanOrEqual(15);
     expect(await sideways(page)).toBe(0);
+  });
+
+  test('marks a key in every form that a file can give it', async ({ page }) => {
+    const forms = [`\${KEY:-none}`, '$env:KEY', value('env.KEY')];
+    const text = steps(
+      '      - env:',
+      `          KEY: ${value(ANY)}`,
+      '        run: |',
+      ...forms.map((form) => `          stellar contract invoke --source "${form}"`),
+    );
+    await fakeRepos(page, { 'octo/forms': { files: { 'deploy.yml': text } } });
+    await page.goto('/check?repo=octo/forms');
+    await expect(old(page).locator('mark')).toHaveText([value(ANY), ...forms]);
+  });
+
+  test('marks the command when the file does not show its key', async ({ page }) => {
+    await fakeRepos(page, EVERY);
+    await page.goto(`/check?repo=${ELSEWHERE}`);
+    await expect(old(page).locator('.name')).toHaveText('deploy.yml');
+    await expect(old(page).locator('mark')).toHaveText(['stellar contract deploy']);
+    await expect(old(page).locator('li.is-key')).toHaveCount(0);
+    await expect(said(page).last()).toHaveText(
+      'The key can come from a script, an input of the run, or the machine that runs the job.',
+    );
+    await expect(plan(page)).toHaveText('Plan your install');
+  });
+
+  test('leaves out a file that is too big for GitHub to run', async ({ page }) => {
+    const files = { 'deploy.yml': deploy(), 'a.yml': `${deploy()}\n#`.padEnd(512_001, '#') };
+    await fakeRepos(page, { 'octo/big': { files } });
+    await page.goto('/check?repo=octo/big');
+    await expect(title(page)).toHaveText(FOUND);
+    await expect(page.locator('.files h2')).toHaveText('The only workflow file');
   });
 
   test('keeps the text of somebody else a text', async ({ page }) => {
@@ -494,7 +588,9 @@ test.describe('the plan', () => {
     await fakeRepos(page, { 'octo/token': KEYED });
     await page.goto('/check?repo=octo/token');
     await without(page).click();
-    await expect(said(page).last()).toContainText('The plan already has your repository.');
+    await expect(said(page).last()).toHaveText(
+      'The plan already has your repository. You add the two addresses. When the new file works, remove the key from the old one and delete the secret.',
+    );
     await plan(page).click();
     await expect(page).toHaveURL('/install');
     await expect.poll(() => values(page)).toEqual(KNOWN);
@@ -519,14 +615,16 @@ test.describe('the plan', () => {
   }) => {
     await fakeRepos(page, { 'octo/token': KEYED, 'octo/other': { files: { 'ci.yml': PLAIN } } });
     const typed = { environment: 'mainnet', cargo_package: 'my-token', owner: 'GA' };
-    await page.goto('/install');
-    await page.locator('#repository').fill('octo/token');
-    for (const [id, value] of Object.entries(typed)) await page.locator(`#${id}`).fill(value);
-    await page.getByRole('link', { name: 'Does your repository store a key?' }).click();
-    await ask(page, 'octo/token');
-    await without(page).click();
-    await plan(page).click();
-    await expect.poll(() => values(page)).toEqual({ ...KNOWN, ...typed });
+    for (const repository of ['octo/token', ' Octo/Token', 'https://github.com/octo/token', '']) {
+      await page.goto('/install');
+      await page.locator('#repository').fill(repository);
+      for (const [id, value] of Object.entries(typed)) await page.locator(`#${id}`).fill(value);
+      await page.getByRole('link', { name: 'Does your repository store a key?' }).click();
+      await ask(page, 'octo/token');
+      await without(page).click();
+      await plan(page).click();
+      await expect.poll(() => values(page), repository).toEqual({ ...KNOWN, ...typed });
+    }
 
     await page.locator('.nk-nav a', { hasText: 'Check' }).click();
     await ask(page, 'octo/other');
@@ -534,6 +632,25 @@ test.describe('the plan', () => {
     await expect
       .poll(() => values(page))
       .toEqual({ ...KNOWN, repository: 'octo/other', cargo_package: '' });
+  });
+
+  test('replaces what the page filled in before, not what somebody typed', async ({ page }) => {
+    const vault = deploy('B_KEY').replace('token.wasm', 'vault.wasm');
+    await fakeRepos(page, {
+      'octo/token': { files: { 'deploy.yml': deploy(), 'vault.yml': vault } },
+    });
+    await page.goto('/check?repo=octo/token');
+    await without(page).click();
+    await plan(page).click();
+    await expect.poll(() => values(page)).toEqual(KNOWN);
+    await page.locator('#environment').fill('mainnet');
+    await page.goBack();
+    await page.getByRole('button', { name: 'Show vault.yml' }).click();
+    await without(page).click();
+    await plan(page).click();
+    await expect
+      .poll(() => values(page))
+      .toEqual({ ...KNOWN, environment: 'mainnet', cargo_package: 'vault' });
   });
 });
 
@@ -547,13 +664,22 @@ for (const [width, height] of [
     test.slow();
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await fakeRepos(page, { ...EVERY, 'octo/none': {}, 'octo/slow': { wait: 60_000 } });
+    // Names without a place to break, as long as real ones
+    const long = {
+      'deploy_soroban_contracts_to_testnet.yml': deploy('SOROBAN_TESTNET_DEPLOYER_SECRET_KEY'),
+    };
+    await fakeRepos(page, {
+      ...EVERY,
+      'octo/long': { files: long },
+      'octo/none': {},
+      'octo/slow': { wait: 60_000 },
+    });
     await page.goto('/check');
     await without(page).click();
     expect(await faults(page), 'the new file').toEqual([]);
     /** The ones that look different from each other. */
-    const looks = ['octo/r1', 'octo/r4', 'octo/none', 'octo/broken', 'octo/slow'];
-    for (const repo of new Set([...looks, ...Object.keys(EVERY)])) {
+    const looks = [MANY, OURS, ELSEWHERE, 'octo/none', 'octo/broken', 'octo/slow'];
+    for (const repo of new Set(['octo/long', ...looks, ...Object.keys(EVERY)])) {
       await ask(page, repo);
       if (repo !== 'octo/slow') await expect(page.locator('[aria-busy]')).toHaveCount(0);
       if (looks.includes(repo)) expect(await faults(page), repo).toEqual([]);
@@ -580,13 +706,13 @@ test('the page goes on while the browser translates it', async ({ page }) => {
   await expect(page.locator('.why')).toHaveText('ERROR: ENTER A REPOSITORY.');
   await ask(page, 'octo/slow');
   await expect(title(page)).toHaveText('deploy.yml STORES A KEY.');
-  await ask(page, 'octo/r1');
+  await ask(page, MANY);
   await expect(title(page)).toHaveText('2 OF 4 WORKFLOWS STORE A KEY.');
   await page.getByRole('button', { name: 'SHOW a.yaml' }).click();
   await expect(old(page).locator('.name')).toHaveText('a.yaml');
   await ask(page, 'octo/broken');
   await expect(title(page)).toHaveText('GITHUB DID NOT ANSWER.');
-  await ask(page, 'octo/r5');
+  await ask(page, MADE);
   await expect(told(page)).toContainText('NO STORED KEY FOUND IN THIS WORKFLOW.');
 });
 
@@ -602,7 +728,7 @@ test.describe('motion', () => {
   test('with less motion nothing moves, and everything is there', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await fakeRepos(page, { ...EVERY, 'octo/slow': { ...KEYED, wait: 60_000 } });
-    await page.goto('/check?repo=octo/r1');
+    await page.goto(`/check?repo=${MANY}`);
     await expect(title(page)).toHaveText('2 of 4 workflows store a key.');
     expect(await moving(page)).toEqual([]);
     await without(page).click();
@@ -645,7 +771,7 @@ test.describe('motion', () => {
     await expect(title(page)).toHaveText('Reading the workflows of octo/slow');
     expect(await moving(page)).not.toEqual([]);
     expect(await longest()).toBeLessThanOrEqual(5000);
-    await ask(page, 'octo/r1');
+    await ask(page, MANY);
     await expect(title(page)).toHaveText('2 of 4 workflows store a key.');
     expect(await moving(page)).not.toEqual([]);
     expect(await longest()).toBeLessThanOrEqual(5000);

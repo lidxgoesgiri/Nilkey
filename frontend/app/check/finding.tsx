@@ -3,11 +3,10 @@ import { flushSync } from 'react-dom';
 import { Button, ButtonLink, Data, Soft, Tag, Wait } from '@/components/parts';
 import { Ticket } from '@/components/ticket';
 import { calm, useLate } from '@/lib/hooks';
-import type { Scan } from '@/lib/scan';
 import { vars } from '@/lib/vars';
 import { prefill } from '../install/fields';
 import { withNilkey } from './files';
-import { type Look, newName, packageOf } from './look';
+import { type Look, newName, packageOf, unclear } from './look';
 import { afterOf, answerOf, count, type Sign } from './words';
 
 /** The 21 holes of a ticket have the shape of a key. This is that key, solid, in steps from hole to hole. */
@@ -53,19 +52,28 @@ function excerpt(lines: string[], matter: number[]) {
 /** By line, a pattern for the text that matters in it. */
 type Marks = Map<number, string>;
 
+/** ${{ … }} with this name in it. */
+const valueWith = (name: string) =>
+  String.raw`\$\{\{(?:(?!\}\}).)*(?<!\w)${name.replace(/\W/g, '\\$&')}(?!\w).*?\}\}`;
+
 /** Where the file has the secret, and where it uses it. */
-function marksOf({ found, nilkey }: Scan): Marks {
+function marksOf(file: Look): Marks {
+  const { found, nilkey } = file.says;
+  const signs = unclear(file);
   const marks: Marks = new Map();
   const mark = (line: number, text: string) =>
     marks.set(line, [marks.get(line), text].filter(Boolean).join('|'));
   for (const { secret, names, from, by } of found) {
-    for (const line of from) mark(line, `\\$\\{\\{[^}]*\\b${secret}\\b[^}]*\\}\\}`);
+    for (const line of from) mark(line, valueWith(secret));
     for (const { use } of by)
       if (!from.includes(use))
-        for (const name of names)
-          mark(use, `\\$\\{\\{\\s*env\\.${name}\\s*\\}\\}|\\$\\{${name}\\}|\\$${name}\\b`);
+        for (const name of names) {
+          mark(use, valueWith(`env.${name}`));
+          mark(use, String.raw`\$\{(?:env:)?${name}\b[^}]*\}|\$(?:env:)?${name}\b`);
+        }
   }
-  if (!found.length && nilkey >= 0) mark(nilkey, 'lidxgoesgiri/Nilkey/[^@\\s]*');
+  if (signs) mark(signs.line, signs.command.replaceAll(' ', '\\s+'));
+  else if (!found.length && nilkey >= 0) mark(nilkey, 'lidxgoesgiri/Nilkey/[^@\\s]*');
   return marks;
 }
 /** In the new file: who signs, and what lets it ask GitHub. */
@@ -76,6 +84,8 @@ const NEW: Marks = new Map([
 
 const BREAKS = /(?<=[/@=])(?=.)/;
 const indent = (line = '') => line.search(/\S|$/);
+/** Of a longer line the paper shows the start. No browser can lay out one of 500 KB. */
+const LONGEST = 2000;
 
 type CardProps = {
   name: string;
@@ -106,7 +116,8 @@ function Card({ name, lines, rows = [...lines.keys()], marks, good, tag, ...prop
           {rows.map((n, i) => {
             const pattern = marks?.get(n);
             const kind = n < 0 ? 'is-gap' : pattern && (good ? 'is-good' : 'is-key');
-            const parts = (lines[n] ?? '').trim().split(pattern ? RegExp(`(${pattern})`) : /$^/);
+            const text = (lines[n] ?? '').trim().slice(0, LONGEST);
+            const parts = text.split(pattern ? RegExp(`(${pattern})`) : /$^/);
             const place = { '--n': i, '--at': i / rows.length, '--in': indent(lines[n]) - left };
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: the rows of one file never change
@@ -160,7 +171,7 @@ export function Finding({ repository, files, shown, isNew }: FindingProps) {
   /** When the last of them is nearly gone. */
   const wait = dealt.length && dealt.length * 170 + 260;
 
-  const marks = marksOf(says);
+  const marks = marksOf(shown);
   const [by] = first?.by ?? [];
   const matter = first ? [first.from[0] ?? 0, ...(by ? [by.use, by.line] : [])] : [...marks.keys()];
 

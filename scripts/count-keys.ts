@@ -1,11 +1,11 @@
 /**
- * Repeats the count at the top of the README: public repositories whose workflow deploys a Stellar
- * contract with a key from the secrets of the repository. It prints numbers, never names.
+ * Repeats the count at the top of the README: public repositories with a workflow that deploys a
+ * Stellar contract and takes a key from the secrets of the repository. It prints numbers, never names.
  *
  *   GITHUB_TOKEN=$(gh auth token) npm run count:keys
  *
- * It sees what GitHub's code search has today. On 22 December 2026 that was 210 files, with 88 such
- * repositories. The search answers ten questions a minute, so this takes a few minutes.
+ * It sees what GitHub's code search has today, so the numbers change. The search answers ten
+ * questions a minute, so this takes a few minutes.
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { scan } from '../frontend/lib/scan.ts';
@@ -51,10 +51,17 @@ for (const command of COMMANDS)
 
 const all = new Set<string>();
 const withKey = new Set<string>();
+const withCommand = new Set<string>();
 for (const { url, repository } of files.values()) {
   const text = (await ask(url, 'application/vnd.github.raw+json')) ?? '';
-  all.add(repository.full_name);
-  if (DEPLOYS.test(text) && scan(text).found.length > 0) withKey.add(repository.full_name);
+  const name = repository.full_name;
+  all.add(name);
+  if (!DEPLOYS.test(text)) continue;
+  for (const { by } of scan(text).found) {
+    withKey.add(name);
+    if (by.length) withCommand.add(name);
+  }
 }
 console.log(`${files.size} workflow files in ${all.size} public repositories`);
-console.log(`${withKey.size} of them deploy with a key from their secrets`);
+console.log(`${withKey.size} of them deploy and take a Stellar key from their secrets`);
+console.log(`${withCommand.size} of those show the command that gets the key`);

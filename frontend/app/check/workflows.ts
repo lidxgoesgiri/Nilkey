@@ -1,5 +1,3 @@
-import { REPOSITORY } from '@/app/install/fields';
-
 export type WorkflowFile = { name: string; url: string; text: string };
 
 /** Why there is nothing to read. `hidden` is private, blocked or not there: GitHub does not say which. */
@@ -7,20 +5,6 @@ export type Refusal =
   | { why: 'empty' | 'hidden' | 'silent' }
   /** GitHub has answered this network too often. */
   | { why: 'limit'; minutes: number };
-
-/** owner/name out of what somebody pasted: an address of the site, of one file, or of git. */
-export function nameOf(typed: string) {
-  const path = typed
-    .trim()
-    .replace(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)/i, '')
-    .split(/[?#]/)[0];
-  const name = path
-    ?.split('/')
-    .slice(0, 2)
-    .join('/')
-    .replace(/\.git$/, '');
-  return name && REPOSITORY.test(name) ? name : undefined;
-}
 
 function refusalOf({ status, headers }: Response): Refusal {
   const pause = Number(headers.get('retry-after')) * 1000;
@@ -35,7 +19,9 @@ function refusalOf({ status, headers }: Response): Refusal {
 const GITHUB = 'https://api.github.com/repos/';
 type Read =
   { files: WorkflowFile[]; refusal?: undefined } | { files?: undefined; refusal: Refusal };
-type Entry = { type: string; name: string; html_url: string; download_url: string };
+type Entry = { type: string; name: string; size: number; html_url: string; download_url: string };
+/** In bytes. GitHub does not run a bigger workflow file. */
+const BIGGEST = 512_000;
 
 /**
  * The workflow files of a public repository. The browser asks GitHub, without a token, so it has 60
@@ -54,7 +40,9 @@ export async function readWorkflows(repository: string, question: AbortControlle
 
     // Not a list when .github/workflows is a file
     const entries: Entry[] = [await list.json()].flat();
-    const wanted = entries.filter(({ type, name }) => type === 'file' && /\.ya?ml$/i.test(name));
+    const wanted = entries.filter(
+      ({ type, name, size }) => type === 'file' && /\.ya?ml$/i.test(name) && size <= BIGGEST,
+    );
     if (!wanted.length) return { refusal: { why: 'empty' } };
     const files = wanted.map(async ({ name, html_url, download_url }) => {
       const file = await get(download_url);

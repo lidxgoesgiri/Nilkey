@@ -15,6 +15,20 @@ export type Field = { id: FieldId; label: string; help?: string; bad: string; ok
 /** owner/name */
 export const REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/;
 
+/** owner/name out of what somebody pasted: an address of the site, of one file, or of git. */
+export function nameOf(typed: string) {
+  const path = typed
+    .trim()
+    .replace(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)/i, '')
+    .split(/[?#]/)[0];
+  const name = path
+    ?.split('/')
+    .slice(0, 2)
+    .join('/')
+    .replace(/\.git$/, '');
+  return name && REPOSITORY.test(name) ? name : undefined;
+}
+
 /** In the order of the form. `ok` is what the API accepts. Only the API knows the checksum of an address. */
 export const FIELDS: Field[] = [
   {
@@ -103,13 +117,19 @@ export function keep(values: Partial<Values>) {
   }
 }
 
+/** What the page Check filled in last. Nobody typed that. */
+let last: Partial<Values> = {};
+
 /** For the page Check: fills the form with what it knows. What somebody typed for the same repository stays. */
 export function prefill(known: Partial<Values>) {
-  const before = kept();
-  const isSame = before.repository?.trim() === known.repository;
-  const typed = Object.entries(before).filter(
-    ([id, value]) => isSame && value && value !== START[id as keyof Values],
-  );
+  const { repository = '', ...before } = kept();
+  const isSame =
+    !repository.trim() || nameOf(repository)?.toLowerCase() === known.repository?.toLowerCase();
+  const typed = Object.entries(before).filter(([field, value]) => {
+    const id = field as keyof Values;
+    return isSame && value && value !== START[id] && value !== last[id];
+  });
+  last = known;
   keep({ ...known, ...Object.fromEntries(typed) });
 }
 
