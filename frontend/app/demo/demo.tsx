@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import {
   ButtonLink,
@@ -41,9 +41,15 @@ export function Demo(props: Props) {
   const { app, account, rule, recorded, recordedHash, children } = props;
   const demo = useRead<DemoContract>('/demo-contract');
   const releases = useRead<ReleaseList>(`/releases?account=${account}&limit=3`);
-  const live = useLiveRun(rule.file, async (id) => {
-    const [list] = await Promise.all([releases.refresh(), demo.refresh()]);
-    return Boolean(list?.items.some((release) => release.source.run_id === id));
+  const live = useLiveRun(rule.file, {
+    read: async () => {
+      const [list, contract] = await Promise.all([releases.refresh(), demo.refresh()]);
+      return contract && list?.items;
+    },
+    again: () => {
+      releases.again();
+      demo.again();
+    },
   });
 
   const run = demo.data?.release.run_id;
@@ -65,13 +71,15 @@ export function Demo(props: Props) {
     (releases.data ? !releases.data.sync.stale : releases.problem?.kind === 'database-unavailable');
   const admin = demo.data?.admin ?? account;
 
-  const { stage } = live;
+  const { stage, release } = live;
   const step = stepOf(live);
-  const done = stage === 'done' || stage === 'shared';
-  const going = step !== undefined && !done && stage !== 'failed';
-  const landed = releases.data?.items.find((release) => release.source.run_id === live.run);
-  const words = wordsOf(live, landed?.ledger, first ? undefined : run);
+  const going = step !== undefined && !release && stage !== 'failed';
+  const words = wordsOf(live, first ? undefined : run);
   const onGitHub = `${REPO_URL}/actions/runs/${live.run}`;
+  const onStart = ({ currentTarget }: MouseEvent<HTMLAnchorElement>) => {
+    keepPlace(currentTarget);
+    live.wait();
+  };
 
   const missing = demo.problem ? 'Not available' : undefined;
   const wait = (n: number) => missing ?? <Wait w={`${n}ch`} />;
@@ -83,7 +91,9 @@ export function Demo(props: Props) {
     hash: hash ?? '',
   };
   const approves = going
-    ? 'Not signed yet'
+    ? stage === 'queued' || stage === 'build'
+      ? 'Not signed yet'
+      : wait(15) // GitHub signs in the job `release`, and does not say when
     : first
       ? arrived('Nothing yet')
       : hash || (known || unlisted ? 'Not available' : wait(15));
@@ -93,7 +103,7 @@ export function Demo(props: Props) {
 
   return (
     <>
-      <section className={`nk-say nk-f-blue ${done ? 'is-done' : ''}`} aria-label="Version">
+      <section className={`nk-say nk-f-blue ${release ? 'is-done' : ''}`} aria-label="Version">
         <div className={stage ? 'say is-live' : 'say'}>
           <div key={stage} className="words">
             {words ? (
@@ -128,15 +138,9 @@ export function Demo(props: Props) {
             )}
           </div>
           {(stage === 'release' || stage === 'sent') && <Beam run={live.run} contract={app} />}
-          {done && <ButtonLink href={`/releases/${landed?.id}`}>See this release</ButtonLink>}
+          {release && <ButtonLink href={`/releases/${release.id}`}>See this release</ButtonLink>}
           {REPO_PUBLIC && (!stage || stage === 'failed') && (
-            <ButtonLink
-              href={ISSUE}
-              onClick={({ currentTarget }) => {
-                keepPlace(currentTarget);
-                live.wait();
-              }}
-            >
+            <ButtonLink href={ISSUE} onClick={onStart}>
               Start a release
               <Icon name="external-link" size={18} />
             </ButtonLink>
@@ -155,8 +159,13 @@ export function Demo(props: Props) {
               )}
               {going && <ExternalLink href={onGitHub}>Watch it on GitHub</ExternalLink>}
               {stage === 'failed' && <ExternalLink href={onGitHub}>Open the run</ExternalLink>}
-              {done && landed && (
-                <ExternalLink href={landed.links.transaction}>Transaction</ExternalLink>
+              {release && (
+                <>
+                  <ExternalLink href={release.links.transaction}>Transaction</ExternalLink>
+                  <ExternalLink href={ISSUE} onClick={onStart}>
+                    Start a release
+                  </ExternalLink>
+                </>
               )}
               {!going && <TextLink href="/lab">Run an attack</TextLink>}
             </div>

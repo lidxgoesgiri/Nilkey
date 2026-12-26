@@ -5,23 +5,18 @@ import type { Live } from '@/lib/live';
 
 /** What the blue field says while a visitor waits for a release: a title, and a text under it. */
 export function wordsOf(
-  { stage, run, mine, job }: Live,
-  /** Of the new release. */
-  ledger?: number,
+  { stage, run, job, release }: Live,
   /** The run whose build the contract has now. */
   now?: string,
 ): [title: string, text: string] | undefined {
   switch (stage) {
     case 'waiting':
       return [
-        'Submit the issue on GitHub.',
-        'It is open in the other tab. This page shows the run as soon as it starts.',
+        'Waiting for your issue.',
+        'Submit it in the other tab. The run appears here within a minute.',
       ];
     case 'queued':
-      return [
-        'Waiting for a GitHub runner.',
-        mine ? `Your issue started run ${run}.` : `Run ${run} was already on its way.`,
-      ];
+      return ['Waiting for a GitHub runner.', `Run ${run} is on its way.`];
     case 'build':
       return ['Building the contract.', 'From the newest commit of main, with no key in reach.'];
     case 'release':
@@ -34,7 +29,7 @@ export function wordsOf(
     case 'shared': {
       const shared = ' Visitors within five minutes share a release, so your issue gets this one.';
       return [
-        `Upgraded in ledger ${ledger}.`,
+        `Upgraded in ledger ${release?.ledger}.`,
         `The contract accepted GitHub's signature after 21 checks.${stage === 'shared' ? shared : ''}`,
       ];
     }
@@ -81,7 +76,8 @@ export function Track({ at, failed }: { at: number; failed: boolean }) {
               <i />
             </span>
             <span className="t">{name}</span>
-            <span className="s">
+            {/* A new element: React cannot change a text that the browser has translated */}
+            <span key={kind} className="s">
               <Icon name={icon} size={14} />
               {word}
             </span>

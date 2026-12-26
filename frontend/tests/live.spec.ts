@@ -1,11 +1,23 @@
 import type { Page } from '@playwright/test';
 import network from '../data/network.json' with { type: 'json' };
 import recorded from '../data/recorded.json' with { type: 'json' };
-import { expect, fakeApi, fakeGitHub, faults, punched, running, sideways, test } from './kit';
+import {
+  expect,
+  fakeApi,
+  fakeGitHub,
+  faults,
+  problem,
+  punched,
+  running,
+  sideways,
+  test,
+  translate,
+} from './kit';
 
 const { record, ...release } = recorded;
 const { demo_app: app, demo_account: account } = network.contracts;
 const RUNS = 'workflows/demo-release.yml/runs?per_page=1';
+const JOBS = '**/actions/runs/520011/jobs';
 const TICKET = '.nk-say .nk-ticket';
 
 /** Release n comes from run 5200n and is in ledger 64000n. */
@@ -22,29 +34,32 @@ const job = (name: string, conclusion: string | null, status = 'completed') => (
   conclusion,
 });
 
-/** The page with release 10 as the newest one. `server.newest` and `github` can change later. */
-async function open(page: Page, before = (_: Awaited<ReturnType<typeof fakeGitHub>>) => {}) {
+type GitHub = Awaited<ReturnType<typeof fakeGitHub>>;
+
+/** The page with release 10 as the newest one. `server` and `github` can change later. */
+async function open(page: Page, before: (github: GitHub) => unknown = () => {}) {
   await page.clock.install();
-  const server = { newest: 10 };
+  /** `down` has the paths that fail. */
+  const server = { newest: 10, stale: false, down: [] as string[] };
   const latest = () => [0, 1, 2].map((i) => releaseOf(server.newest - i));
+  const answers = (path: string, body: () => unknown) => ({
+    [`GET ${path}`]: () =>
+      server.down.includes(path) ? problem('internal', 500) : { body: body() },
+  });
   const calls = await fakeApi(page, {
-    'GET /demo-contract': () => ({
-      body: {
-        contract_id: app.id,
-        admin: account.id,
-        wasm_hash: `${server.newest}`.padEnd(64, 'b'),
-        release: latest()[0]?.source,
-        pings: 0,
-        ledger: 6400999,
-      },
-    }),
-    'GET /releases': () => ({
-      body: {
-        items: latest(),
-        next_cursor: null,
-        sync: { last_ledger: 6400999, stale: false },
-      },
-    }),
+    ...answers('/demo-contract', () => ({
+      contract_id: app.id,
+      admin: account.id,
+      wasm_hash: `${server.newest}`.padEnd(64, 'b'),
+      release: latest()[0]?.source,
+      pings: 0,
+      ledger: 6400999,
+    })),
+    ...answers('/releases', () => ({
+      items: latest(),
+      next_cursor: null,
+      sync: { last_ledger: 6400999, stale: server.stale },
+    })),
     ...Object.fromEntries(
       [10, 11, 12].map((n) => [
         `GET /releases/00${n}-01`,
@@ -53,7 +68,7 @@ async function open(page: Page, before = (_: Awaited<ReturnType<typeof fakeGitHu
     ),
   });
   const github = await fakeGitHub(page);
-  before(github);
+  await before(github);
   // Nothing of a test reaches the real GitHub
   await page.context().route('https://github.com/**', (route) => route.fulfill({ body: 'GitHub' }));
   await page.goto('/demo');
@@ -85,6 +100,19 @@ const begin = ({ github }: Awaited<ReturnType<typeof open>>, id = 520011) => {
   github.run = { ...github.run, id, status: 'queued', conclusion: null };
 };
 
+/** For `open`: the job `release` of run 520011 goes on. */
+const releasing = (github: GitHub) => {
+  github.run = { ...github.run, id: 520011, status: 'in_progress', conclusion: null };
+  github.jobs = [job('build', 'success'), job('release', null)];
+};
+
+/** The visitor goes to another tab, or comes back. */
+const hide = (page: Page, hidden: boolean) =>
+  page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
 test('a visitor starts a release, and sees it until it is in a ledger', async ({ page }) => {
   const now = await open(page);
   const { server, github, calls } = now;
@@ -101,28 +129,29 @@ test('a visitor starts a release, and sees it until it is in a ledger', async ({
   await expect(told(page)).toBeEmpty();
 
   await press(page);
-  await expect(title(page)).toHaveText('Submit the issue on GitHub.');
+  await expect(title(page)).toHaveText('Waiting for your issue.');
   await expect(page.locator('.say')).toContainText(
-    'It is open in the other tab. This page shows the run as soon as it starts.',
+    'Submit it in the other tab. The run appears here within a minute.',
   );
   await expect(page.getByRole('link', { name: 'Open the issue again' })).toBeVisible();
   await expect(start(page)).toHaveCount(0);
   await later(page);
   await expect(title(page), 'the run of before is not the one').toHaveText(
-    'Submit the issue on GitHub.',
+    'Waiting for your issue.',
   );
   expect(await punched(page, TICKET), 'the contract still runs the release of before').toBe(21);
 
   begin(now);
   await later(page);
   await expect(title(page)).toHaveText('Waiting for a GitHub runner.');
-  await expect(page.locator('.say')).toContainText('Your issue started run 520011.');
+  await expect(page.locator('.say')).toContainText('Run 520011 is on its way.');
   await expect(page.getByRole('link', { name: 'Watch it on GitHub' })).toHaveAttribute(
     'href',
     'https://github.com/lidxgoesgiri/Nilkey/actions/runs/520011',
   );
   expect(await steps(page)).toEqual(['Queued', 'Queued', 'Queued', 'Queued']);
-  await expect(page.locator(`${TICKET} dl > div:last-child dd`)).toHaveText('Not signed yet');
+  const approves = page.locator(`${TICKET} dl > div:last-child dd`);
+  await expect(approves).toHaveText('Not signed yet');
   expect(await punched(page, TICKET), 'nothing has checked this run yet').toBe(0);
 
   github.jobs = [job('build', null)];
@@ -142,6 +171,7 @@ test('a visitor starts a release, and sees it until it is in a ledger', async ({
   );
   await expect(page.locator('.nk-beam')).toHaveText('GitHubrun 520011StellarCCE2UYBY…3XILKT');
   expect(await steps(page)).toEqual(['Passed', 'Passed', 'Running', 'Queued']);
+  await expect(approves, 'GitHub signs in this job, and does not say when').toBeEmpty();
 
   // GitHub is done first. The page says "upgraded" only when our server has read it from testnet.
   github.jobs = [job('build', 'success'), job('release', 'success')];
@@ -160,7 +190,7 @@ test('a visitor starts a release, and sees it until it is in a ledger', async ({
   );
   expect(await steps(page)).toEqual(['Passed', 'Passed', 'Passed', 'Passed']);
   await expect.poll(() => punched(page, TICKET)).toBe(21);
-  await expect(page.locator(`${TICKET} dl > div:last-child dd`)).toHaveText('d9f70018…5aa19f');
+  await expect(approves).toHaveText('d9f70018…5aa19f');
   await expect(page.getByRole('link', { name: 'See this release' })).toHaveAttribute(
     'href',
     '/releases/0011-01',
@@ -177,8 +207,12 @@ test('a visitor starts a release, and sees it until it is in a ledger', async ({
   const asked = github.calls.length;
   expect(asked, 'far from the 60 that GitHub answers in an hour').toBeLessThan(12);
   await page.clock.fastForward(60_000);
+  await hide(page, true);
+  await hide(page, false);
   await page.waitForTimeout(300);
   expect(github.calls.length, 'it is over').toBe(asked);
+  await press(page);
+  await expect(title(page)).toHaveText('Waiting for your issue.');
 });
 
 test('a run that ended long ago changes nothing, and is asked for once', async ({ page }) => {
@@ -195,7 +229,7 @@ test('a run that goes on when the page opens is there without a click', async ({
     github.run = { ...github.run, id: 520011, status: 'queued', conclusion: null };
   });
   await expect(title(page)).toHaveText('Waiting for a GitHub runner.');
-  await expect(page.locator('.say')).toContainText('Run 520011 was already on its way.');
+  await expect(page.locator('.say')).toContainText('Run 520011 is on its way.');
   await expect(start(page)).toHaveCount(0);
   now.github.jobs = [job('build', null)];
   await later(page);
@@ -209,7 +243,7 @@ test('a run that fails says in which job, and the button is back', async ({ page
     github.jobs = [job('build', null)];
   });
   await expect(title(page)).toHaveText('Building the contract.');
-  now.github.jobs = [job('build', 'failure'), job('release', 'skipped')];
+  now.github.jobs = [job('release', 'skipped'), job('build', 'failure')];
   await later(page);
   await expect(title(page)).toHaveText('The run failed in the job build.');
   await expect(page.locator('.say')).toContainText(
@@ -228,20 +262,17 @@ test('a run that fails says in which job, and the button is back', async ({ page
   expect(now.github.calls.length, 'it is over').toBe(asked);
   now.github.run = { ...now.github.run, status: 'completed', conclusion: 'failure' };
   await press(page);
-  await expect(title(page)).toHaveText('Submit the issue on GitHub.');
+  await expect(title(page)).toHaveText('Waiting for your issue.');
   begin(now, 520012);
   now.github.jobs = [];
   await later(page);
-  await expect(page.locator('.say')).toContainText('Your issue started run 520012.');
+  await expect(page.locator('.say')).toContainText('Run 520012 is on its way.');
 });
 
 test('a run that fails after the upgrade: the contract has the new build, and the page says so', async ({
   page,
 }) => {
-  const now = await open(page, (github) => {
-    github.run = { ...github.run, id: 520011, status: 'in_progress', conclusion: null };
-    github.jobs = [job('build', 'success'), job('release', null)];
-  });
+  const now = await open(page, releasing);
   await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
   now.server.newest = 11;
   now.github.jobs = [job('build', 'success'), job('release', 'failure')];
@@ -276,7 +307,7 @@ for (const [list, status, conclusion] of [
     now.github.jobs = [];
     await later(page);
     await expect(title(page)).toHaveText('Waiting for a GitHub runner.');
-    await expect(page.locator('.say')).toContainText('Your issue started run 520011.');
+    await expect(page.locator('.say')).toContainText('Run 520011 is on its way.');
   });
 
 test('GitHub answers no more questions: the page is as before, and the button works', async ({
@@ -306,6 +337,10 @@ test('one question without an answer is no end', async ({ page }) => {
   now.github.status = 502;
   await later(page);
   await expect(title(page)).toHaveText('Building the contract.');
+  const headers = { 'access-control-allow-origin': '*' };
+  await page.route(JOBS, (route) => route.fulfill({ headers, body: '{"jobs":[' }), { times: 1 });
+  await later(page);
+  await expect(title(page)).toHaveText('Building the contract.');
   now.github.status = 200;
   now.github.jobs = [job('build', 'success'), job('release', null)];
   await later(page);
@@ -315,32 +350,80 @@ test('one question without an answer is no end', async ({ page }) => {
 test('no answer about a run that has just started: the page waits on', async ({ page }) => {
   const now = await open(page);
   await press(page);
-  await expect(title(page)).toHaveText('Submit the issue on GitHub.');
-  const jobs = '**/actions/runs/520011/jobs';
-  await page.route(jobs, (route) => route.fulfill({ status: 502 }), { times: 1 });
+  await expect(title(page)).toHaveText('Waiting for your issue.');
+  await page.route(JOBS, (route) => route.fulfill({ status: 502 }), { times: 1 });
   begin(now);
-  await Promise.all([page.waitForResponse(jobs), later(page)]);
+  await Promise.all([page.waitForResponse(JOBS), later(page)]);
   await page.waitForTimeout(300);
-  await expect(title(page)).toHaveText('Submit the issue on GitHub.');
+  await expect(title(page)).toHaveText('Waiting for your issue.');
   await later(page);
   await expect(title(page)).toHaveText('Waiting for a GitHub runner.');
 });
 
-test('a tab in the background asks nothing, and asks at once when it is back', async ({ page }) => {
+test('no answer about a run that goes on when the page opens: the page asks again', async ({
+  page,
+}) => {
+  await open(page, (github) => {
+    releasing(github);
+    return page.route(JOBS, (route) => route.fulfill({ status: 502 }), { times: 1 });
+  });
+  await expect(title(page)).toHaveText('Running the build of run 520010.');
+  await later(page);
+  await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
+});
+
+test('GitHub leaves the newest run out once: an older one is not taken for it', async ({
+  page,
+}) => {
   const now = await open(page);
-  const hide = (hidden: boolean) =>
-    page.evaluate((value) => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
-      document.dispatchEvent(new Event('visibilitychange'));
-    }, hidden);
   await press(page);
   await expect.poll(() => now.github.calls.length).toBe(2);
-  await hide(true);
+  now.github.run = { ...now.github.run, id: 520009 };
+  now.github.jobs = [job('build', 'success'), job('release', 'success')];
+  await later(page);
+  await page.waitForTimeout(300);
+  await expect(title(page)).toHaveText('Waiting for your issue.');
+});
+
+test('GitHub stops answering during a run: the page reads what the contract runs now', async ({
+  page,
+}) => {
+  const now = await open(page, releasing);
+  await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
+  now.github.status = 403;
+  now.server.newest = 11;
+  await later(page);
+  await expect(title(page)).toHaveText('Running the build of run 520011.');
+  await expect(start(page)).toBeVisible();
+});
+
+test('somebody who comes back to the tab sees what happened meanwhile', async ({ page }) => {
+  const now = await open(page);
+  await expect(title(page)).toHaveText('Running the build of run 520010.');
+  await hide(page, true);
+  now.server.newest = 11;
+  now.github.run = { ...now.github.run, id: 520011 };
+  await hide(page, false);
+  await expect(title(page)).toHaveText('Running the build of run 520011.');
+  await expect.poll(() => now.github.calls).toEqual([RUNS, RUNS]);
+  // An issue that was opened from the README
+  await hide(page, true);
+  begin(now, 520012);
+  await hide(page, false);
+  await expect(title(page)).toHaveText('Waiting for a GitHub runner.');
+  await expect(page.locator('.say')).toContainText('Run 520012 is on its way.');
+});
+
+test('a tab in the background asks nothing, and asks at once when it is back', async ({ page }) => {
+  const now = await open(page);
+  await press(page);
+  await expect.poll(() => now.github.calls.length).toBe(2);
+  await hide(page, true);
   await page.clock.fastForward(60_000);
   await page.waitForTimeout(300);
   expect(now.github.calls.length).toBe(2);
   begin(now);
-  await hide(false);
+  await hide(page, false);
   await expect(title(page)).toHaveText('Waiting for a GitHub runner.');
 });
 
@@ -348,7 +431,7 @@ test('nobody submits the issue: the page stops asking before GitHub does', async
   test.setTimeout(60_000);
   const now = await open(page);
   await press(page);
-  await expect(title(page)).toHaveText('Submit the issue on GitHub.');
+  await expect(title(page)).toHaveText('Waiting for your issue.');
   await expect(async () => {
     await page.clock.fastForward(10_000);
     await expect(start(page)).toBeVisible({ timeout: 20 });
@@ -359,10 +442,7 @@ test('nobody submits the issue: the page stops asking before GitHub does', async
 });
 
 test('a release that our server does not find is not called upgraded', async ({ page }) => {
-  const now = await open(page, (github) => {
-    github.run = { ...github.run, id: 520011, status: 'in_progress', conclusion: null };
-    github.jobs = [job('build', 'success'), job('release', null)];
-  });
+  const now = await open(page, releasing);
   await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
   now.github.jobs = [job('build', 'success'), job('release', 'success')];
   await later(page);
@@ -374,7 +454,84 @@ test('a release that our server does not find is not called upgraded', async ({ 
   }).toPass({ intervals: [50], timeout: 20_000 });
   expect([...seen]).toEqual(['GitHub signs, Stellar checks.']);
   await expect(title(page)).toHaveText('Running the build of run 520010.');
-  expect(now.calls.filter(({ key }) => key === 'GET /releases')).toHaveLength(7);
+  expect(now.calls.filter(({ key }) => key === 'GET /releases')).toHaveLength(8);
+});
+
+test('our server is away when the run ends: the page says so, and not what it read before', async ({
+  page,
+}) => {
+  const now = await open(page, releasing);
+  await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
+  now.github.jobs = [job('build', 'success'), job('release', 'success')];
+  now.server.down = ['/demo-contract', '/releases'];
+  await later(page);
+  const again = page.locator('.say').getByRole('button', { name: 'Try again' });
+  await expect(async () => {
+    await page.clock.fastForward(5000);
+    await expect(again).toBeVisible({ timeout: 50 });
+  }).toPass({ intervals: [50], timeout: 20_000 });
+  await expect(page.locator('.say')).not.toContainText('520010');
+  now.server.down = [];
+  now.server.newest = 11;
+  await again.click();
+  await expect(title(page)).toHaveText('Running the build of run 520011.');
+});
+
+test('the list has the release, but the contract does not answer: the page waits for both', async ({
+  page,
+}) => {
+  const now = await open(page, releasing);
+  await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
+  now.github.jobs = [job('build', 'success'), job('release', 'success')];
+  now.server.newest = 11;
+  now.server.down = ['/demo-contract'];
+  await later(page);
+  await expect.poll(() => steps(page)).toEqual(['Passed', 'Passed', 'Passed', 'Running']);
+  await page.waitForTimeout(300);
+  await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
+  now.server.down = [];
+  await page.clock.fastForward(5000);
+  await expect(title(page)).toHaveText('Upgraded in ledger 6400011.');
+  await expect(page.locator('.nk-facts')).toContainText('11aaaaa');
+});
+
+test('the list can fail after the end: the release above it stays', async ({ page }) => {
+  const now = await open(page, releasing);
+  await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
+  now.github.jobs = [job('build', 'success'), job('release', 'success')];
+  now.server.newest = 11;
+  now.server.stale = true;
+  await later(page);
+  await expect(title(page)).toHaveText('Upgraded in ledger 6400011.');
+  now.server.down = ['/releases'];
+  const list = page.locator('.last');
+  await list.getByRole('button', { name: 'Try again' }).click();
+  await expect(list.getByRole('alert')).toBeVisible();
+  await expect(title(page)).toHaveText('Upgraded in ledger 6400011.');
+  await expect(page.getByRole('link', { name: 'See this release' })).toHaveAttribute(
+    'href',
+    '/releases/0011-01',
+  );
+});
+
+test('the browser translates the page: the title and the steps still follow the run', async ({
+  page,
+}) => {
+  const now = await open(page);
+  await translate(page);
+  await press(page);
+  await expect(title(page)).toHaveText('WAITING FOR YOUR ISSUE.');
+  begin(now);
+  now.github.jobs = [job('build', null)];
+  await later(page);
+  await expect(title(page)).toHaveText('BUILDING THE CONTRACT.');
+  await expect.poll(() => steps(page)).toEqual(['PASSED', 'RUNNING', 'QUEUED', 'QUEUED']);
+  now.github.jobs = [job('build', 'success'), job('release', 'success')];
+  now.server.newest = 11;
+  await later(page);
+  await expect(title(page)).toHaveText('UPGRADED IN LEDGER 6400011.');
+  await expect.poll(() => steps(page)).toEqual(['PASSED', 'PASSED', 'PASSED', 'PASSED']);
+  await expect(told(page)).toHaveText('UPGRADED IN LEDGER 6400011.');
 });
 
 test('a screen reader hears each new title once', async ({ page }) => {
@@ -398,7 +555,7 @@ test('a screen reader hears each new title once', async ({ page }) => {
   await later(page);
   await expect(title(page)).toHaveText('Building the contract.');
   expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([
-    'Submit the issue on GitHub.',
+    'Waiting for your issue.',
     'Waiting for a GitHub runner.',
     'Building the contract.',
   ]);
@@ -409,7 +566,7 @@ test('after the press the keyboard goes on in the same part of the page', async 
   await expect(title(page)).toHaveText('Running the build of run 520010.');
   const [tab] = await Promise.all([page.waitForEvent('popup'), start(page).press('Enter')]);
   await tab.close();
-  await expect(title(page)).toHaveText('Submit the issue on GitHub.');
+  await expect(title(page)).toHaveText('Waiting for your issue.');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Open the issue again' })).toBeFocused();
 });
@@ -456,10 +613,7 @@ for (const [name, { jobs, newest, there }] of Object.entries(STATES))
 test('the light between GitHub and Stellar rests after less than five seconds', async ({
   page,
 }) => {
-  await open(page, (github) => {
-    github.run = { ...github.run, id: 520011, status: 'in_progress', conclusion: null };
-    github.jobs = [job('build', 'success'), job('release', null)];
-  });
+  await open(page, releasing);
   await expect(page.locator('.nk-beam')).toBeVisible();
   const ends = await page.evaluate(() =>
     document

@@ -30,10 +30,10 @@ export const LabelButton = ({ labels, now, ...props }: Labels & ComponentProps<'
 
 type LinkProps = { href: string; className?: string; children: ReactNode };
 
-type ButtonLinkProps = LinkProps & { onClick?: MouseEventHandler<HTMLAnchorElement> };
+type PressProps = LinkProps & { onClick?: MouseEventHandler<HTMLAnchorElement> };
 
 /** A link that looks like a button. An address outside the site opens in a new tab. */
-export const ButtonLink = ({ href, className = '', children, onClick }: ButtonLinkProps) =>
+export const ButtonLink = ({ href, className = '', children, onClick }: PressProps) =>
   href.startsWith('/') ? (
     <Link className={`nk-btn ${className}`} href={href} onClick={onClick}>
       <span>{children}</span>
@@ -61,8 +61,8 @@ export const NeedsScript = () => (
   </noscript>
 );
 
-export const ExternalLink = ({ href, className = '', children }: LinkProps) => (
-  <a className={`nk-link ${className}`} href={href} {...NEW_TAB}>
+export const ExternalLink = ({ href, className = '', children, onClick }: PressProps) => (
+  <a className={`nk-link ${className}`} href={href} onClick={onClick} {...NEW_TAB}>
     {children}
     <Icon name="external-link" size={18} />
   </a>
