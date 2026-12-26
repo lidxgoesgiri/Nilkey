@@ -249,24 +249,35 @@ test('a run that fails after the upgrade: the contract has the new build, and th
   await expect(title(page)).toHaveText('Upgraded in ledger 6400011.');
 });
 
-test('visitors within five minutes share a release, and the page says so', async ({ page }) => {
-  const now = await open(page, (github) => {
-    github.run.created_at = new Date(Date.now() - 180_000).toISOString();
+// The list of GitHub is late: for a while it calls a run unfinished that is over
+for (const [list, status, conclusion] of [
+  ['', 'completed', 'success'],
+  [', also while the list of GitHub is late', 'in_progress', null],
+] as const)
+  test(`visitors within five minutes share a release, and the page says so${list}`, async ({
+    page,
+  }) => {
+    const now = await open(page, (github) => {
+      const created_at = new Date(Date.now() - 180_000).toISOString();
+      github.run = { ...github.run, status, conclusion, created_at };
+      github.jobs = [job('build', 'success'), job('release', 'success')];
+    });
+    await page.waitForTimeout(300);
+    await expect(title(page), 'nothing before the click').toHaveText(
+      'Running the build of run 520010.',
+    );
+    await press(page);
+    await expect(title(page)).toHaveText('Upgraded in ledger 6400010.');
+    await expect(page.locator('.say')).toContainText(
+      'Visitors within five minutes share a release, so your issue gets this one.',
+    );
+    // The issue came a moment later than that
+    begin(now);
+    now.github.jobs = [];
+    await later(page);
+    await expect(title(page)).toHaveText('Waiting for a GitHub runner.');
+    await expect(page.locator('.say')).toContainText('Your issue started run 520011.');
   });
-  await expect(title(page), 'nothing before the click').toHaveText(
-    'Running the build of run 520010.',
-  );
-  await press(page);
-  await expect(title(page)).toHaveText('Upgraded in ledger 6400010.');
-  await expect(page.locator('.say')).toContainText(
-    'Visitors within five minutes share a release, so your issue gets this one.',
-  );
-  // The issue came a moment later than that
-  begin(now);
-  await later(page);
-  await expect(title(page)).toHaveText('Waiting for a GitHub runner.');
-  await expect(page.locator('.say')).toContainText('Your issue started run 520011.');
-});
 
 test('GitHub answers no more questions: the page is as before, and the button works', async ({
   page,
@@ -299,6 +310,20 @@ test('one question without an answer is no end', async ({ page }) => {
   now.github.jobs = [job('build', 'success'), job('release', null)];
   await later(page);
   await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
+});
+
+test('no answer about a run that has just started: the page waits on', async ({ page }) => {
+  const now = await open(page);
+  await press(page);
+  await expect(title(page)).toHaveText('Submit the issue on GitHub.');
+  const jobs = '**/actions/runs/520011/jobs';
+  await page.route(jobs, (route) => route.fulfill({ status: 502 }), { times: 1 });
+  begin(now);
+  await Promise.all([page.waitForResponse(jobs), later(page)]);
+  await page.waitForTimeout(300);
+  await expect(title(page)).toHaveText('Submit the issue on GitHub.');
+  await later(page);
+  await expect(title(page)).toHaveText('Waiting for a GitHub runner.');
 });
 
 test('a tab in the background asks nothing, and asks at once when it is back', async ({ page }) => {
@@ -336,9 +361,11 @@ test('nobody submits the issue: the page stops asking before GitHub does', async
 test('a release that our server does not find is not called upgraded', async ({ page }) => {
   const now = await open(page, (github) => {
     github.run = { ...github.run, id: 520011, status: 'in_progress', conclusion: null };
-    github.jobs = [job('build', 'success'), job('release', 'success')];
+    github.jobs = [job('build', 'success'), job('release', null)];
   });
   await expect(title(page)).toHaveText('GitHub signs, Stellar checks.');
+  now.github.jobs = [job('build', 'success'), job('release', 'success')];
+  await later(page);
   const seen = new Set<string | null>();
   await expect(async () => {
     seen.add(await title(page).textContent());
@@ -400,11 +427,14 @@ const STATES = {
 for (const [name, { jobs, newest, there }] of Object.entries(STATES))
   test(`${name}: every size, no fault, nothing too wide`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const { server } = await open(page, (github) => {
-      github.run = { ...github.run, id: 520011, status: 'in_progress', conclusion: null };
-      github.jobs = jobs;
+    const { server, github } = await open(page, (one) => {
+      one.run = { ...one.run, id: 520011, status: 'in_progress', conclusion: null };
+      one.jobs = [job('build', null)];
     });
+    await expect(title(page)).toHaveText('Building the contract.');
     server.newest = newest;
+    github.jobs = jobs;
+    await later(page);
     await expect(page.locator(there)).toBeVisible();
     for (const width of [1440, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });

@@ -12,7 +12,7 @@ const EVERY = 10_000;
 /** visitor-release.yml gives the same release to everyone who comes within this time. */
 const SHARED = 300_000;
 
-type Run = { id: number; status: string; conclusion: string | null; created_at: string };
+type Run = { id: number; conclusion: string | null; created_at: string };
 type Job = { name: string; status: string; conclusion: string | null };
 
 /** waiting: for the issue. sent: GitHub is done, our server has not found the release yet. shared: done before the click. */
@@ -38,6 +38,9 @@ function stageOf(jobs: Job[]): Pick<Live, 'stage' | 'job'> {
   if (build?.conclusion) return { stage: 'release' };
   return { stage: build?.status === 'in_progress' ? 'build' : 'queued' };
 }
+
+/** GitHub has nothing more to say about the run. */
+const isOver = ({ stage }: Live) => stage === 'sent' || stage === 'failed';
 
 const sleep = (time: number, signal: AbortSignal) =>
   new Promise<void>((done, stop) => {
@@ -82,6 +85,11 @@ export function useLiveRun(workflow: string, landed: (run: string) => Promise<bo
       return answer?.ok ? answer.json() : undefined;
     }
 
+    async function progressOf(run: string) {
+      const answer = await ask<{ jobs: Job[] }>(`/runs/${run}/jobs`);
+      return answer && stageOf(answer.jobs);
+    }
+
     /** The run that the issue started, or one that goes on already. */
     async function find() {
       let before: number | undefined;
@@ -92,9 +100,12 @@ export function useLiveRun(workflow: string, landed: (run: string) => Promise<bo
           before ??= newest.id;
           const run = String(newest.id);
           const mine = newest.id !== before;
-          if (mine || newest.status !== 'completed') return { run, mine };
+          // This list is late: for a while it calls a run unfinished that is over. The jobs are not.
+          const now = mine || !newest.conclusion ? await progressOf(run) : undefined;
+          if (now && (mine || !isOver(now))) return { ...now, run, mine };
+          const passed = newest.conclusion === 'success' || now?.stage === 'sent';
           const age = Date.now() - Date.parse(newest.created_at);
-          if (clicks && newest.conclusion === 'success' && age < SHARED && (await hasLanded(run)))
+          if (clicks && passed && age < SHARED && (await hasLanded(run)))
             show({ stage: 'shared', run });
         }
         if (!clicks) return;
@@ -104,22 +115,18 @@ export function useLiveRun(workflow: string, landed: (run: string) => Promise<bo
 
     async function follow() {
       if (clicks) show({ stage: 'waiting' });
-      const found = await find();
-      if (!found) return;
-
-      let now: Live = found;
-      for (;;) {
-        const answer = await ask<{ jobs: Job[] }>(`/runs/${found.run}/jobs`);
-        if (answer) now = { ...found, ...stageOf(answer.jobs) };
-        if (now.stage === 'sent' || now.stage === 'failed') break;
+      let now: (Live & { run: string }) | undefined = await find();
+      if (!now) return;
+      while (!isOver(now)) {
         show(now);
         await sleep(EVERY, signal);
+        now = { ...now, ...(await progressOf(now.run)) };
       }
 
       // Our server reads testnet a few seconds later. A job can also fail after its upgrade.
       if (now.stage === 'sent') show(now);
       for (let tries = 0; tries < 6; tries += 1) {
-        if (await hasLanded(found.run)) return show({ ...found, stage: 'done' });
+        if (await hasLanded(now.run)) return show({ ...now, stage: 'done' });
         if (now.stage === 'failed') return show(now);
         await sleep(5000, signal);
       }
