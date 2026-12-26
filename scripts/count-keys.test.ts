@@ -8,6 +8,11 @@ const value = (expression: string) => `\${{ ${expression} }}`;
 const secret = (name: string) => value(`secrets.${name}`);
 const isThere = (name: string) => value(`secrets.${name} != ''`);
 
+/** A job that is a workflow of its own, and what it gives to that. */
+const call = (uses: string, ...lines: string[]) =>
+  ['jobs:', '  a:', `    uses: ${uses}`, ...lines].join('\n');
+const PUBLISH = 'acme/stellar-ci/.github/workflows/publish.yml@v1';
+
 /** What it found, with the line numbers that a person sees. */
 const found = (text: string) =>
   scan(text).found.map(({ secret, from, by }) => [
@@ -241,6 +246,112 @@ test('names a key that goes to a script, without a command', () => {
   expect(found(text)).toEqual([['STELLAR_SECRET_KEY', [5], []]]);
 });
 
+// The command is in another repository, so the file does not show it
+describe('names a key that goes to a reusable workflow or an action', () => {
+  const BY_NETWORK = "secrets[format('{0}_SECRET_KEY', inputs.network)]";
+  test.each([
+    [
+      'for Stellar, by the name of the secret',
+      call(PUBLISH, '    secrets:', `      key: ${secret('CI_SECRET_KEY')}`),
+      ['CI_SECRET_KEY', [5], []],
+    ],
+    [
+      'for Stellar, by the part of the name that the file shows',
+      call(PUBLISH, '    secrets:', `      key: ${value(BY_NETWORK)}`),
+      [BY_NETWORK, [5], []],
+    ],
+    [
+      'for Stellar, by the input that says which secret',
+      call(PUBLISH, '    secrets:', `      key: ${value('secrets[inputs.signing_key]')}`),
+      ['secrets[inputs.signing_key]', [5], []],
+    ],
+    [
+      'for Stellar, by the name of the input',
+      call(PUBLISH, '    secrets:', `      signing_key: ${secret('CI')}`),
+      ['CI', [5], []],
+    ],
+    [
+      'for Stellar, in one line with a token',
+      call(
+        PUBLISH,
+        `    secrets: { t: "${secret('GITHUB_TOKEN')}", signing-key: "${secret('CI')}" }`,
+      ),
+      ['CI', [4], []],
+    ],
+    [
+      'for Stellar, in a step',
+      job(
+        '      - name: Deploy',
+        '        uses: acme/soroban-deploy@v1',
+        '        with:',
+        `          secret-key: ${secret('CI')}`,
+      ),
+      ['CI', [7], []],
+    ],
+    [
+      'for anything, by an input with the name of Stellar',
+      job(
+        '      - uses: acme/deploy@v1',
+        '        with:',
+        `          stellar-secret-key: ${secret('CI')}`,
+      ),
+      ['CI', [6], []],
+    ],
+  ])('%s', (_, text, expected) => {
+    expect(found(text)).toEqual([expected]);
+  });
+
+  test.each([
+    ['a token', call(PUBLISH, '    secrets:', `      release_token: ${secret('RELEASE_TOKEN')}`)],
+    [
+      'the key of a GitHub App',
+      job(
+        '      - uses: acme/stellar-bot@v1',
+        '        with:',
+        `          private-key: ${secret('BOT_PRIVATE_KEY')}`,
+      ),
+    ],
+    [
+      'the key for an Android app',
+      job(
+        '      - run: stellar --version',
+        '      - uses: acme/sign@v1',
+        '        with:',
+        `          signing-key: ${secret('ANDROID_SIGNING_KEY')}`,
+      ),
+    ],
+    [
+      'a key for something with stellar inside another word',
+      call(
+        'acme/interstellar/.github/workflows/sign.yml@v1',
+        '    secrets:',
+        `      signing_key: ${secret('CI')}`,
+      ),
+    ],
+  ])('but not %s', (_, text) => {
+    expect(found(text)).toEqual([]);
+  });
+});
+
+test('names the line that gives secrets to a workflow in another repository', () => {
+  const gives = (uses: string, ...lines: string[]) => scan(call(uses, ...lines)).gives;
+  const RELEASE = 'acme/ci/.github/workflows/release.yml@v1';
+  expect(gives(RELEASE, '    secrets: inherit')).toBe(3);
+  expect(gives(RELEASE, '    secrets:', `      key: ${secret('CI')}`)).toBe(4);
+  expect(gives(RELEASE, '    secrets:', `      key: ${value('secrets[inputs.network]')}`)).toBe(4);
+  expect(gives(RELEASE, '    # secrets: inherit')).toBe(-1);
+  const others = [
+    `      a: ${secret('GITHUB_TOKEN')}`,
+    `      b: ${secret('CODECOV_TOKEN')}`,
+    `      c: ${value("secrets[format('{0}_RPC_URL', inputs.network)]")}`,
+  ];
+  expect(gives(RELEASE, '    secrets:', ...others), 'they say what they are').toBe(-1);
+  // The website reads this one too
+  expect(gives('./.github/workflows/release.yml', '    secrets: inherit')).toBe(-1);
+  const login = ['      - uses: acme/login@v1', '        with:', `          pass: ${secret('CI')}`];
+  expect(scan(job(...login)).gives, 'an action does one thing').toBe(-1);
+});
+
 test.each([
   ['a comment', `      # - run: stellar contract deploy --source ${secret('OLD_KEY')}`],
   [
@@ -335,6 +446,14 @@ test.each([
   ['a secret in each line', `      - run: stellar tx sign --sign-with-key ${secret('A')}\n`],
   ['a secret after the other', `--source ${secret('A')} `],
   ['a command after the other', 'echo $A | stellar keys add me ; '],
+  [
+    'an action after the other',
+    `\n      - uses: a/stellar@v1\n        with: { k: ${secret('A')} }`,
+  ],
+  [
+    'a workflow after the other',
+    `\n    uses: a/stellar/.github/workflows/b.yml@v1\n    secrets: { k: ${secret('A')} }`,
+  ],
 ])('reads a big file with %s in a moment', (_, part) => {
   const text = `      - run: stellar contract deploy ${part.repeat(300_000 / part.length)}`;
   const start = performance.now();

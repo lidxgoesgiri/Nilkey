@@ -51,12 +51,13 @@ export function aboutFile(file: Look): ReactNode {
     );
   }
   const signs = unclear(file);
-  if (signs)
+  if (signs?.command)
     return (
       <>
         Runs <Data>{signs.command}</Data> in line {signs.line + 1}. {NO_KEY}
       </>
     );
+  if (signs) return `Gives ${awayIn(signs.line)}`;
   if (nilkey >= 0) return 'Uses Nilkey. No stored key found.';
   if (makes) return 'Makes a new key in each run.';
   return stellar ? 'Uses the Stellar CLI. No stored key found.' : 'No Stellar key found.';
@@ -66,6 +67,9 @@ const RISK =
   'This is not a leak. But every action in that job can reach the key, and the key signs any call.';
 const UNSEEN = 'A key on a laptop, on a server or in another repository does not show here.';
 const NO_KEY = 'The file shows no stored key for it.';
+const awayIn = (line: number) =>
+  `secrets to a reusable workflow in line ${line + 1}. This page does not look inside that one.`;
+const THERE = 'Look there to see what it signs.';
 
 /** The answer for a repository. `shown` is the file on the paper. */
 export function answerOf(files: Look[], shown: Look, isExample: boolean): Words & { sign: Sign } {
@@ -81,7 +85,7 @@ export function answerOf(files: Look[], shown: Look, isExample: boolean): Words 
             <Data>{by.command}</Data> in line {by.line + 1}.
           </>
         ) : (
-          'something that this page cannot read, such as a script.'
+          'something that this page does not read, such as a script or a reusable workflow.'
         )}
       </>
     );
@@ -104,7 +108,7 @@ export function answerOf(files: Look[], shown: Look, isExample: boolean): Words 
         {name} stores {keys > 1 ? `${keys} keys` : 'a key'}.
       </>
     );
-    return { sign: 'key', title, text: [goes, by ? RISK : 'Look there to see what it signs.'] };
+    return { sign: 'key', title, text: [goes, by ? RISK : THERE] };
   }
 
   const signs = unclear(shown);
@@ -112,13 +116,20 @@ export function answerOf(files: Look[], shown: Look, isExample: boolean): Words 
     return {
       sign: 'none',
       title: 'This page cannot tell.',
-      text: [
-        <>
-          <Data>{shown.name}</Data> runs <Data>{signs.command}</Data> in line {signs.line + 1}.{' '}
-          {NO_KEY}
-        </>,
-        'The key can come from a script, an input of the run, or the machine that runs the job.',
-      ],
+      text: signs.command
+        ? [
+            <>
+              <Data>{shown.name}</Data> runs <Data>{signs.command}</Data> in line {signs.line + 1}.{' '}
+              {NO_KEY}
+            </>,
+            'The key can come from a script, an input of the run, or the machine that runs the job.',
+          ]
+        : [
+            <>
+              <Data>{shown.name}</Data> gives {awayIn(signs.line)}
+            </>,
+            THERE,
+          ],
     };
 
   const these = files.length === 1 ? 'this workflow' : `these ${files.length} workflows`;

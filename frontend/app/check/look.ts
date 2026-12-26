@@ -19,17 +19,21 @@ export const look = (file: WorkflowFile): Look => ({
 /** The file shows which command gets the key. */
 export const isSure = ({ says }: Look) => says.found.some(({ by }) => by.length > 0);
 
-/** The command that signs, when the file does not show its key. */
-export const unclear = ({ says }: Look) =>
-  says.found.length || says.makes ? undefined : says.signs;
+/** The command that signs, when the file does not show its key. Or the line that gives secrets to another repository. */
+export const unclear = ({ says }: Look): { command?: string; line: number } | undefined => {
+  const { found, makes, signs, gives } = says;
+  if (found.length) return undefined;
+  return signs && !makes ? signs : gives < 0 ? undefined : { line: gives };
+};
 
 const rank = (file: Look) => {
   const { found, nilkey, stellar } = file.says;
   if (isSure(file)) return 0;
   if (found.length) return 1;
-  if (unclear(file)) return 2;
-  if (nilkey >= 0) return 3;
-  return stellar ? 4 : 5;
+  const signs = unclear(file);
+  if (signs) return signs.command ? 2 : 3;
+  if (nilkey >= 0) return 4;
+  return stellar ? 5 : 6;
 };
 /** Of two files with the same rank, the one that is about a release. */
 const topic = ({ name }: Look) => (/^deploy\./.test(name) ? 0 : /^release\./.test(name) ? 1 : 2);

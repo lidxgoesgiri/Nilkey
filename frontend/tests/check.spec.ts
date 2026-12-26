@@ -75,6 +75,11 @@ const OWN = steps(
   '      - run: stellar contract deploy --source me',
 );
 const LOGIN = steps('      - run: ./login.sh', '      - run: stellar contract deploy --source me');
+/** A job that is a reusable workflow, and what it gives to that. */
+const call = (...secrets: string[]) =>
+  ['jobs:', '  a:', '    uses: acme/stellar-ci/.github/workflows/release.yml@v1', ...secrets].join(
+    '\n',
+  );
 /** A name that depends on the run. It has no place to break. */
 const ANY = "secrets[format('{0}_SOROBAN_DEPLOYER_SECRET_KEY', github.event.inputs.network)]";
 
@@ -346,8 +351,36 @@ const RESULTS: [what: string, Repo['files'], title: string, text: string, list: 
     'a key for a script',
     { 'keeper.yml': SCRIPT },
     'keeper.yml takes a secret that looks like a key.',
-    'keeper.yml gives STELLAR_KEEPER_SECRET to something that this page cannot read, such as a script.',
+    'keeper.yml gives STELLAR_KEEPER_SECRET to something that this page does not read, such as a script or a reusable workflow.',
     ['keeper.yml Takes STELLAR_KEEPER_SECRET, in line 5. The file does not show what uses it.'],
+  ],
+  [
+    'a key for a reusable workflow',
+    {
+      'ci.yml': PLAIN,
+      'release.yml': call('    secrets:', `      signing_key: ${secret('CI_SECRET_KEY')}`),
+    },
+    'release.yml takes a secret that looks like a key.',
+    'release.yml gives CI_SECRET_KEY to something that this page does not read, such as a script or a reusable workflow.',
+    [
+      'release.yml Takes CI_SECRET_KEY, in line 5. The file does not show what uses it.',
+      'ci.yml No Stellar key found.',
+    ],
+  ],
+  [
+    'every secret for a reusable workflow',
+    {
+      'build.yml': BUILD,
+      'ci.yml': call('    secrets: inherit'),
+      'release.yml': withNilkey('token'),
+    },
+    'This page cannot tell.',
+    'ci.yml gives secrets to a reusable workflow in line 4. This page does not look inside that one.',
+    [
+      'ci.yml Gives secrets to a reusable workflow in line 4. This page does not look inside that one.',
+      'release.yml Uses Nilkey. No stored key found.',
+      'build.yml Uses the Stellar CLI. No stored key found.',
+    ],
   ],
   [
     'a key from somewhere else',
@@ -393,12 +426,13 @@ const EVERY = Object.fromEntries(
   RESULTS.map(([, files], i) => [`octo/r${i}`, { files }] satisfies [string, Repo]),
 );
 const nameOf = (state: string) => `octo/r${RESULTS.findIndex(([what]) => what === state)}`;
-const [MANY, ELSEWHERE, OURS, MADE] = [
+const [MANY, ELSEWHERE, GIVEN, OURS, MADE] = [
   'keys in more than one file',
   'a key from somewhere else',
+  'every secret for a reusable workflow',
   'our workflow',
   'a key for each run',
-].map(nameOf) as [string, string, string, string];
+].map(nameOf) as [string, string, string, string, string];
 
 test.describe('the answer', () => {
   for (const [i, [what, , wanted, text, list]] of RESULTS.entries())
@@ -429,7 +463,7 @@ test.describe('the answer', () => {
     await expect(title(page)).toBeFocused();
     await expect(title(page)).toHaveText('2 of 4 workflows store a key.');
     await expect(said(page)).toHaveText([
-      'a.yaml gives STELLAR_KEEPER_SECRET to something that this page cannot read, such as a script.',
+      'a.yaml gives STELLAR_KEEPER_SECRET to something that this page does not read, such as a script or a reusable workflow.',
       'Look there to see what it signs.',
     ]);
     await expect(rows.nth(2)).toContainText('Shown above');
@@ -471,6 +505,16 @@ test.describe('the answer', () => {
     await expect(said(page).last()).toHaveText(
       'The key can come from a script, an input of the run, or the machine that runs the job.',
     );
+    await expect(plan(page)).toHaveText('Plan your install');
+  });
+
+  test('marks the line that gives every secret away', async ({ page }) => {
+    await fakeRepos(page, EVERY);
+    await page.goto(`/check?repo=${GIVEN}`);
+    await expect(old(page).locator('.name')).toHaveText('ci.yml');
+    await expect(old(page).locator('li.is-good')).toHaveText(/secrets: inherit$/);
+    await expect(old(page).locator('li.is-key')).toHaveCount(0);
+    await expect(said(page).last()).toHaveText('Look there to see what it signs.');
     await expect(plan(page)).toHaveText('Plan your install');
   });
 
@@ -704,7 +748,7 @@ for (const [width, height] of [
     await without(page).click();
     expect(await faults(page), 'the new file').toEqual([]);
     /** The ones that look different from each other. */
-    const looks = [MANY, OURS, ELSEWHERE, 'octo/none', 'octo/broken', 'octo/slow'];
+    const looks = [MANY, OURS, ELSEWHERE, GIVEN, 'octo/none', 'octo/broken', 'octo/slow'];
     for (const repo of new Set(['octo/long', ...looks, ...Object.keys(EVERY)])) {
       await ask(page, repo);
       if (repo !== 'octo/slow') await expect(page.locator('[aria-busy]')).toHaveCount(0);

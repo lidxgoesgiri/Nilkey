@@ -30,6 +30,8 @@ export type Scan = {
   makes: boolean;
   /** The line that calls our workflow, or -1. */
   nilkey: number;
+  /** The line that gives secrets, maybe a key, to a workflow in another repository, or -1. */
+  gives: number;
   /** The first command that takes a key, wherever that comes from. */
   signs: { command: string; line: number } | undefined;
   /** The keys that reach a command come first. */
@@ -65,7 +67,21 @@ const NAMED =
   /(?:STELLAR|SOROBAN|DEPLOY|ADMIN|TESTNET|MAINNET|FUTURENET)\w*(?:SECRET|SEED|PRIVATE|KEY|MNEMONIC)|(?:SECRET|SEED|PRIVATE|MNEMONIC)\w*(?:STELLAR|SOROBAN|DEPLOY|ADMIN)/i;
 const OTHER =
   /^(?:EVM|ETH|ETHEREUM|SOLANA)_|SSH|GPG|JWT|PUBLIC|PUBKEY|ADDRESS|CONTRACT|PASSPHRASE|URL|RPC|TOKEN|WEBHOOK|NETWORK|API_?KEY|_ID$/i;
-const isNamed = (name = '') => NAMED.test(name) && !OTHER.test(name);
+/** In `secrets[…]` only what is in quotes says that. The network, for example, chooses between two keys. */
+const isOther = (name = '') =>
+  OTHER.test(
+    name.startsWith('secrets[')
+      ? Array.from(name.matchAll(/'([^']*)'/g), ([, text]) => text).join(' ')
+      : name,
+  );
+/** This is enough when `uses` says that the key goes to something for Stellar. */
+const KEY = /(?:SECRET|SIGN(?:ING|ER)?)_?KEY|SEED|MNEMONIC/i;
+const isNamed = (name = '', uses = '') =>
+  (NAMED.test(name) || (KEY.test(name) && /\b(?:stellar|soroban)/i.test(uses))) && !isOther(name);
+
+/** An action or a reusable workflow in another repository. The file does not show what it does with a key. */
+const ELSEWHERE = /^\s*(?:-\s+)?uses:\s*["']?(?!\.)([^\s"'#]+)/;
+const isWorkflow = (uses = '') => uses.includes('/.github/workflows/');
 
 /** What an empty line or a comment has instead of a column. */
 const NONE = Number.POSITIVE_INFINITY;
@@ -77,7 +93,13 @@ type Line = {
   /** The nearest line above that is further left. -1: there is none. */
   parent: number;
   /** See blockOf. */
-  block?: { from: number; to: number };
+  block?: Block;
+};
+type Block = {
+  from: number;
+  to: number;
+  /** The action or the reusable workflow that it runs, when that is in another repository. */
+  uses?: string | undefined;
 };
 
 function linesOf(text: string) {
@@ -127,27 +149,32 @@ const partOf = ({ parts }: Command, index: number) =>
   parts.findLast(({ start }) => start <= index) ?? { line: 0, start: 0 };
 
 /** The step, the job or the file that the key in line `at` belongs to: every line around it that is not further left. */
-function blockOf(lines: Line[], at: number) {
+function blockOf(lines: Line[], at: number): Block {
   const one = lines[at];
   if (!one) return { from: 0, to: lines.length };
+  if (one.block) return one.block;
   const isInside = (i: number) => (lines[i]?.left ?? -1) >= one.left;
   const starts = (i: number) => lines[i]?.isItem && lines[i]?.left === one.left;
   let from = at;
   let to = at;
-  if (!one.block) {
-    while (!starts(from) && isInside(from - 1)) from -= 1;
-    while (!starts(to + 1) && isInside(to + 1)) to += 1;
-    one.block = { from, to };
-  }
-  return one.block;
+  while (!starts(from) && isInside(from - 1)) from -= 1;
+  while (!starts(to + 1) && isInside(to + 1)) to += 1;
+  const keys = lines.slice(from, to + 1).filter(({ left }) => left === one.left);
+  const uses = keys.map(({ text }) => text.match(ELSEWHERE)?.[1]).find(Boolean);
+  const block = { from, to, uses };
+  for (const key of keys) key.block = block;
+  return block;
 }
+/** What gets the values in line `at`, when that is in another repository. */
+const callAt = (lines: Line[], at: number): string | undefined =>
+  lines[at] && (blockOf(lines, at).uses ?? callAt(lines, lines[at].parent));
 
-/** The variable that gets what comes after `before` in line `at`, and the lines that can read it. */
+/** The variable or the input that gets what comes after `before` in line `at`, and the lines that can read it. */
 function variableOf(lines: Line[], at: number, before: string) {
   const line = lines[at];
-  const name = before.match(/([A-Za-z_]\w*)["']?\s*:\s*["']?$/)?.[1];
+  const name = before.match(/([A-Za-z_][\w-]*)["']?\s*:\s*["']?$/)?.[1]?.replaceAll('-', '_');
   // `env: { A: … }`, or a line for each of them
-  const isEnv = /^\s*(?:-\s+)?env:\s*(&)?/;
+  const isEnv = /^\s*(?:-\s+)?(?:env|with|secrets):\s*(&)?/;
   const env = line && !isEnv.test(line.text) ? line.parent : at;
   const [is, anchor] = lines[env]?.text.match(isEnv) ?? [];
   // `env: &a` is for every step that says `env: *a`
@@ -228,6 +255,10 @@ export function scan(text: string): Scan {
         }
     }
 
+  let gives = lines.findIndex(
+    ({ text }, i) => /^\s*secrets:\s*["']?inherit\b/.test(text) && isWorkflow(callAt(lines, i)),
+  );
+
   const found = new Map<string, { names: Set<string>; from: Set<number>; by: Map<number, Use> }>();
   for (const command of commands) {
     if (/^\s*(?:-\s+)?if:/.test(command.text)) continue;
@@ -242,14 +273,18 @@ export function scan(text: string): Scan {
       const { line, start } = partOf(command, index);
       const before = command.text.slice(Math.max(start, index - 200), index);
       const { name, from = 0, to = 0 } = variableOf(lines, line, before) ?? {};
+      const call = callAt(lines, line);
       const read = (name && uses.get(name)) || [];
       const by = [
         ...(uses.get(command.at + index) ?? []),
         ...read.filter((use) => from <= use.line && use.line <= to),
       ];
       for (const secret of secrets) {
-        const isLikely = isNamed(secret) || (isNamed(name) && !OTHER.test(secret));
-        if (!by.length && !(isAboutStellar && isLikely)) continue;
+        const isLikely = isNamed(secret, call) || (isNamed(name, call) && !isOther(secret));
+        if (!by.length && !(isAboutStellar && isLikely)) {
+          if (gives < 0 && isWorkflow(call) && !isOther(secret) && !isOther(name)) gives = line;
+          continue;
+        }
         const one = found.get(secret) ?? { names: new Set(), from: new Set(), by: new Map() };
         found.set(secret, one);
         if (name) one.names.add(name);
@@ -265,6 +300,7 @@ export function scan(text: string): Scan {
     nilkey: lines.findIndex(
       ({ text, left }) => left < NONE && /uses:\s*['"]?lidxgoesgiri\/Nilkey\//i.test(text),
     ),
+    gives,
     signs,
     found: Array.from(found, ([secret, { names, from, by }]) => ({
       secret,

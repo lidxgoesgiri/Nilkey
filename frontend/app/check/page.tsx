@@ -23,8 +23,9 @@ export default function CheckPage() {
             <ul>
               <li>
                 <span>
-                  Scripts. A workflow can give a key to a script, and this page reads only the files
-                  in <Data>.github/workflows</Data> on the default branch.
+                  Scripts, actions and reusable workflows. A workflow can give a key to them, and
+                  this page reads only the files in <Data>.github/workflows</Data> on the default
+                  branch.
                 </span>
               </li>
               <li>
