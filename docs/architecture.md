@@ -14,7 +14,7 @@ Nilkey puts a release account between a workflow and your contract. The account 
 | Action | [`action`](../action) | Runs the SDK in the job that signs |
 | Shared workflow | [`release.yml`](../.github/workflows/release.yml) | Builds and releases a contract for any repository that calls it |
 | API | [`backend`](../backend) | Lists and checks releases, replays attacks, starts the demo workflow, plans an installation |
-| Website | [`frontend`](../frontend) | Runs the attacks, shows releases and plans an installation, all through the API |
+| Website | [`frontend`](../frontend) | Runs the attacks, shows releases and plans an installation through the API, and follows a run of the demo workflow on GitHub |
 | Scripts | [`scripts`](../scripts) | Deployment, demo, second build, approval of a person, end-to-end test, new signing keys |
 | Evidence | [`evidence`](../evidence/README.md) | What workflow runs did on testnet, and what the contracts refused |
 
@@ -73,7 +73,7 @@ The API is one Fastify server on Vercel with a Postgres database. It has no Stel
 - **Releases.** When somebody asks for the list, the server first reads the new events of the policy from an RPC node. It takes the transaction of each release, runs `inspectRelease()` and stores the result with the raw data. There is no worker and no queue. The node keeps events for seven days, and the database keeps them longer.
 - **Inspections.** Give the server the transaction of any release on testnet, and it checks that release again. The list above has only our own accounts. This request works for all of them, takes the transaction from Horizon and stores nothing.
 - **Attacks.** Each attack takes a recorded token of GitHub, changes it or uses it in the wrong place, and simulates the check on testnet. The answer shows the code of the contract.
-- **Live releases.** A visitor can start the demo workflow. One run goes at a time, and the next one can start five minutes after it ended. The database enforces both.
+- **Live releases.** With a GitHub token, the server starts the demo workflow for a visitor. One run goes at a time, and the next one can start five minutes after it ended. The database enforces both. Our server has no token. Its visitors open [an issue](https://github.com/lidxgoesgiri/Nilkey/issues/new?template=release.md), [`visitor-release.yml`](../.github/workflows/visitor-release.yml) starts the workflow, and the website follows the run through the public API of GitHub.
 - **Setup plans.** The server reads a public repository and a contract, and answers with the commands and the workflow to use.
 
 [`api/openapi.yaml`](../api/openapi.yaml) comes from the routes, and a test compares the two.
