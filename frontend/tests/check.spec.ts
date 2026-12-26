@@ -90,6 +90,7 @@ const said = (page: Page) => page.locator('.finding .text p');
 const told = (page: Page) => page.locator('main > .nk-wrap > [role=status]');
 const old = (page: Page) => page.locator('.card.is-old');
 const fresh = (page: Page) => page.locator('.card.is-new');
+/** The server sends the example, also when the address has a repository. So wait for the answer first. */
 const without = (page: Page) => page.getByRole('button', { name: 'Show the file without a key' });
 const plan = (page: Page) => page.locator('.finding').getByRole('link');
 /** How many pixels stick out: of a file from its paper, or of the words and the paper from their column. */
@@ -609,6 +610,7 @@ test.describe('the plan', () => {
   test('has what the page knows', async ({ page }) => {
     await fakeRepos(page, { 'octo/token': KEYED });
     await page.goto('/check?repo=octo/token');
+    await expect(title(page)).toHaveText(FOUND);
     await without(page).click();
     await expect(said(page).last()).toHaveText(
       'The plan already has your repository. You add the two addresses. When the new file works, remove the key from the old one and delete the secret.',
@@ -621,6 +623,7 @@ test.describe('the plan', () => {
   test('gives the new file a name that is free', async ({ page }) => {
     await fakeRepos(page, { 'octo/token': { files: { 'release.yml': deploy() } } });
     await page.goto('/check?repo=octo/token');
+    await expect(title(page)).toHaveText('release.yml stores a key.');
     await without(page).click();
     await expect(fresh(page).locator('.name')).toHaveText('nilkey-release.yml');
     await plan(page).click();
@@ -662,6 +665,7 @@ test.describe('the plan', () => {
       'octo/token': { files: { 'deploy.yml': deploy(), 'vault.yml': vault } },
     });
     await page.goto('/check?repo=octo/token');
+    await expect(title(page)).toHaveText('2 of 2 workflows store a key.');
     await without(page).click();
     await plan(page).click();
     await expect.poll(() => values(page)).toEqual(KNOWN);
