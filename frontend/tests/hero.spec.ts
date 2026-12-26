@@ -285,6 +285,43 @@ test('many quick presses leave one ticket and one empty place', async ({ page })
   expect(await empty(page)).toEqual(['replay']);
 });
 
+// The words are between the row and the big place, so every ticket on its way passes them
+for (const [width, height] of [
+  [390, 844],
+  [768, 1024],
+  [1440, 900],
+] as const)
+  test(`a ticket on its way goes behind the words, at ${width} × ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await fakeApi(page, all({ wait: 1000 }));
+    await page.goto('/');
+    await running(page, '.deck button');
+    const { ways, covered, colours } = await page.evaluate(() => {
+      const one = (selector: string) => document.querySelector(selector) as HTMLElement;
+      one('.deck [data-id="replay"] button').click();
+      const ways = [...one('.show').children].flatMap((ticket) => ticket.getAnimations());
+      const line = one('.hero .line');
+      const covered = new Set<string | null>();
+      for (let step = 0; step < 20; step += 1) {
+        for (const way of ways) {
+          way.pause();
+          way.currentTime = (step / 20) * Number(way.effect?.getComputedTiming().duration);
+        }
+        for (const word of line.children) {
+          const { x, y, width, height } = word.getBoundingClientRect();
+          for (const share of [0.02, 0.5, 0.98])
+            if (!line.contains(document.elementFromPoint(x + width * share, y + height / 2)))
+              covered.add(word.textContent);
+        }
+      }
+      const colours = [one('.hero'), line].map((el) => getComputedStyle(el).backgroundColor);
+      return { ways: ways.length, covered: [...covered], colours };
+    });
+    expect(ways, 'one ticket comes and one goes').toBe(2);
+    expect(covered).toEqual([]);
+    expect(colours[1], 'white words on white paper').toBe(colours[0]);
+  });
+
 test('the number counts with the holes, and ends at the check that stops', async ({ page }) => {
   await fakeApi(page, { [path('other-branch')]: { body: answer('other-branch') } });
   await page.goto('/');
