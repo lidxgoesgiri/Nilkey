@@ -14,23 +14,209 @@
     justify-content: space-between;
     gap: 4px 24px;
   }
-  .say > div,
-  .off {
+  .words {
     display: grid;
-    gap: 16px;
-    justify-items: start;
+    gap: 8px;
   }
-  /* It keeps its place while the page asks whether this server can start releases */
-  .off.is-asked {
-    visibility: hidden;
+  .say .nk-muted {
+    max-width: 46ch;
   }
   .none {
     padding: 24px;
     border: 2px solid rgb(255 255 255 / 0.35);
   }
+
+  /* The steps of a run. On a phone they come before the ticket, so nobody has to scroll to see them. */
+  .run {
+    display: grid;
+    grid-template-rows: 1fr;
+  }
+  .run > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .nk-track {
+    display: grid;
+    gap: 4px;
+    padding: 20px 24px;
+  }
+  .nk-track li {
+    --part: 0;
+    display: grid;
+    grid-template-columns: 8px 1fr auto;
+    gap: 0 12px;
+    align-items: center;
+    min-height: 40px;
+  }
+  .nk-track :is(.is-waiting, .is-running, .is-failed) {
+    --part: 0.6;
+  }
+  .nk-track .is-passed {
+    --part: 1;
+  }
+  .nk-track .b {
+    height: 100%;
+    background: var(--nk-line);
+  }
+  .nk-track .b i {
+    display: block;
+    height: 100%;
+    background: var(--nk-blue);
+    transform-origin: 0 0;
+    scale: 1 var(--part);
+  }
+  .nk-track .t {
+    font-weight: 600;
+  }
+  .nk-track .s {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--fg2);
+  }
+  .nk-track .is-passed .s {
+    color: var(--mark);
+  }
+  .nk-track .is-running .s {
+    color: var(--fg);
+  }
+  .nk-track .is-failed .b i {
+    background: var(--nk-refused);
+  }
+  .nk-track .is-failed .s {
+    color: var(--bad);
+    font-weight: 700;
+  }
+
+  /* From GitHub to Stellar. Without motion the light rests on its way. */
+  .nk-beam {
+    display: grid;
+    grid-template-columns: auto minmax(40px, 1fr) auto;
+    align-items: center;
+    width: 100%;
+    max-width: 420px;
+  }
+  .nk-beam .node {
+    display: grid;
+    gap: 2px;
+    padding: 12px 16px;
+    border: 1px solid #fff;
+  }
+  .nk-beam strong {
+    font-weight: 600;
+  }
+  .nk-beam .w {
+    position: relative;
+    container-type: size;
+    height: 8px;
+    overflow: hidden;
+  }
+  .nk-beam .w::before {
+    content: "";
+    position: absolute;
+    inset: 3px 0;
+    background: rgb(255 255 255 / 0.4);
+  }
+  .nk-beam .w i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 96px;
+    translate: calc(62cqw - 96px) 0;
+    background: linear-gradient(90deg, transparent, #fff) 0 50% / calc(100% - 4px) 2px no-repeat;
+  }
+  .nk-beam .w i::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  /* The release that just came */
+  .is-done ~ .last a.nk-rel:first-of-type {
+    background: var(--nk-blue-soft);
+  }
+
   @media (min-width: 640px) {
     .nk-say > .none {
       max-width: 690px;
     }
+    .nk-track {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .nk-track li {
+      grid-template-columns: 1fr;
+      gap: 2px;
+      align-content: start;
+      min-height: 0;
+    }
+    .nk-track .b {
+      height: 8px;
+      margin-bottom: 8px;
+    }
+    .nk-track .b i {
+      scale: var(--part) 1;
+    }
+  }
+  @media (min-width: 900px) {
+    .run {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* What changed comes in. The rest stays where it is. */
+    .is-live > * {
+      animation: nk-come 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    .is-live > :nth-child(2) {
+      animation-delay: 40ms;
+    }
+    .is-live > :nth-child(3) {
+      animation-delay: 80ms;
+    }
+    .run {
+      transition:
+        grid-template-rows 500ms cubic-bezier(0.22, 1, 0.36, 1),
+        margin-top 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @starting-style {
+      .run {
+        grid-template-rows: 0fr;
+        margin-top: -24px; /* the gap over it opens too */
+      }
+    }
+    .nk-track .b i {
+      transition: scale var(--nk-t-base) var(--nk-ease-out);
+    }
+    .nk-beam .w i {
+      animation: nk-beam 2900ms linear;
+    }
+    .is-done ~ .last a.nk-rel:first-of-type {
+      animation-duration: 600ms;
+    }
+  }
+}
+@keyframes nk-come {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+/* All the way once, then as far as the light rests: a motion that somebody cannot stop ends within five seconds */
+@keyframes nk-beam {
+  0%,
+  62.1% {
+    translate: -96px 0;
+  }
+  62% {
+    translate: 100cqw 0;
   }
 }

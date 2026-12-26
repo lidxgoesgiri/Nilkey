@@ -136,12 +136,13 @@ test('rotates keys with the workflow that the contracts trust', () => {
   expect(commits).toEqual([deployment.rotation.commit, deployment.rotation.commit]);
 });
 
-test('lets a visitor start a release with the issue that the README links to', () => {
+test('lets a visitor start a release with the issue that the README and the website link to', () => {
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   const [job] = workflows.find(({ name }) => name === 'visitor-release.yml')?.jobs ?? [];
   const [, title] = read('.github/ISSUE_TEMPLATE/release.md').match(/^title: (.+)$/m) ?? [];
   expect(job?.text).toContain(`if: github.event.issue.title == '${title}'`);
-  expect(read('README.md')).toContain('/issues/new?template=release.md)');
+  for (const page of ['README.md', 'frontend/app/demo/demo.tsx'])
+    expect(read(page)).toContain('/issues/new?template=release.md');
 
   // Everyone can create an issue, so this job has few rights and reads nothing else of it.
   expect(job?.text).toContain('permissions: { actions: write, issues: write }');

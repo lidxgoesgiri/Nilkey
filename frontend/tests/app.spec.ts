@@ -50,8 +50,9 @@ test.describe('demo contract', () => {
     await expect(page.locator('.say h2')).toHaveText('First version. No release yet.');
     await expect(approves(page)).toHaveText('Nothing yet');
     expect(await punched(page, TICKET)).toBe(0);
-    await expect(page.locator('.say')).toContainText('Live releases are off on this server.');
-    await expect(page.getByText('Start a release')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Start a release' })).toHaveCount(
+      REPO_PUBLIC ? 1 : 0,
+    );
     await expect(fact(page, 'Wasm hash')).toContainText('01f8a454…af33bb');
     await expect(fact(page, 'Commit')).toHaveText('Not available');
     await expect(fact(page, 'Read at ledger')).toHaveText('6388380');
@@ -147,11 +148,7 @@ test.describe('demo contract', () => {
     await page.goto('/demo');
     await expect(approves(page)).toHaveText(APPROVED);
     await expect.poll(() => punched(page, TICKET)).toBe(21);
-    expect(calls.map(({ key }) => key).sort()).toEqual([
-      'GET /demo-contract',
-      'GET /health',
-      'GET /releases',
-    ]);
+    expect(calls.map(({ key }) => key).sort()).toEqual(['GET /demo-contract', 'GET /releases']);
   });
 
   test('one part fails, and only that part is read again', async ({ page }) => {
@@ -172,7 +169,6 @@ test.describe('demo contract', () => {
     expect(calls.map(({ key }) => key).sort()).toEqual([
       'GET /demo-contract',
       'GET /demo-contract',
-      'GET /health',
       'GET /releases',
     ]);
   });
@@ -291,7 +287,7 @@ test.describe('releases', () => {
   test('after Try again the keyboard goes on in the same part of the page', async ({ page }) => {
     const failed = { ...problem('upstream-failed', 502), wait: 200 };
     for (const [path, part, next] of [
-      ['/demo', '.say', 'Run an attack'],
+      ['/demo', '.say', REPO_PUBLIC ? 'Start a release' : 'Run an attack'],
       ['/demo', '.last', 'See all releases'],
       ['/releases', 'main', 'See the recorded release'],
       ['/releases/12', 'main', 'Try again'],

@@ -14,7 +14,6 @@ export type ReleaseList = {
   next_cursor: string | null;
   sync: { last_ledger: number | null; stale: boolean };
 };
-export type Health = { live_releases_enabled: boolean };
 export type DemoContract = {
   contract_id: string;
   admin: string;

@@ -43,14 +43,18 @@ function Countdown({ until }: { until: number }) {
   return <span aria-live="off">{left === 1 ? '1 second' : `${left} seconds`}</span>;
 }
 
-/** The press takes this button away, so the focus goes to the part of the page around it. */
+/** For a press that takes its button away: the focus goes to the part of the page around it. */
+export function keepPlace(button: Element) {
+  const part = button.closest<HTMLElement>('section, main');
+  if (part) part.tabIndex = -1;
+  part?.focus({ preventScroll: true });
+}
+
 export const TryAgain = ({ again }: { again: () => void }) => (
   <Button
     className="nk-btn-s"
     onClick={({ currentTarget }) => {
-      const part = currentTarget.closest<HTMLElement>('section, main');
-      if (part) part.tabIndex = -1;
-      part?.focus({ preventScroll: true });
+      keepPlace(currentTarget);
       again();
     }}
   >

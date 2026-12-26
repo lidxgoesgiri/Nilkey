@@ -1,4 +1,4 @@
-/** Paths from Lucide, see THIRD_PARTY.md. `dot` and `small` are our own. */
+/** Paths from Lucide, see THIRD_PARTY.md. `dot`, `ring` and `small` are our own. */
 const PATHS = {
   check: <path d="M20 6 9 17l-5-5" />,
   x: (
@@ -49,6 +49,7 @@ const PATHS = {
     </>
   ),
   dot: <circle cx="12" cy="12" r="5" fill="currentColor" />,
+  ring: <circle cx="12" cy="12" r="5" />,
   small: <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none" />,
 };
 export type IconName = keyof typeof PATHS;

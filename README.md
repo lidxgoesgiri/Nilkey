@@ -18,7 +18,7 @@ A run from a fork, another branch or another workflow gets a token too, and the 
 
 GitHub signed this token for a job in another environment. [Send it to the contract yourself](https://nilkey.vercel.app/lab?attack=other-environment), or one of the eleven others.
 
-To see a release that it accepts, [open this issue on GitHub](https://github.com/lidxgoesgiri/Nilkey/issues/new?template=release.md). It starts a real upgrade of the demo contract, and [a workflow](.github/workflows/visitor-release.yml) answers with the transaction after about two minutes. You need a GitHub account, and no key.
+To see a release that it accepts, press "Start a release" on the [demo page](https://nilkey.vercel.app/demo). That opens [an issue](https://github.com/lidxgoesgiri/Nilkey/issues/new?template=release.md) that is filled in. Submit it, and [a workflow](.github/workflows/visitor-release.yml) starts a real upgrade of the demo contract. The page shows the run until it is in a ledger, about two minutes later, and the workflow answers in the issue with the transaction. You need a GitHub account, and no key.
 
 ## How to run
 
@@ -186,11 +186,11 @@ The same run can [publish the wasm in the Stellar Registry](docs/install.md#publ
 | Perch accounts | [One release](evidence/README.md#a-perch-account), through an account that we made for it |
 | Second build | [Four](evidence/README.md#a-second-build), all of nilkey-example. The wasm of the demo contract does not say how it was built, so `npm run rebuild` refuses it. |
 | Stellar Registry | Workflow runs published five versions of [nilkey-example](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example) and one of [nilkey-example-perch](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example-perch) in the registry on testnet where everybody can publish |
-| Workflows | All of them have run on GitHub. Two also run on a schedule: [`key-watch.yml`](https://github.com/lidxgoesgiri/Nilkey/actions/workflows/key-watch.yml?query=event%3Aschedule) and [`demo-release.yml`](https://github.com/lidxgoesgiri/Nilkey/actions/workflows/demo-release.yml?query=event%3Aschedule). |
+| Workflows | All but one have run on GitHub. [`visitor-release.yml`](.github/workflows/visitor-release.yml) has not yet, because it waits for the first issue. Two also run on a schedule: [`key-watch.yml`](https://github.com/lidxgoesgiri/Nilkey/actions/workflows/key-watch.yml?query=event%3Aschedule) and [`demo-release.yml`](https://github.com/lidxgoesgiri/Nilkey/actions/workflows/demo-release.yml?query=event%3Aschedule). |
 | New signing keys | A token of GitHub [changed the keys](evidence/README.md#new-signing-keys) of a verifier that exists for this test. The verifier of the demo still has its first keys, because GitHub has not changed them since. |
 | Installation | [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#how-it-was-installed) followed the plan of our API. Its workflow is the [one above](#use-it-for-your-contract) with two lines for the Registry, and [this run](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51867491274) released a new version with it. |
-| API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/releases). It has no GitHub token yet, so live releases answer 503 there. |
-| Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks, the releases and the plans come from the API. The home page sends the 12 attacks by itself once in a visit, or when you press the button if your system asks for less motion. Its release is one that we recorded, and says so. |
+| API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/releases). It has no GitHub token, so a request for a live release gets a 503 there. The [issue](https://github.com/lidxgoesgiri/Nilkey/issues/new?template=release.md) needs none. |
+| Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks, the releases and the plans come from the API. The demo page asks GitHub how far a run is, without a token. The home page sends the 12 attacks by itself once in a visit, or when you press the button if your system asks for less motion. Its release is one that we recorded, and says so. |
 
 Only the tests use made-up data.
 

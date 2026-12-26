@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from 'react';
 import { type Answer, ask } from './api';
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -75,5 +75,12 @@ export function useRead<T>(path: string | null) {
     };
   }, [path, turn]);
   useRetry(answer.problem, again);
-  return { ...answer, again };
+  /** Reads it again, and keeps the old answer until there is a new one. */
+  const refresh = useCallback(async () => {
+    if (!path) return;
+    const now = await ask<T>(path);
+    if (now.data) set(now);
+    return now.data;
+  }, [path]);
+  return { ...answer, again, refresh };
 }
