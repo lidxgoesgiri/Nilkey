@@ -18,7 +18,7 @@ A run from a fork, another branch or another workflow gets a token too, and the 
 
 GitHub signed this token for a job in another environment. [Send it to the contract yourself](https://nilkey.vercel.app/lab?attack=other-environment), or one of the eleven others.
 
-To see a release that it accepts, [open this issue on GitHub](https://github.com/lidxgoesgiri/Nilkey/issues/new?template=release.md). It starts a real upgrade of the demo contract, and [a workflow](.github/workflows/visitor-release.yml) answers with the transaction after about two minutes. The [demo page](https://nilkey.vercel.app/demo) shows the run until it is in a ledger. You need a GitHub account, and no key.
+To see a release that it accepts, press "Start a release" on the [demo page](https://nilkey.vercel.app/demo). That opens [an issue](https://github.com/lidxgoesgiri/Nilkey/issues/new?template=release.md) that is filled in. Submit it, and [a workflow](.github/workflows/visitor-release.yml) starts a real upgrade of the demo contract. The page shows the run until it is in a ledger, about two minutes later, and the workflow answers in the issue with the transaction. You need a GitHub account, and no key.
 
 ## How to run
 
