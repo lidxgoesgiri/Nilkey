@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Page } from '@/components/page';
-import { Data } from '@/components/parts';
+import { Data, TextLink } from '@/components/parts';
 import { Wake } from '@/components/wake';
 import { Install } from './install';
 
@@ -37,6 +37,7 @@ export default function InstallPage() {
               No repository outside this project has followed a plan yet. Your contract stays as it
               is until step 3.
             </p>
+            <TextLink href="/check">Does your repository store a key?</TextLink>
           </section>
         </Install>
       </div>

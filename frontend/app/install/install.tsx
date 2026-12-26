@@ -2,8 +2,7 @@
 
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Icon } from '@/components/icon';
-import { Chip, LabelButton } from '@/components/parts';
+import { Chip, LabelButton, Why } from '@/components/parts';
 import { Trouble, textOf } from '@/components/trouble';
 import { ask, type Problem, type SetupPlan } from '@/lib/api';
 import { short } from '@/lib/format';
@@ -13,7 +12,10 @@ import {
   type Field,
   type FieldId,
   isWanted,
+  keep,
+  kept,
   requestOf,
+  START,
   type Values,
   wrong,
 } from './fields';
@@ -25,35 +27,6 @@ type Phase =
   | { is: 'busy' }
   /** `request` is what this plan answers. Another form makes it old. */
   | { is: 'done'; plan: SetupPlan; request: string };
-
-const START: Values = {
-  repository: '',
-  kind: 'branch',
-  branch: 'main',
-  workflow_file: 'release.yml',
-  environment: 'production',
-  cargo_package: '',
-  target: '',
-  owner: '',
-  deployer: '',
-};
-
-// The form stays after a reload. Where storage is not allowed, it only does not.
-const KEY = 'nilkey-plan';
-const kept = () => {
-  try {
-    return sessionStorage.getItem(KEY);
-  } catch {
-    return null;
-  }
-};
-const keep = (values: Values) => {
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(values));
-  } catch {
-    // nothing kept
-  }
-};
 
 /** What the API refuses, at the field where somebody can change it. */
 function whysOf({ kind, detail, errors = [] }: Problem): Whys {
@@ -119,18 +92,16 @@ export function Install({ children }: { children: ReactNode }) {
 
   // What the form had before a reload, and what somebody typed before the script ran
   useLayoutEffect(() => {
-    const saved = kept();
     const early = [...(form.current?.querySelectorAll('input') ?? [])].filter((input) =>
       input.type === 'radio'
         ? input.checked && !input.defaultChecked
         : input.value !== input.defaultValue,
     );
-    if (saved || early.length)
-      type({
-        ...START,
-        ...(saved && JSON.parse(saved)),
-        ...Object.fromEntries(early.map(({ name, value }) => [name, value])),
-      });
+    type({
+      ...START,
+      ...kept(),
+      ...Object.fromEntries(early.map(({ name, value }) => [name, value])),
+    });
   }, []);
 
   // The styles need the height of this column to keep it in view while the form scrolls.
@@ -224,15 +195,7 @@ export function Install({ children }: { children: ReactNode }) {
           onBlur={() => leave(field)}
         />
         <div className="live" aria-live={quiet ? 'off' : 'polite'}>
-          {why && (
-            <p className="why" id={`${id}-w`}>
-              <Icon name="circle-alert" size={18} />
-              <span>
-                <span className="nk-sr">Error: </span>
-                {why}
-              </span>
-            </p>
-          )}
+          {why && <Why id={`${id}-w`}>{why}</Why>}
         </div>
       </>
     );

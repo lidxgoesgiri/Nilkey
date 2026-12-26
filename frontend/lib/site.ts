@@ -20,5 +20,6 @@ export const PAGES = [
   ['Demo contract', '/demo'],
   ['Lab', '/lab'],
   ['Releases', '/releases'],
+  ['Check', '/check'],
   ['Install', '/install'],
 ] as const;

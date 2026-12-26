@@ -492,6 +492,9 @@
   .problem small {
     text-wrap: pretty;
   }
+  .problem .nk-ask {
+    margin-top: 24px;
+  }
   /* Eight rows of 11 keys, two rows side by side from 900 px */
   .keys {
     display: grid;

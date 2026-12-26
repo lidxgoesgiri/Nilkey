@@ -109,9 +109,11 @@ export const Named = ({ of: [words, value] }: { of: Side }) =>
     </>
   );
 
-/** A long value may break after a sign, not inside a word. */
-export const Soft = ({ children }: { children: string }) =>
-  children.split(/(?<=[/:.@])(?=.)/).map((part, i) => (
+const SIGNS = /(?<=[/:.@])(?=.)/;
+
+/** A long value may break after a sign, not inside a word. `at` finds other places. */
+export const Soft = ({ children, at = SIGNS }: { children: string; at?: RegExp }) =>
+  children.split(at).map((part, i) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text
     <Fragment key={i}>
       {part}
@@ -156,6 +158,17 @@ export const FactTable = ({ rows, side }: { rows: [string, ReactNode][]; side?: 
       </div>
     ))}
   </dl>
+);
+
+/** What is wrong with a field, below it. The input names it in aria-describedby. */
+export const Why = ({ id, children }: { id: string; children: string }) => (
+  <p className="why" id={id}>
+    <Icon name="circle-alert" size={18} />
+    <span>
+      <span className="nk-sr">Error: </span>
+      {children}
+    </span>
+  </p>
 );
 
 type NoticeProps = {

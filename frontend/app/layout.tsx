@@ -16,6 +16,7 @@ import './lab/lab.css';
 import './demo/demo.css';
 import './releases/[id]/release.css';
 import './install/install.css';
+import './check/check.css';
 
 const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo' });
 // Loaded ahead too: the first ticket shows its values half a second after the title.
