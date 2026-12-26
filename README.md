@@ -8,7 +8,7 @@ Testnet only. Not audited.
 
 ## Why
 
-A team that releases Stellar contracts from GitHub Actions stores a secret key in GitHub. Whoever gets that key can replace the contract. On 22 December 2026, at least 88 public repositories did this.[^count]
+A team that releases Stellar contracts from GitHub Actions stores a secret key in GitHub. Whoever gets that key can replace the contract. On 22 December 2026, at least 88 public repositories did this.[^count] [See whether yours does](https://nilkey.vercel.app/check).
 
 With Nilkey, the admin of your contract is a release account: a contract that accepts GitHub's signature. GitHub signs a token for each workflow run that asks for one. The run asks for a token that names one exact call, and puts it into the transaction. The release account then checks GitHub's RSA signature, the repository, the workflow file, the branch, the environment and the call. All of this happens on Stellar. No server decides anything, ours included.
 
@@ -85,7 +85,7 @@ npm run build
 npm start
 ```
 
-Open http://localhost:3001. The first screen sends 12 attacks to the contract on testnet, as simulations without a transaction, and shows at which check each one stops. Read the same attacks check by check in the Lab, look at a release, or make a plan for your own contract. The website asks the API at nilkey-api.vercel.app, so nothing else has to run.
+Open http://localhost:3001. The first screen sends 12 attacks to the contract on testnet, as simulations without a transaction, and shows at which check each one stops. Read the same attacks check by check in the Lab, look at a release, see whether a repository stores a key, or make a plan for your own contract. The website asks the API at nilkey-api.vercel.app, so nothing else has to run.
 
 ### Environment variables
 
@@ -107,6 +107,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 | `npm run dev` | Starts the API |
 | `npm test` | Tests the SDK, the action, the API and the workflows |
 | `npm test` in `frontend/` | Builds the website and tests it in Chrome, which has to be installed |
+| `npm run count:keys` | Repeats the [count of repositories](#why) that store a key. Needs a GitHub token in `GITHUB_TOKEN`, because GitHub's code search wants an account. |
 | `npm run verify:deployment` | Compares testnet with [`contracts/deployments/testnet.json`](contracts/deployments/testnet.json) |
 | `cargo test` in `contracts/` | Tests the contracts. Run `stellar contract build` first. |
 
@@ -190,9 +191,9 @@ The same run can [publish the wasm in the Stellar Registry](docs/install.md#publ
 | New signing keys | A token of GitHub [changed the keys](evidence/README.md#new-signing-keys) of a verifier that exists for this test. The verifier of the demo still has its first keys, because GitHub has not changed them since. |
 | Installation | [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example#how-it-was-installed) followed the plan of our API. Its workflow is the [one above](#use-it-for-your-contract) with two lines for the Registry, and [this run](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51867491274) released a new version with it. |
 | API | Runs at [nilkey-api.vercel.app](https://nilkey-api.vercel.app/api/v1/releases). It has no GitHub token, so a request for a live release gets a 503 there. The [issue](https://github.com/lidxgoesgiri/Nilkey/issues/new?template=release.md) needs none. |
-| Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks, the releases and the plans come from the API. The demo page asks GitHub how far a run is, without a token. The home page sends the 12 attacks by itself once in a visit, or when you press the button if your system asks for less motion. Its release is one that we recorded, and says so. |
+| Website | Runs at [nilkey.vercel.app](https://nilkey.vercel.app). The attacks, the releases and the plans come from the API. The demo page asks GitHub how far a run is, and the page [Check](https://nilkey.vercel.app/check) reads the workflows of a public repository there, both without a token. Its first file is an example that we wrote, and says so. The home page sends the 12 attacks by itself once in a visit, or when you press the button if your system asks for less motion. Its release is one that we recorded, and says so. |
 
-Only the tests use made-up data.
+Only the example on the page Check and the tests use made-up data.
 
 ## Costs
 
@@ -226,4 +227,4 @@ The design of the website is based on templates by [8B](https://8b.com) (MIT). [
 
 [MIT](LICENSE)
 
-[^count]: We searched GitHub's code for `"stellar contract deploy" path:.github/workflows` and similar commands, read all 210 files that we found, and counted the repositories whose workflow deploys with a key from its secrets. We checked 22 of the 88 by hand.
+[^count]: We searched GitHub's code for `"stellar contract deploy" path:.github/workflows` and similar commands, read all 210 files that we found, and counted the repositories with a workflow that deploys and takes a Stellar key from its secrets. We checked 22 of the 88 by hand. `npm run count:keys` repeats the search and the count. On 26 December it read 214 files and counted 90 repositories. In 81 of them the file shows the command that gets the key.

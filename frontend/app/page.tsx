@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
+import { AskRepo } from '@/components/ask-repo';
 import { CheckList } from '@/components/checks';
 import { Icon } from '@/components/icon';
 import { Page } from '@/components/page';
@@ -185,6 +186,7 @@ export default function Home() {
             GitHub code search, 22 December 2026. We read 210 files and checked 22 of the 88
             repositories by hand: the darker keys.
           </small>
+          <AskRepo label="Is yours one of them?" />
         </div>
       </section>
 

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { buildSetupPlan, SHARED_WORKFLOW } from '@nilkey/sdk';
 import { expect, test } from 'vitest';
 import deployment from '../contracts/deployments/testnet.json' with { type: 'json' };
+import { withNilkey } from '../frontend/app/check/files.ts';
 import { passphrase, REGISTRY } from './testnet.ts';
 
 const { contracts, owner } = deployment;
@@ -109,10 +110,12 @@ test('calls the shared workflow with inputs that it has', () => {
   expect(namesOf(call)).toEqual(expect.arrayContaining(namesOf(inputs, '.* required: true')));
 });
 
-test('shows the planned call in the README', () => {
+test('shows the planned call in the README and on the website', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const call = plannedCall.slice(plannedCall.indexOf('name:'));
-  expect(readme).toContain(call.replaceAll(/\bC[A-Z2-7]{55}\b/g, 'C...'));
+  const shown = call.replaceAll(/\bC[A-Z2-7]{55}\b/g, 'C...');
+  expect(readme).toContain(shown);
+  expect(withNilkey('token')).toBe(shown);
 });
 
 test('installs packages without their scripts where it builds what the jobs of e2e.yml run', () => {

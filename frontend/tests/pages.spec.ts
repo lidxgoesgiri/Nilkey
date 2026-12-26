@@ -14,7 +14,16 @@ import {
 } from './kit';
 
 const PAGES = [
-  ...['/', '/lab', '/demo', '/releases', '/releases/recorded', '/releases/12', '/install'],
+  ...[
+    '/',
+    '/lab',
+    '/demo',
+    '/releases',
+    '/releases/recorded',
+    '/releases/12',
+    '/check',
+    '/install',
+  ],
   '/nothing',
 ];
 const SIZES = { wide: [1440, 900], narrow: [1024, 768], phone: [375, 812] } as const;
@@ -70,6 +79,7 @@ for (const [path, press, there] of [
   ['/releases', '', 'a.nk-rel'],
   ['/releases/12', '', '.proofs'],
   ['/lab', '.desk .nk-btn:visible', '.verdict h2'],
+  ['/check', '.nk-ask button', '.why'],
   ['/install', 'form button', '.why'],
 ] as const)
   test(`${path} has no fault either once ${there} is there`, async ({ page }) => {
@@ -188,6 +198,7 @@ test('every page ends with what Nilkey is, its status, and the ways on', async (
       'Demo contract',
       'Lab',
       'Releases',
+      'Check',
       'Install',
     ]);
     await expect(foot, path).toContainText('based on templates by 8B (MIT)');

@@ -1,0 +1,491 @@
+:where(.check) {
+  .nk-title {
+    max-width: 14em;
+  }
+  .nk-title + .nk-lead {
+    max-width: 34em;
+    margin-top: 12px;
+  }
+  .intro {
+    display: grid;
+    gap: 28px 40px;
+  }
+  .answer {
+    margin-top: 32px;
+  }
+  .answer > .nk-notice {
+    max-width: 690px;
+  }
+  @media (min-width: 1000px) {
+    .intro {
+      grid-template-columns: minmax(0, 1fr) 500px;
+      align-items: end;
+    }
+  }
+
+  /* 1. The answer: words and what signs on the left, the file on the right */
+  .finding {
+    display: grid;
+    gap: 28px 40px;
+    margin-inline: -20px;
+    padding: 28px 20px;
+    overflow: clip; /* files leave through its right side */
+  }
+  .say {
+    position: relative;
+    display: grid;
+    gap: 20px;
+    align-content: start;
+    justify-items: start;
+  }
+  .say .text {
+    display: grid;
+    gap: 10px;
+    max-width: 44ch;
+    overflow-wrap: anywhere; /* the name of a file has no place to break */
+  }
+  .say p:not(.nk-heading) {
+    text-wrap: pretty;
+  }
+  .say h2:focus {
+    outline: 0;
+  }
+  .say .nk-data {
+    font-size: 0.875em;
+  }
+  .say .while {
+    position: absolute;
+    inset: 0 0 auto;
+    display: grid;
+    gap: 20px;
+    visibility: hidden;
+  }
+  .say .acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+  }
+  .say button.nk-link {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  @media (scripting: none) {
+    .say .acts {
+      display: none;
+    }
+  }
+  @media (min-width: 640px) {
+    .finding {
+      margin-inline: 0;
+      padding: 32px;
+    }
+  }
+  @media (min-width: 1000px) {
+    .finding {
+      grid-template-columns: minmax(0, 390fr) minmax(0, 706fr);
+    }
+    .finding .paper {
+      min-height: 402px;
+    }
+  }
+
+  /* It is as big as the small ticket. The key lies at its left side, and moves onto the holes. */
+  .signer {
+    position: relative;
+    container-type: inline-size;
+    width: min(240px, 62vw);
+    aspect-ratio: 5 / 2;
+  }
+  .signer .key {
+    position: absolute;
+    left: 11.24cqi;
+    top: 1.64cqi;
+    width: 77.52cqi;
+    height: auto;
+    overflow: visible;
+    translate: -11.24cqi 0;
+    fill: #fff;
+    stroke: #fff;
+    stroke-width: 0.16;
+    stroke-linejoin: round;
+  }
+  .signer.is-none .key {
+    fill: none;
+    stroke-dasharray: 0.34 0.24;
+  }
+  .signer.is-ticket .key {
+    visibility: hidden;
+  }
+
+  /* 2. The file, on the paper of the ticket */
+  .finding .paper {
+    position: relative;
+    display: grid;
+    align-self: start;
+    color: var(--nk-ink);
+    --cut: 34px;
+    --ring: var(--nk-blue);
+    isolation: isolate;
+  }
+  .finding .paper::before,
+  .card.is-other {
+    background: var(--nk-paper);
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  }
+  .finding .paper::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .card {
+    grid-area: 1 / 1;
+    min-width: 0;
+    padding-block: 12px 18px;
+  }
+  /* They never make the paper higher */
+  .card.is-other {
+    position: absolute;
+    inset: 0;
+  }
+  .card.is-other,
+  .card.is-new,
+  .is-after .card.is-old {
+    visibility: hidden;
+  }
+  .is-after .card.is-new {
+    visibility: visible;
+  }
+  .card .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 32px;
+    margin: 0 calc(var(--cut) + 8px) 10px 16px;
+  }
+  .card .name {
+    font: 500 0.875rem / 1.4 var(--nk-mono);
+    font-stretch: 75%;
+    overflow-wrap: anywhere;
+  }
+  .card .lines {
+    position: relative;
+  }
+  .card li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 14px;
+    padding-right: 16px;
+    font: 400 0.8125rem / 22px var(--nk-mono);
+    font-stretch: 75%;
+  }
+  .card .no {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--nk-line-strong);
+    user-select: none;
+  }
+  /* The next row of a long line starts a little further right */
+  .card code {
+    padding-left: calc(var(--in, 0) * 1ch + 2ch);
+    font: inherit;
+    text-indent: -2ch;
+    overflow-wrap: anywhere;
+  }
+  .card mark {
+    background: none;
+    color: inherit;
+  }
+  .card li:is(.is-key, .is-good)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--nk-blue-soft);
+    transform-origin: 0 50%;
+  }
+  .card li.is-key::before {
+    border-left: 4px solid var(--nk-refused);
+    background: var(--nk-refused-soft);
+  }
+  .card li.is-key :is(.no, mark) {
+    color: var(--nk-refused-text);
+  }
+  .card li.is-good :is(.no, mark) {
+    color: var(--nk-blue);
+  }
+  .card :is(.is-key, .is-good) mark {
+    font-weight: 600;
+  }
+  .card .is-key mark {
+    background: linear-gradient(var(--nk-refused), var(--nk-refused)) 0 52% / 0 2px no-repeat;
+  }
+  .card .nk-wait {
+    max-width: 100%;
+    vertical-align: 0;
+    background: var(--nk-line);
+  }
+  /* As high as the lines, with the light at its top: it moves by its own height */
+  .beam {
+    position: absolute;
+    inset: 0;
+    border-top: 2px solid var(--nk-blue);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .beam::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 100%;
+    height: 72px;
+    background: linear-gradient(transparent, rgb(20 51 214 / 0.16));
+  }
+
+  /* 3. All files */
+  .files h2 {
+    margin-bottom: 16px;
+  }
+  .files li {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 16px;
+    min-height: 64px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .files li:first-child {
+    border-top: 1px solid var(--rule);
+  }
+  .files li > svg {
+    justify-self: center;
+    color: var(--nk-line-strong);
+  }
+  .files .mini {
+    width: 40px;
+    overflow: visible;
+    fill: var(--nk-refused);
+  }
+  .files .mini.is-maybe {
+    fill: none;
+    stroke: var(--nk-refused);
+    stroke-width: 0.3;
+  }
+  .files .nk-small-ticket {
+    width: 44px;
+
+    & .paper {
+      fill: var(--nk-blue);
+    }
+    & .open {
+      stroke: #fff;
+    }
+  }
+  .files .about {
+    display: grid;
+    gap: 2px 24px;
+  }
+  .files .about p {
+    text-wrap: pretty;
+  }
+  .files .nk-link {
+    justify-self: start;
+    min-height: 28px;
+    font-family: var(--nk-mono);
+    font-size: 0.875rem;
+    font-stretch: 75%;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 900px) {
+    .files .about {
+      grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+      align-items: center;
+    }
+  }
+
+  .limits h2 {
+    margin-bottom: 16px;
+  }
+  .limits ul {
+    display: grid;
+    gap: 14px;
+    max-width: 34em;
+  }
+  .limits li {
+    display: grid;
+    grid-template-columns: 8px 1fr;
+    gap: 12px;
+  }
+  .limits li::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin-top: 0.55em;
+    border-radius: 50%;
+    background: var(--nk-blue);
+  }
+
+  /* 4. Motion. Without it every state is simply there. */
+  @media (prefers-reduced-motion: no-preference) {
+    .finding {
+      --pass: 1100ms;
+    }
+    /* The files that are not shown are dealt away, one after the other */
+    .card.is-other {
+      visibility: visible;
+      z-index: calc(10 - var(--i));
+      animation: nk-deal 320ms cubic-bezier(0.6, 0, 0.8, 0.4) calc(var(--i) * 170ms + 160ms)
+        forwards;
+    }
+    .say .while {
+      visibility: visible;
+      animation: nk-end 1ms linear var(--wait) forwards;
+    }
+    /* Then a light reads the file that is left. A line with a key lights up when the light is there. */
+    .is-first .beam {
+      animation: nk-read var(--pass) linear var(--wait) both;
+    }
+    .is-first .is-old li {
+      --when: calc(var(--wait) + var(--at) * var(--pass));
+      animation: nk-dim 200ms linear var(--when) both;
+    }
+    .is-first .is-old li::before {
+      animation: nk-lit 260ms var(--nk-ease-out) var(--when) both;
+    }
+    /* Three times, then it rests: a motion that somebody cannot stop ends within five seconds */
+    .is-reading .beam {
+      animation: nk-read 1500ms var(--nk-ease-loop) 3;
+    }
+    .is-reading .nk-wait {
+      animation: nk-fade 1ms 300ms backwards;
+    }
+    .is-coming > * {
+      animation: nk-come 320ms var(--nk-ease-out) calc(var(--wait) + var(--k, 0) * 50ms) both;
+    }
+    .is-coming > .text {
+      --k: 1;
+    }
+    .is-coming > .acts {
+      --k: 2;
+    }
+    :is(.is-after, .is-back) .signer {
+      animation: none;
+    }
+
+    /* The button: the key is struck out, the old lines go, the new file comes in */
+    .is-after .is-old {
+      animation: nk-stay 760ms;
+    }
+    .is-after .is-old mark {
+      animation: nk-strike 300ms var(--nk-ease-out) both;
+    }
+    .is-after .is-old li {
+      animation: nk-out 200ms ease-in calc(340ms + var(--n) * 14ms) both;
+    }
+    .is-after .is-old .top {
+      animation: nk-out 200ms ease-in 480ms both;
+    }
+    .is-after .is-new .top {
+      animation: nk-come 260ms var(--nk-ease-out) 700ms both;
+    }
+    .is-after .is-new li {
+      animation: nk-come 300ms var(--nk-ease-out) calc(720ms + var(--n) * 26ms) both;
+    }
+    .is-after .is-new li::before {
+      animation: nk-lit 320ms var(--nk-ease-out) calc(1180ms + var(--n) * 26ms) both;
+    }
+    .is-back .is-old {
+      animation: nk-fade 240ms var(--nk-ease-out);
+    }
+    /* Meanwhile the key turns into the holes of the ticket */
+    .is-after .nk-sheet {
+      animation: nk-lay 360ms var(--nk-ease-out) 340ms both;
+    }
+    .is-after .nk-hole::after {
+      animation: nk-punch-pop 260ms var(--nk-ease-out) calc(860ms + var(--i) * 34ms) both;
+    }
+    .is-after .signer .key {
+      visibility: visible;
+      animation:
+        nk-onto 420ms cubic-bezier(0.3, 0, 0.2, 1) 300ms both,
+        nk-gone 640ms linear 900ms both;
+    }
+  }
+}
+
+@keyframes nk-deal {
+  to {
+    translate: 108% 0;
+    rotate: 1.2deg;
+    visibility: hidden;
+  }
+}
+@keyframes nk-end {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes nk-stay {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+@keyframes nk-read {
+  from {
+    opacity: 0;
+    translate: 0 0;
+  }
+  6%,
+  92% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 0 100%;
+  }
+}
+@keyframes nk-dim {
+  from {
+    color: var(--nk-line-strong);
+  }
+}
+@keyframes nk-lit {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes nk-strike {
+  to {
+    background-size: 100% 2px;
+  }
+}
+@keyframes nk-out {
+  to {
+    opacity: 0;
+    translate: -14px 0;
+  }
+}
+@keyframes nk-lay {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+@keyframes nk-onto {
+  to {
+    translate: 0 0;
+    fill: var(--nk-blue);
+    stroke: var(--nk-blue);
+  }
+}
