@@ -41,7 +41,7 @@ You do not have to trust our API. It has no Stellar key, and you can check every
 
 ## Attacks
 
-Each test below is in the `test` files of [`contracts/`](../contracts). The names in the last column without a test are cases of [`testdata/vectors.json`](../testdata/vectors.json). Workflow runs on GitHub also tried [eleven attacks on testnet](../evidence/README.md#refusals).
+Each test below is in the `test` files of [`contracts/`](../contracts). The names in the last column without a test are cases of [`testdata/vectors.json`](../testdata/vectors.json). Workflow runs on GitHub also tried [twelve attacks on testnet](../evidence/README.md#refusals).
 
 | Attack | What stops it | Test or case |
 |---|---|---|
