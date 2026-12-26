@@ -166,10 +166,11 @@ export function Finding({ repository, files, shown, isNew }: FindingProps) {
   /** When the last of them is nearly gone. */
   const wait = dealt.length && dealt.length * 170 + 260;
 
-  // Without a key: the command that signs with one that nobody sees, or the line that calls our workflow
+  // Without a key: the command that signs with one that nobody sees, the line that gives secrets away,
+  // or the line that calls our workflow
   const signs = unclear(shown);
   const other: Marks = new Map();
-  if (signs) other.set(signs.line, signs.command.replaceAll(' ', '\\s+'));
+  if (signs) other.set(signs.line, signs.command?.replaceAll(' ', '\\s+') ?? '');
   else if (says.nilkey >= 0) other.set(says.nilkey, 'lidxgoesgiri/Nilkey/[^@\\s]*');
   const [by] = first?.by ?? [];
   const matter = first ? [first.from[0] ?? 0, ...(by ? [by.use, by.line] : [])] : [...other.keys()];

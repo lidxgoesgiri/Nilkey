@@ -174,8 +174,11 @@
     }
   } /* three lines above the holes at 320 px */
 
-  /* What the answer says */
+  /* What the answer says. The tickets on their way go behind it, like through a slot. */
   .line {
+    position: relative;
+    z-index: 1;
+    background: var(--nk-blue);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
