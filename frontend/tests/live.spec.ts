@@ -220,7 +220,7 @@ test('a run that fails says in which job, and the button is back', async ({ page
     'https://github.com/lidxgoesgiri/Nilkey/actions/runs/520011',
   );
   expect(await steps(page)).toEqual(['Passed', 'Failed', 'Queued', 'Queued']);
-  expect(await punched(page, TICKET), 'the release of before').toBe(21);
+  await expect.poll(() => punched(page, TICKET), 'the release of before').toBe(21);
 
   const asked = now.github.calls.length;
   await page.clock.fastForward(60_000);
