@@ -15,7 +15,7 @@ Skip this when your contract is on testnet already.
 
 ### From a workflow run
 
-The release account is the admin of the contract from the start, so no key ever controls it. Your contract needs `upgrade` and a constructor that takes one address, the admin. [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example/blob/main/src/lib.rs) is a small one with both. If you have no code yet, start with a copy of its `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` and `src`.
+The release account is the admin of the contract from the start, so no key is ever the admin. Your contract needs `upgrade` and a constructor that takes one address, the admin. [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example/blob/main/src/lib.rs) is a small one with both. If you have no code yet, start with a copy of its `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` and `src`.
 
 1. [Choose who approves a release](#1-choose-who-approves-a-release).
 2. Ask for a plan in a clone of Nilkey, after `npm ci`. This prints the steps and writes the workflow file:
@@ -32,6 +32,8 @@ The release account is the admin of the contract from the start, so no key ever 
 The run publishes your wasm in the [Stellar Registry](#publish-in-the-stellar-registry) and lets the Registry deploy it. The address of the contract follows from its name, so the rules of the release account can name the contract before there is one.
 
 A name belongs to whoever uses it first. With that line in the workflow, a run stops when it finds a contract at the address. If your own run did not deploy this contract, somebody else controls it. Then keep the line, ask for a plan with another `--name` and create its release account.
+
+We [took nilkey-example through this](../evidence/README.md#a-contract-that-a-run-deployed) on testnet.
 
 ### From your own computer
 

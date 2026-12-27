@@ -1,6 +1,6 @@
 /**
  * Plans a contract that does not exist yet. A run of your workflow deploys its first version, with a
- * release account as the admin, so no key ever controls the contract.
+ * release account as the admin, so no key is ever the admin.
  *
  *   npm run first-version -- --repository owner/name --package my-contract \
  *     --call upgrade-hash-only --owner G…
