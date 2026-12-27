@@ -1,4 +1,5 @@
-# Builds a contract, upgrades it on testnet and can publish its wasm in the Stellar Registry.
+# Builds a contract, upgrades it on testnet and can publish its wasm in the Stellar Registry. From
+# there it can also deploy a contract that does not exist yet.
 #
 # Other repositories call this workflow: docs/install.md. Its jobs run there, without a secret. The
 # release account of the contract trusts this file at one commit, so a change here has no effect on
@@ -22,6 +23,7 @@ on:
       registry-name: { type: string, description: The name to publish the wasm as. None by default. }
       registry-version: { type: string, description: "The version to publish, such as 1.2.0" }
       registry-rule-id: { type: number, default: 2, description: The rule that allows to publish }
+      first-version: { type: boolean, default: false, description: The contract does not exist yet }
       approval: { type: string, description: The approval of the person whom the rule names too }
 permissions: {}
 concurrency: { group: "nilkey-${{ inputs.contract }}", cancel-in-progress: false }
@@ -73,7 +75,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "wasm-${{ inputs.contract }}" }
       # Another job of the run could replace the artifact, but not this hash.
-      - uses: lidxgoesgiri/Nilkey/action@06c341e9db84a4a5ed1093ba2f4f7b3bb346013e
+      - if: ${{ !inputs.first-version }}
+        uses: lidxgoesgiri/Nilkey/action@06c341e9db84a4a5ed1093ba2f4f7b3bb346013e
         with:
           network: testnet
           account: ${{ inputs.account }}
@@ -96,6 +99,19 @@ jobs:
           call: registry-publish
           registry-name: ${{ inputs.registry-name }}
           registry-version: ${{ inputs.registry-version }}
+      # The Registry deploys what the step above has published. The name decides the address, so
+      # `contract` is right before there is one. Its admin is the account, and never was a key.
+      - if: inputs.first-version
+        uses: lidxgoesgiri/Nilkey/action@06c341e9db84a4a5ed1093ba2f4f7b3bb346013e
+        with:
+          network: testnet
+          account: ${{ inputs.account }}
+          rule-id: ${{ inputs.registry-rule-id }}
+          contract: CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S
+          wasm: contract.wasm
+          wasm-sha256: ${{ needs.build.outputs.sha256 }}
+          call: registry-deploy
+          registry-name: ${{ inputs.registry-name }}
       # The chain shows which run released this wasm. This shows that the same run built it.
       - if: ${{ !github.event.repository.private }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

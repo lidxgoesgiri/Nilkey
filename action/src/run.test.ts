@@ -1,9 +1,9 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hash, Networks, xdr } from '@stellar/stellar-sdk';
+import { Address, hash, Networks, xdr } from '@stellar/stellar-sdk';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { calls, invocationOf } from '../../sdk/src/call.ts';
+import { type ContractCall, calls, invocationOf } from '../../sdk/src/call.ts';
 import {
   against,
   allAnswers,
@@ -30,6 +30,7 @@ import {
   vector,
   workflow,
 } from '../../sdk/src/fake-release.ts';
+import { registryContract } from '../../sdk/src/setup.ts';
 import { run } from './run.ts';
 
 const wasm = Buffer.from(vector.wasm, 'hex');
@@ -342,12 +343,15 @@ describe('in the Stellar Registry', () => {
     'INPUT_REGISTRY-VERSION': '1.2.0',
   };
   const { account, target } = vector;
-  const call = calls.registryPublish(target, 'my-contract', account, wasmHash, '1.2.0');
-  const approval = new xdr.SorobanAuthorizationEntry({
-    ...authorization(),
-    rootInvocation: invocationOf(call),
-  });
-  const record = () => simulated(xdr.ScVal.scvVoid(), [approval]);
+  /** The answer of a node that wants an approval of this call. */
+  const wantsApprovalOf = (call: ContractCall) => () => {
+    const rootInvocation = invocationOf(call);
+    const approval = new xdr.SorobanAuthorizationEntry({ ...authorization(), rootInvocation });
+    return simulated(xdr.ScVal.scvVoid(), [approval]);
+  };
+  const record = wantsApprovalOf(
+    calls.registryPublish(target, 'my-contract', account, wasmHash, '1.2.0'),
+  );
   const version = (hash: Uint8Array) => simulated(xdr.ScVal.scvBytes(hash));
   const free = () => refused(xdr.ScError.sceContract(1));
   const evidence = () => JSON.parse(read('nilkey-publish-evidence.json'));
@@ -392,4 +396,109 @@ describe('in the Stellar Registry', () => {
     expect(evidence().error.message).toContain(`\`${name.toLowerCase()}\``);
     expect(others).toEqual([]);
   });
+
+  // Its codes mean something else than those of a contract that somebody upgrades.
+  test.each([
+    [3, 'Somebody else has this name'],
+    [5, 'a contract with this name'],
+    [8, 'higher'],
+    [11, 'this wasm already'],
+  ])('says what the Registry means by %i', async (code, reason) => {
+    const refusal = () => refused(xdr.ScError.sceContract(code));
+    expect(await start(publish, { published: free, record: refusal })).toBe(false);
+    expect(evidence().error).toMatchObject({ code: 'refused', contract_error: code });
+    expect(evidence().error.message).toContain(`error ${code}`);
+    expect(evidence().error.message).toContain(reason);
+
+    await start({}, { instance: () => instance(target, hash('old')), record: refusal });
+    expect(JSON.parse(read('nilkey-evidence.json')).error.message).not.toContain(reason);
+  });
+
+  describe('deploys a contract', () => {
+    const deploy = { INPUT_CALL: 'registry-deploy', 'INPUT_REGISTRY-NAME': 'my-contract' };
+    /** An earlier run may have published the wasm, so the Registry tells the version. */
+    const newest =
+      (wasm = wasmHash) =>
+      () =>
+        simulated(xdr.ScVal.scvVec([xdr.ScVal.scvString('0.1.7'), xdr.ScVal.scvBytes(wasm)]));
+    const record = wantsApprovalOf(calls.registryDeploy(target, 'my-contract', account, '0.1.7'));
+    const node = { newest: newest(), record };
+    const deployed = registryContract(Networks.TESTNET, target, 'my-contract');
+    const evidence = () => JSON.parse(read('nilkey-evidence.json'));
+    /** What the network has at the address before and after this run sends its call. */
+    const at = (before: () => unknown, after: () => unknown) => () =>
+      count('send') < 2 ? before() : after();
+    const ours = () => instance(deployed, wasmHash);
+
+    test('that runs the published wasm', async () => {
+      expect(await start(deploy, { ...node, instance: at(nothing, ours) })).toBe(true);
+
+      expect(evidence()).toMatchObject({
+        contract: target,
+        call: 'registry-deploy',
+        registry_name: 'my-contract',
+        registry_version: '0.1.7',
+        new_contract: deployed,
+        wasm_hash: wasmHex,
+        ledger: 1234,
+      });
+      expect(evidence()).not.toHaveProperty('error');
+      expect(read('output')).toContain('evidence-path=nilkey-evidence.json\n');
+      expect(read('summary')).toContain('### Deployed');
+      expect(read('summary')).toContain('`my-contract` 0.1.7');
+      expect(read('summary')).toContain(`/contract/${deployed}`);
+      expect(new Set(contractsRead())).toEqual(new Set([deployed]));
+    });
+
+    test('only from the wasm that this run has built', async () => {
+      const foreign = newest(hash('of somebody else'));
+      expect(await start(deploy, { ...node, newest: foreign, instance: nothing })).toBe(false);
+      expect(evidence().error).toMatchObject({ code: 'invalid_input' });
+      expect(evidence().error.message).toContain('newest version of my-contract');
+      expect(evidence().error.message).toContain('another name');
+      expect(others).toEqual([]);
+      expect(count('send')).toBe(0);
+    });
+
+    // Its admin can be somebody else, who took the name first.
+    test.each([
+      ['another wasm', () => instance(deployed, hash('of somebody else'))],
+      ['the same wasm', ours],
+    ])('not where one with %s is already', async (_, before) => {
+      expect(await start(deploy, { ...node, instance: before })).toBe(false);
+      expect(evidence().error).toMatchObject({ code: 'invalid_input' });
+      expect(evidence().error.message).toContain(deployed);
+      expect(evidence().error.message).toContain('delete `first-version: true`');
+      expect(evidence().error.message).toContain('another name');
+      expect(others).toEqual([]);
+      expect(count('send')).toBe(0);
+    });
+
+    test('only with its own transaction, because others can deploy the same wasm', async () => {
+      const find = () => (count('send') < 2 ? included('SUCCESS') : included('FAILED'));
+      expect(await start(deploy, { ...node, instance: at(nothing, ours), find })).toBe(false);
+      expect(evidence()).toMatchObject({
+        tx_hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+        error: { code: 'submit_failed', stage: 'submit' },
+      });
+    });
+
+    test('and fails when the Registry takes the call but the address stays empty', async () => {
+      expect(await start(deploy, { ...node, instance: nothing })).toBe(false);
+      expect(evidence()).toMatchObject({ ledger: 1234, error: { code: 'state_mismatch' } });
+    });
+
+    test('only by its name', async () => {
+      expect(await start({ ...deploy, 'INPUT_REGISTRY-NAME': '' })).toBe(false);
+      expect(evidence().error.message).toContain('`registry-name`');
+    });
+  });
 });
+
+/** The contracts whose code the action looked at, in this order. */
+const contractsRead = () =>
+  vi.mocked(fetch).mock.calls.flatMap(([, init]) => {
+    const [key] = init?.body ? (JSON.parse(`${init.body}`).params.keys ?? []) : [];
+    const entry = key && xdr.LedgerKey.fromXdr(key, 'base64');
+    return entry?.type === 'contractData' ? [`${Address.fromScAddress(entry.value.contract)}`] : [];
+  });

@@ -6,11 +6,16 @@ import { withNilkey } from '../frontend/app/check/files.ts';
 import { passphrase, REGISTRY } from './testnet.ts';
 
 const { contracts, owner } = deployment;
-/** What others get: a call of our workflow, or every step for those who build in their own way. */
-const [planned, plannedCall] = [
-  { workflowPath: 'octo/token/.github/workflows/release.yml', workflowCommit: null },
-  SHARED_WORKFLOW,
-].map((workflow) => {
+const newContract = { registry: REGISTRY, name: 'token' };
+/**
+ * What others get: a call of our workflow, the same for a contract that does not exist yet, or every
+ * step for those who build in their own way.
+ */
+const [planned, plannedCall, plannedFirst] = [
+  { workflow: { workflowPath: 'octo/token/.github/workflows/release.yml', workflowCommit: null } },
+  { workflow: SHARED_WORKFLOW },
+  { workflow: SHARED_WORKFLOW, more: { newContract } },
+].map(({ workflow, more }) => {
   const plan = buildSetupPlan({
     nilkey: {
       ...{ network: 'testnet', passphrase, accountWasm: contracts.demo_account.wasm_hash },
@@ -24,9 +29,10 @@ const [planned, plannedCall] = [
     ...{ workflowFile: 'release.yml', cargoPackage: 'token' },
     ...{ target: contracts.demo_app.id, owner, deployer: owner },
     ...{ upgradeStyle: 'hash_only', adminArgument: null },
+    ...more,
   });
   return plan.workflow.yaml;
-}) as [string, string];
+}) as [string, string, string];
 
 const folder = new URL('../.github/workflows/', import.meta.url);
 const files = readdirSync(folder).map((name) => {
@@ -35,6 +41,7 @@ const files = readdirSync(folder).map((name) => {
 const plans = [
   { name: 'a planned workflow', text: planned },
   { name: 'a planned call', text: plannedCall },
+  { name: 'a planned first version', text: plannedFirst },
 ];
 const workflows = [...files, ...plans].map((file) => {
   const { name, text } = file;
@@ -75,6 +82,7 @@ test('knows every job that can ask GitHub for a token', () => {
     'rotate-keys.yml attest',
     'a planned workflow release',
     'a planned call release',
+    'a planned first version release',
   ]);
 });
 
@@ -98,17 +106,54 @@ test('signs for other repositories only what it built itself, and from the commi
   const hashes = release
     ?.match(/\bwasm-sha256: .*/g)
     ?.map((line) => line.replace(/.*{ | }.*/g, ''));
-  expect(hashes).toEqual(['needs.build.outputs.sha256', 'needs.build.outputs.sha256']);
+  expect(hashes).toEqual(Array(3).fill('needs.build.outputs.sha256'));
 });
 
-test('calls the shared workflow with inputs that it has', () => {
+// Whoever takes the name first could put a contract of their own at the address. So a run never
+// decides by itself that this is the first version, or that a contract which it finds there is ours.
+test('deploys instead of an upgrade only when the caller asks for it', () => {
   const file = files.find(({ name }) => name === 'release.yml')?.text ?? '';
-  const [inputs = '', call = ''] = [file.split('permissions:')[0], plannedCall.split('with:')[1]];
-  const namesOf = (text: string, more = '') =>
-    [...text.matchAll(new RegExp(`^ {6}([\\w-]+):${more}`, 'gm'))].map(([, name]) => name);
-  expect(namesOf(inputs)).toEqual(expect.arrayContaining(namesOf(call)));
-  expect(namesOf(call)).toEqual(expect.arrayContaining(namesOf(inputs, '.* required: true')));
+  const steps = file.split(/^ {6}(?=- )/m).filter((step) => step.includes('Nilkey/action@'));
+  const lines = steps.map((step) =>
+    Object.fromEntries([...step.matchAll(/^[- ]+([\w-]+): (.+)$/gm)].map(([, ...line]) => line)),
+  );
+  const given = (name: string) => `\${{ inputs.${name} }}`;
+  const always = {
+    uses: expect.stringMatching(/^lidxgoesgiri\/Nilkey\/action@[0-9a-f]{40}$/),
+    network: 'testnet',
+    account: given('account'),
+    wasm: 'contract.wasm',
+    'wasm-sha256': `\${{ needs.build.outputs.sha256 }}`,
+  };
+  const inRegistry = {
+    ...{ ...always, contract: REGISTRY, 'rule-id': given('registry-rule-id') },
+    'registry-name': given('registry-name'),
+  };
+  expect(lines).toEqual([
+    {
+      ...{ ...always, if: `\${{ !inputs.first-version }}`, call: given('call') },
+      ...{ contract: given('contract'), 'rule-id': given('rule-id'), approval: given('approval') },
+    },
+    {
+      ...{ ...inRegistry, if: 'inputs.registry-name', call: 'registry-publish' },
+      'registry-version': given('registry-version'),
+    },
+    { ...inRegistry, if: 'inputs.first-version', call: 'registry-deploy' },
+  ]);
+  expect(file).toMatch(/^ {6}first-version: \{ type: boolean, default: false, /m);
 });
+
+test.each([plannedCall, plannedFirst])(
+  'calls the shared workflow with inputs that it has',
+  (plan) => {
+    const file = files.find(({ name }) => name === 'release.yml')?.text ?? '';
+    const [inputs = '', call = ''] = [file.split('permissions:')[0], plan.split('with:')[1]];
+    const namesOf = (text: string, more = '') =>
+      [...text.matchAll(new RegExp(`^ {6}([\\w-]+):${more}`, 'gm'))].map(([, name]) => name);
+    expect(namesOf(inputs)).toEqual(expect.arrayContaining(namesOf(call)));
+    expect(namesOf(call)).toEqual(expect.arrayContaining(namesOf(inputs, '.* required: true')));
+  },
+);
 
 test('shows the planned call in the README and on the website', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
@@ -129,7 +174,7 @@ test('gives others the same versions that our own release uses', () => {
   );
   const actions = [planned, shared].map((text) => text?.match(/\buses: .*/g) ?? []);
   expect(actions.map((all) => all.filter((action) => !own?.includes(action)))).toEqual([[], []]);
-  expect(actions.map((all) => all.length)).toEqual([7, 8]);
+  expect(actions.map((all) => all.length)).toEqual([7, 9]);
   expect(shared).toContain(`contract: ${REGISTRY}`);
 });
 

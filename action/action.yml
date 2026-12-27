@@ -1,7 +1,7 @@
 name: Nilkey release
 description: >-
-  Upgrade a Stellar contract from a workflow run, or publish its wasm in the Stellar Registry. The run
-  signs, so there is no deploy key.
+  Upgrade a Stellar contract from a workflow run, publish its wasm in the Stellar Registry, or deploy
+  a new contract from there. The run signs, so there is no deploy key.
 inputs:
   network:
     description: testnet or mainnet
@@ -13,7 +13,7 @@ inputs:
     description: The rule of the account that lets this workflow release
     required: true
   contract:
-    description: The contract to upgrade, or the Registry to publish in (C…)
+    description: The contract to upgrade, or the Registry for the two calls that go there (C…)
     required: true
   wasm:
     description: The path of the new wasm
@@ -24,10 +24,14 @@ inputs:
   call:
     description: >-
       `upgrade` when the contract has `upgrade(new_wasm_hash, operator)`, `upgrade-hash-only` when it
-      has `upgrade(new_wasm_hash)`, `registry-publish` to publish the wasm in the Stellar Registry
+      has `upgrade(new_wasm_hash)`, `registry-publish` to publish the wasm in the Stellar Registry,
+      `registry-deploy` to deploy a new contract with a wasm that is published there. Its constructor
+      gets the release account as its only argument, the admin.
     default: upgrade
   registry-name:
-    description: The name of the wasm in the Registry. Required to publish.
+    description: >-
+      The name of the wasm in the Registry. A new contract gets it too. Required to publish and to
+      deploy.
   registry-version:
     description: The new version, such as 1.2.0. Required to publish.
   approval:
