@@ -38,6 +38,22 @@ export async function publishedWasm(input: {
   }
 }
 
+/** The newest version that the Stellar Registry has under a name, with the hash of its wasm. */
+export async function newestVersion(input: {
+  rpc: rpc.Server;
+  passphrase: string;
+  registry: string;
+  name: string;
+}): Promise<{ version: string; wasmHash: Uint8Array }> {
+  const { registry, name, ...network } = input;
+  const args = [xdr.ScVal.scvString(name), xdr.ScVal.scvVoid()];
+  // One answer has both, so nobody can publish something else in between.
+  const call = { contract: registry, function: 'xcc_hash_and_version', args };
+  const { value } = await readContract({ ...network, call });
+  const [version, wasmHash] = value as [string, Uint8Array];
+  return { version, wasmHash };
+}
+
 export interface UploadInput {
   rpc: rpc.Server;
   passphrase: string;

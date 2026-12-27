@@ -33,12 +33,25 @@ test.each([
       { type: 'scvString', value: '1.2.0' },
     ],
   ],
+  [
+    'a deployment by the Stellar Registry, with the account as the admin',
+    calls.registryDeploy(app, 'my-contract', account, '1.2.0'),
+    'deploy',
+    [
+      { type: 'scvString', value: 'my-contract' },
+      { type: 'scvString', value: '1.2.0' },
+      { type: 'scvString', value: 'my-contract' },
+      { type: 'scvAddress', value: account },
+      { type: 'scvVec', value: [account] },
+      { type: 'scvVoid', value: null },
+    ],
+  ],
 ])('builds %s', (_, call, name, args) => {
   expect(call).toMatchObject({ contract: app, function: name });
   expect(call.args.map((arg) => ({ type: arg.type, value: scValToNative(arg) }))).toEqual(
     args.map(({ type, value }) => ({
       type,
-      value: typeof value === 'string' ? value : new Uint8Array(value),
+      value: value instanceof Uint8Array ? new Uint8Array(value) : value,
     })),
   );
 });

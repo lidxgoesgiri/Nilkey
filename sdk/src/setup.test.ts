@@ -1,6 +1,6 @@
-import { Networks } from '@stellar/stellar-sdk';
+import { hash, Networks, StrKey } from '@stellar/stellar-sdk';
 import { describe, expect, test } from 'vitest';
-import { buildSetupPlan, type SetupInput, SHARED_WORKFLOW } from './setup.ts';
+import { buildSetupPlan, registryContract, type SetupInput, SHARED_WORKFLOW } from './setup.ts';
 
 const TARGET = 'CDLLECEDOTZUMUEJ2QPJABF5CNLAVUAPWMROZPJCYSGS7GJIFTWVC2IB';
 const OWNER = 'GAGDUF27DCWELP6JCWG47JGVBXPTFQXRBXLBT2AABZSIUIS2RGE5IK4W';
@@ -158,3 +158,90 @@ describe('buildSetupPlan', () => {
     }
   });
 });
+
+const REGISTRY = 'CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S';
+
+test('knows where the Registry deploys a contract, from its name', () => {
+  // The Registry on testnet gave this answer for both names.
+  const address = 'CDIZAX7RW42D6CJJVEZJRJCMHPN6WCIQFIVVXSNDX45AS3NFPAYJ4WU6';
+  for (const name of ['nilkey-first-trial', 'Nilkey_First_Trial']) {
+    expect(registryContract(Networks.TESTNET, REGISTRY, name)).toBe(address);
+  }
+});
+
+describe('buildSetupPlan for a contract that does not exist yet', () => {
+  const target = registryContract(Networks.TESTNET, REGISTRY, 'my-token');
+  const plan = buildSetupPlan({
+    ...{ ...shared, target, upgradeStyle: 'hash_only', adminArgument: null },
+    newContract: { registry: REGISTRY, name: 'my-token' },
+  });
+
+  test('lets the workflow deploy one contract, with the release account as its admin', () => {
+    const [, json = ''] = plan.steps[0]?.command?.match(/--rules '(.+)'$/) ?? [];
+    const identity = Buffer.from(plan.identity).toString('hex');
+    const { name, account, init, nobody } = pinsOf(plan.account);
+    expect(JSON.parse(json)).toEqual([
+      { name: 'upgrade', target, identity, calls: [{ function: 'upgrade', pinned: {} }] },
+      {
+        name: 'publish',
+        target: REGISTRY,
+        identity,
+        calls: [
+          { function: 'publish_hash', pinned: { 0: name, 1: account } },
+          // The version stays free.
+          { function: 'deploy', pinned: { 0: name, 2: name, 3: account, 4: init, 5: nobody } },
+        ],
+      },
+    ]);
+  });
+
+  test('needs no key of an admin', () => {
+    const titles = plan.steps.map(({ title }) => title);
+    expect(titles).toEqual([
+      'Create the release account',
+      'Test the key of the owner',
+      'Commit the workflow and deploy the first version',
+      'Delete the line `first-version: true`',
+    ]);
+    expect(plan.steps[2]?.details).toContain(`The contract gets the address ${target}.`);
+    expect(JSON.stringify(plan.steps)).not.toContain('--source admin');
+  });
+
+  // With that line a run never upgrades, so it cannot give the code to a stranger's contract.
+  test('deploys until somebody deletes a line', () => {
+    const { workflowPath, workflowCommit } = SHARED_WORKFLOW;
+    const [, yaml] = plan.workflow.yaml.split('name: release\n');
+    expect(yaml).toBe(`\
+on: { workflow_dispatch: }
+permissions: {}
+jobs:
+  release:
+    # The release account trusts this workflow only at this commit.
+    uses: ${workflowPath}@${workflowCommit}
+    permissions: { contents: read, id-token: write, attestations: write }
+    with:
+      environment: "testnet-release"
+      account: ${plan.account}
+      contract: ${target}
+      call: upgrade-hash-only
+      package: "demo-app"
+      registry-name: "my-token"
+      registry-version: 0.1.\${{ github.run_number }}
+      # Delete the next line once a run has deployed the contract, and not before.
+      first-version: true
+`);
+  });
+});
+
+/** The hash of each fixed argument, from its bytes as the protocol of Stellar has them. */
+function pinsOf(id: string) {
+  const sha256 = (...hex: string[]) =>
+    Buffer.from(hash(Buffer.from(hex.join(''), 'hex'))).toString('hex');
+  const address = `0000001200000001${Buffer.from(StrKey.decodeContract(id)).toString('hex')}`;
+  return {
+    name: sha256('0000000e', '00000008', Buffer.from('my-token').toString('hex')),
+    account: sha256(address),
+    init: sha256('00000010', '00000001', '00000001', address),
+    nobody: sha256('00000001'),
+  };
+}

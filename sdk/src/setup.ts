@@ -1,4 +1,5 @@
 import { Address, hash, StrKey, xdr } from '@stellar/stellar-sdk';
+import { type ContractCall, calls } from './call.ts';
 import { encodeIdentity, type IdentitySource } from './identity.ts';
 
 /** Our workflow that builds and releases for other repositories, at the commit that a rule trusts. */
@@ -28,6 +29,12 @@ export interface SetupInput {
   cargoPackage: string;
   /** The contract that it upgrades. */
   target: string;
+  /**
+   * For a contract that does not exist yet: the Stellar Registry, and the name under which a run
+   * publishes the wasm and deploys the contract. `target` is then the `registryContract` of both.
+   * The constructor has to take one address, the admin. This needs `SHARED_WORKFLOW`.
+   */
+  newContract?: { registry: string; name: string };
   /** Whether `upgrade` takes the hash and an operator, or only the hash. */
   upgradeStyle: 'with_operator' | 'hash_only';
   /** The name of the argument of `set_admin`. `null` when the contract has no such function. */
@@ -56,17 +63,43 @@ const RULE_ID = 1;
  * the input as it is, so names must not have characters with a meaning in bash or YAML.
  */
 export function buildSetupPlan(input: SetupInput): SetupPlan {
-  const { nilkey, target, owner, deployer, adminArgument } = input;
+  const { nilkey, target, newContract, owner, deployer, adminArgument } = input;
   const identity = encodeIdentity(input.identity);
   const salt = hash(`nilkey:setup:v1:${target}:${owner}:${hex(identity)}`);
   const account = contractAddress(nilkey.passphrase, deployer, salt);
   const path = `.github/workflows/${input.workflowFile}`;
   const { ref, workflowCommit } = input.identity;
 
-  const operator = hash(new Address(account).toScVal().toXdr());
-  const pinned = input.upgradeStyle === 'with_operator' ? { 1: hex(operator) } : {};
-  const calls = [{ function: 'upgrade', pinned }];
-  const rules = [{ name: 'upgrade', target, identity: hex(identity), calls }];
+  const anyWasm = new Uint8Array(32);
+  const upgrade =
+    input.upgradeStyle === 'with_operator'
+      ? calls.upgrade(target, anyWasm, account)
+      : calls.upgradeHashOnly(target, anyWasm);
+  const workflow = hex(identity);
+  const rules = [{ name: 'upgrade', target, identity: workflow, calls: [allow(upgrade, [0])] }];
+  if (newContract) {
+    const { registry, name } = newContract;
+    // Every wasm and every version, but only under this name and with this account in control.
+    const publish = allow(calls.registryPublish(registry, name, account, anyWasm, ''), [2, 3]);
+    const deploy = allow(calls.registryDeploy(registry, name, account, ''), [1]);
+    rules.push({ name: 'publish', target: registry, identity: workflow, calls: [publish, deploy] });
+  }
+
+  const handover = {
+    title: 'Hand the contract over to the release account',
+    details: adminArgument
+      ? 'Here `admin` is the name of the key that is the admin of the contract now. From then on, only the workflow and the owner can upgrade the contract.'
+      : `Make ${account} the admin of the contract in the way that the contract offers. When the new admin has to accept, its owner can do that through \`ownerCall()\` of the SDK.`,
+    command:
+      adminArgument &&
+      lines(
+        `stellar contract invoke --network ${nilkey.network} --source admin --id ${target}`,
+        `-- set_admin --${adminArgument} ${account}`,
+      ),
+  };
+  const start = ref
+    ? `Save it as ${path} on ${ref.replace('refs/heads/', 'the branch ')}, then start it in the Actions tab of the repository.`
+    : `Save it as ${path}, then push a tag such as v1.0.0.`;
 
   return {
     account,
@@ -95,29 +128,25 @@ export function buildSetupPlan(input: SetupInput): SetupPlan {
           ? null
           : `npm run owner -- test --account ${account} --rule ${RULE_ID}`,
       },
+      ...(newContract ? [] : [handover]),
       {
-        title: 'Hand the contract over to the release account',
-        details: adminArgument
-          ? 'Here `admin` is the name of the key that is the admin of the contract now. From then on, only the workflow and the owner can upgrade the contract.'
-          : `Make ${account} the admin of the contract in the way that the contract offers. When the new admin has to accept, its owner can do that through \`ownerCall()\` of the SDK.`,
-        command:
-          adminArgument &&
-          lines(
-            `stellar contract invoke --network ${nilkey.network} --source admin --id ${target}`,
-            `-- set_admin --${adminArgument} ${account}`,
-          ),
-      },
-      {
-        title: 'Commit the workflow and start a release',
-        details: ref
-          ? `Save it as ${path} on ${ref.replace('refs/heads/', 'the branch ')}, then start it in the Actions tab of the repository.`
-          : `Save it as ${path}, then push a tag such as v1.0.0.`,
+        title: `Commit the workflow and ${newContract ? 'deploy the first version' : 'start a release'}`,
+        details: newContract ? `${start} The contract gets the address ${target}.` : start,
         command: null,
       },
+      ...(newContract ? [upgradesFromNowOn] : []),
     ],
     workflow: { path, yaml: head(input) + (workflowCommit ? call : ownSteps)(input, account) },
   };
 }
+
+/** For a contract that did not exist. Whoever took the name first could have one at the address. */
+const upgradesFromNowOn = {
+  title: 'Delete the line `first-version: true`',
+  details:
+    'Do this once your run has deployed the contract, for example together with your next change. With that line a run never upgrades: it stops when it finds a contract. If the contract is not from your run, somebody else controls it. Then keep the line and choose another name.',
+  command: null,
+};
 
 /** The address of a contract follows from who deploys it and a salt, so it is known in advance. */
 export function contractAddress(passphrase: string, deployer: string, salt: Uint8Array): string {
@@ -130,6 +159,19 @@ export function contractAddress(passphrase: string, deployer: string, salt: Uint
   return StrKey.encodeContract(hash(xdr.HashIdPreimage.envelopeTypeContractId(preimage).toXdr()));
 }
 
+/** The address that the Stellar Registry gives to a contract. It follows from the name alone. */
+export const registryContract = (passphrase: string, registry: string, name: string): string =>
+  // To the Registry, `My_Contract` is `my-contract`.
+  contractAddress(passphrase, registry, hash(name.toLowerCase().replaceAll('_', '-')));
+
+/** Allows a call with these arguments. Only the ones at the free places may be others. */
+const allow = ({ function: name, args }: ContractCall, free: number[]) => ({
+  function: name,
+  pinned: Object.fromEntries(
+    args.flatMap((arg, place) => (free.includes(place) ? [] : [[place, hex(hash(arg.toXdr()))]])),
+  ),
+});
+
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
 const lines = (...parts: string[]) => parts.join(' \\\n  ');
 
@@ -141,7 +183,10 @@ on: ${identity.ref ? '{ workflow_dispatch: }' : "{ push: { tags: ['v*'] } }"}
 permissions: {}
 `;
 
-const call = ({ identity, target, upgradeStyle, cargoPackage }: SetupInput, account: string) => `\
+const call = (
+  { identity, target, newContract, upgradeStyle, cargoPackage }: SetupInput,
+  account: string,
+) => `\
 jobs:
   release:
     # The release account trusts this workflow only at this commit.
@@ -153,6 +198,13 @@ jobs:
       contract: ${target}
 ${upgradeStyle === 'hash_only' ? '      call: upgrade-hash-only\n' : ''}\
       package: "${cargoPackage}"
+${newContract ? publication(newContract.name) : ''}`;
+
+const publication = (name: string) => `\
+      registry-name: "${name}"
+      registry-version: 0.1.\${{ github.run_number }}
+      # Delete the next line once a run has deployed the contract, and not before.
+      first-version: true
 `;
 
 const ownSteps = (input: SetupInput, account: string) => `\
