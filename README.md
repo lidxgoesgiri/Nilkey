@@ -160,7 +160,7 @@ permissions: {}
 jobs:
   release:
     # The release account trusts this workflow only at this commit.
-    uses: lidxgoesgiri/Nilkey/.github/workflows/release.yml@ab2d5343fdf304e3949687c8dcb23549fd5c0617
+    uses: lidxgoesgiri/Nilkey/.github/workflows/release.yml@93e09081e4e25fdd00438792f2c21d82f70cb5f3
     permissions: { contents: read, id-token: write, attestations: write }
     with:
       environment: "production"
