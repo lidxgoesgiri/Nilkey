@@ -13,7 +13,7 @@ You need:
 
 Skip this when your contract is on testnet already.
 
-The rule of a release account names the address of your contract, so the contract has to exist first. You deploy it once from your own computer. GitHub never gets the key for that, and the key has no rights anymore after you [hand the contract over](#3-follow-the-steps-of-the-plan).
+Nilkey gives your workflow the right to upgrade one contract, by its address, so that contract has to exist first. You deploy it once from your own computer. GitHub never gets the key for that, and the key has no rights anymore after you [hand the contract over](#3-follow-the-steps-of-the-plan).
 
 Your contract needs `upgrade` and a way to change its admin. [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example/blob/main/src/lib.rs) is a small one with both. If you have no code yet, start with a copy of its `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` and `src`. You need [Rust](https://developers.stellar.org/docs/build/smart-contracts/getting-started/setup) to build it. For a package with the name `my-contract`:
 
@@ -26,7 +26,7 @@ stellar contract deploy --network testnet --source admin \
 
 What follows `--` goes to the constructor. The last command prints the address of the contract, which is the `target` in your request for a plan.
 
-This one key controls the contract until you hand it over, so let the contract hold nothing of value before that. Your first release then replaces the wasm from your computer with one that a run built.
+Until the handover, this one key controls the contract, so let the contract hold nothing of value. Your first release then replaces the wasm from your computer with one that a run built.
 
 We [deployed a contract](https://stellar.expert/explorer/testnet/tx/d90b1d3ad53dccf411323ae4c351c04381a37af14138fd2bb6fffdbdd2823e5b) like this, with the wasm of nilkey-example, and [handed it over](https://stellar.expert/explorer/testnet/tx/f1d4863140f92f610654287f2f3c2a068fbe65ca684cc7af0922f34f2c2dece0) to a release account.
 
