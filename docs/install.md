@@ -4,7 +4,7 @@ After this, one workflow in your repository can upgrade one of your contracts, a
 
 You need:
 
-- A contract on testnet with `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`, and the key of its admin. For a new project, [deploy the first version](#deploy-the-first-version) yourself.
+- A contract with `upgrade(new_wasm_hash, operator)` or `upgrade(new_wasm_hash)`. When it is on testnet already, you also need the key of its admin. When it is not, a run can [deploy the first version](#deploy-the-first-version).
 - An owner: the account or contract that can change the rules later. The owner can also take your contract back, so choose an account that needs several signatures.
 - A public GitHub repository with the source of the contract. A private one needs [your own server](#your-own-server).
 - [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30.1.0 and Node.js 22.18 or newer.
@@ -13,9 +13,31 @@ You need:
 
 Skip this when your contract is on testnet already.
 
-Nilkey gives your workflow the right to upgrade one contract, by its address, so that contract has to exist first. You deploy it once from your own computer. GitHub never gets the key for that, and the key has no rights anymore after you [hand the contract over](#3-follow-the-steps-of-the-plan).
+### From a workflow run
 
-Your contract needs `upgrade` and a way to change its admin. [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example/blob/main/src/lib.rs) is a small one with both. If you have no code yet, start with a copy of its `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` and `src`. You need [Rust](https://developers.stellar.org/docs/build/smart-contracts/getting-started/setup) to build it. For a package with the name `my-contract`:
+The release account is the admin of the contract from the start, so no key ever controls it. Your contract needs `upgrade` and a constructor that takes one address, the admin. [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example/blob/main/src/lib.rs) is a small one with both. If you have no code yet, start with a copy of its `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` and `src`.
+
+1. [Choose who approves a release](#1-choose-who-approves-a-release).
+2. Ask for a plan in a clone of Nilkey, after `npm ci`. This prints the steps and writes the workflow file:
+
+   ```bash
+   npm run first-version --silent -- --repository owner/repository --package my-contract \
+     --call upgrade-hash-only --owner G... > release.yml
+   ```
+
+   Write `--call upgrade` when your contract has `upgrade(new_wasm_hash, operator)`. The contract gets the name of the package, and the job runs in the environment `production`. Change that with `--name` and `--environment`.
+3. Follow the steps. You create the release account, test the key of its owner, commit the workflow and start it.
+4. When the run has deployed your contract, delete the line `first-version: true` from the workflow, for example together with your next change. Every run after that upgrades the contract.
+
+The run publishes your wasm in the [Stellar Registry](#publish-in-the-stellar-registry) and lets the Registry deploy it. The address of the contract follows from its name, so the rules of the release account can name the contract before there is one.
+
+A name belongs to whoever uses it first. With that line in the workflow, a run stops when it finds a contract at the address. If your own run did not deploy this contract, somebody else controls it. Then keep the line, ask for a plan with another `--name` and create its release account.
+
+### From your own computer
+
+Do this when your constructor takes other arguments. You deploy once with a key. GitHub never gets that key, and it has no rights anymore after you [hand the contract over](#3-follow-the-steps-of-the-plan).
+
+Your contract needs `upgrade` and a way to change its admin. You need [Rust](https://developers.stellar.org/docs/build/smart-contracts/getting-started/setup) to build it. For a package with the name `my-contract`:
 
 ```bash
 stellar keys generate admin --network testnet --fund
@@ -186,7 +208,7 @@ The rule has to name a `release.yml` that knows the field. If you installed Nilk
 
 ## Publish in the Stellar Registry
 
-The run that upgrades your contract can also publish the wasm in the [Stellar Registry](https://stellarscaffold.org/docs/registry), where others deploy it by its name. The owner allows this with a second rule. It covers one name, and your release account as the author:
+The run that upgrades your contract can also publish the wasm in the [Stellar Registry](https://stellarscaffold.org/docs/registry), where others deploy it by its name. When a run [deployed your contract](#from-a-workflow-run), your plan had all of this. For any other contract, the owner allows it with a second rule. It covers one name, and your release account as the author:
 
 ```bash
 npm run owner -- allow-publish --account C... --rule 1 --name my-contract
@@ -204,7 +226,7 @@ With steps of your own, add a second step after the upgrade instead, as in [`rel
 
 The wasm goes to the registry `unverified` on testnet. Everybody can publish there, and a name belongs to the first author who uses it. [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example/blob/main/.github/workflows/release.yml) has the whole file.
 
-When the Registry refuses, the run shows a code of the Registry: 3 when somebody else has the name, 8 when the version is not higher than the last one, 11 when the Registry has this wasm already.
+When the Registry refuses, the run shows a code of the Registry: 3 when somebody else has the name, 5 when there is a contract with this name, 8 when the version is not higher than the last one, 11 when the Registry has this wasm already.
 
 ## Use a Perch account
 
