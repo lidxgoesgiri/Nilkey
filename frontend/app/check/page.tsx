@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Page } from '@/components/page';
-import { Data } from '@/components/parts';
+import { Data, ExternalLink } from '@/components/parts';
+import { REPO_URL } from '@/lib/site';
 import { Check } from './check';
 
 const TITLE = 'Does your repository store a key?';
@@ -38,8 +39,18 @@ export default function CheckPage() {
           <section>
             <h2 className="nk-heading">Before you switch</h2>
             <ul>
-              <li>Nilkey upgrades a contract that exists. It does not deploy new ones.</li>
-              <li>It runs on testnet only, and nobody has audited it.</li>
+              <li>
+                <span>
+                  The plans on this website are for a contract that exists. A run can also deploy a
+                  new one:{' '}
+                  <ExternalLink
+                    href={`${REPO_URL}/blob/main/docs/install.md#deploy-the-first-version`}
+                  >
+                    Deploy the first version
+                  </ExternalLink>
+                </span>
+              </li>
+              <li>Nilkey runs on testnet only, and nobody has audited it.</li>
               <li>No repository outside this project has followed a plan yet.</li>
             </ul>
           </section>
