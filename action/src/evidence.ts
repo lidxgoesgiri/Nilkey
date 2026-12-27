@@ -13,7 +13,7 @@ export type Evidence = ReturnType<typeof evidenceOf>;
 /** What a run was asked to do. */
 interface Request
   extends Pick<Inputs, 'network' | 'account' | 'ruleId' | 'contract'>,
-    Partial<Pick<Inputs, 'publication' | 'approval'>> {
+    Partial<Pick<Inputs, 'publication' | 'newContract' | 'approval'>> {
   call: string;
   wasmHash?: Uint8Array;
 }
@@ -33,6 +33,7 @@ export function evidenceOf(inputs: Request | undefined, { release, error }: Outc
     call: inputs?.call,
     registry_name: inputs?.publication?.name,
     registry_version: inputs?.publication?.version,
+    new_contract: inputs?.newContract,
     wasm_hash: hex(inputs?.wasmHash),
     tx_hash: release?.txHash ?? txHash,
     ledger: release?.ledger,
@@ -42,16 +43,31 @@ export function evidenceOf(inputs: Request | undefined, { release, error }: Outc
     digest: hex(digest),
     identity: hex(identity),
     token: token && { header, payload, signature },
-    error: failure && describe(failure),
+    error: failure && describe(failure, Boolean(inputs?.publication)),
   };
 }
 
-const describe = (error: Partial<NilkeyError> | ActionError) => ({
-  code: error.code ?? 'unexpected',
-  stage: 'stage' in error ? error.stage : undefined,
-  contract_error: 'contractError' in error ? error.contractError : undefined,
-  message: describeError(error),
-});
+/** What the Stellar Registry means by its codes. The SDK explains those of our contracts. */
+const REGISTRY_ERRORS: Record<number, string> = {
+  1: 'Nobody has published under this name.',
+  3: 'Somebody else has this name. Choose another one.',
+  5: 'It has a contract with this name already. Choose another one.',
+  8: 'The version has to be higher than the newest one.',
+  11: 'It has this wasm already, maybe under another name. Release another commit.',
+};
+
+function describe(error: Partial<NilkeyError> | ActionError, inRegistry: boolean) {
+  const contract_error = 'contractError' in error ? error.contractError : undefined;
+  const reason = inRegistry && REGISTRY_ERRORS[contract_error ?? 0];
+  return {
+    code: error.code ?? 'unexpected',
+    stage: 'stage' in error ? error.stage : undefined,
+    contract_error,
+    message: reason
+      ? `Refused by the Registry with its error ${contract_error}. ${reason}`
+      : describeError(error),
+  };
+}
 
 const hex = (bytes: Uint8Array | undefined) => bytes && Buffer.from(bytes).toString('hex');
 
@@ -77,6 +93,7 @@ npm run approve -- --account ${account} --rule ${rule_id} --repository ${reposit
 export function summaryOf(evidence: Evidence): string {
   const { network, account, rule_id, contract, wasm_hash, tx_hash, ledger, fee, error } = evidence;
   const { registry_name: name, registry_version: version, approved_by, token } = evidence;
+  const { new_contract } = evidence;
   if (error) {
     const isUnapproved = error.contract_error === SIGNERS_MISSING && token && !name;
     const help = isUnapproved ? howToApprove(evidence, token.payload) : '';
@@ -84,17 +101,20 @@ export function summaryOf(evidence: Evidence): string {
   }
 
   const explorer = `https://stellar.expert/explorer/${network === 'mainnet' ? 'public' : network}`;
-  const target = `[\`${contract}\`](${explorer}/contract/${contract})`;
+  const id = new_contract ?? contract;
+  const target = `[\`${id}\`](${explorer}/contract/${id})`;
   const signers = approved_by ? `this run and \`${approved_by}\`` : 'this run';
   if (!tx_hash) {
     const state = name ? `The newest version of \`${name}\` is already` : `${target} already runs`;
     return `### Nothing to release\n\n${state} \`${wasm_hash}\`.\n`;
   }
-  return `### ${name ? 'Published' : 'Released'}
+  const title = new_contract ? 'Deployed' : name ? 'Published' : 'Released';
+  return `### ${title}
 
 | | |
 | --- | --- |
-${name ? `| Name | \`${name}\` ${version} |\n| Registry` : '| Contract'} | ${target} |
+${name ? `| Name | \`${name}\` ${version} |\n` : ''}\
+| ${title === 'Published' ? 'Registry' : 'Contract'} | ${target} |
 | Wasm | \`${wasm_hash}\` |
 | Transaction | [\`${tx_hash}\`](${explorer}/tx/${tx_hash}) in ledger ${ledger} |
 | Signed by | ${signers}, for rule ${rule_id} of [\`${account}\`](${explorer}/contract/${account}) |

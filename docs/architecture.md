@@ -42,6 +42,8 @@ A rule can also name [a person](install.md#let-a-person-approve-each-release), w
 
 A second step of the job can [publish the wasm in the Stellar Registry](install.md#publish-in-the-stellar-registry). It works in the same way, with another rule and a token of its own.
 
+A third step can [deploy a contract](install.md#from-a-workflow-run) that does not exist yet. The run publishes the wasm and lets the Registry deploy it, with the release account as the admin. A line in your workflow asks for this: `first-version: true`. With it a run never upgrades, and stops when it finds a contract at the address. A run that made this choice by itself could upgrade the contract of a stranger who took the name first, and would call that a success.
+
 ## Why two jobs
 
 Whatever runs in a job with `id-token: write` can sign a release. A compiler runs the code of your dependencies, so it must not run there. The job `release` gets the finished wasm, installs nothing and runs actions that are pinned to a commit. [`workflows.test.ts`](../scripts/workflows.test.ts) checks this for our workflows and for those in a plan.
@@ -86,5 +88,6 @@ The API is one Fastify server on Vercel with a Postgres database. It has no Stel
 | The verifier checks RSA in wasm | Soroban has no function for it. The exponent 65537 keeps the calculation short. |
 | Numeric ids of the repository and its owner | Names can be registered again after someone gives them up |
 | The verifier has no admin | An admin could install a key of their own and release for everybody |
+| The Stellar Registry deploys a new contract | A rule names the contract that it may upgrade, so the address has to be known before there is a contract. The Registry derives it from the name. |
 | Only the first attempt of a run counts | Anybody with write access can rerun an old release, and GitHub signs that with fresh times |
 | The API reads the network when somebody asks | There is no worker to keep running, and a restart loses nothing |

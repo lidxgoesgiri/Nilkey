@@ -33,6 +33,7 @@ const healthy = {
   capabilities: (): unknown => refused(),
   /** The Registry has nothing under this name. */
   published: (): unknown => refused(xdr.ScError.sceContract(1)),
+  newest: (): unknown => refused(xdr.ScError.sceContract(1)),
   record: (): unknown => simulated(scvVoid()),
   enforce: (): unknown => simulated(scvVoid()),
   send: (): unknown => ({ status: 'PENDING', ...ledgerTime() }),
@@ -60,6 +61,7 @@ function describe(method: string, key?: xdr.LedgerKey, transaction?: Transaction
   if (`${invocation.functionName}` === 'get_context_rule') return 'rule';
   if (`${invocation.functionName}` === 'capabilities') return 'capabilities';
   if (`${invocation.functionName}` === 'fetch_hash') return 'published';
+  if (`${invocation.functionName}` === 'xcc_hash_and_version') return 'newest';
   return operation.auth?.length ? 'enforce' : 'record';
 }
 

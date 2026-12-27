@@ -54464,7 +54464,27 @@ var calls = {
       xdr_exports.ScVal.scvBytes(wasmHash),
       xdr_exports.ScVal.scvString(version2)
     ]
-  })
+  }),
+  /**
+   * `deploy(wasm_name, version, contract_name, admin, init, deployer)` of the Stellar Registry. The
+   * contract gets the name of its wasm, and its constructor gets the admin. There is no deployer,
+   * because that one would have to approve a second call, and a workflow can approve only one.
+   */
+  registryDeploy: (registry, name, account, version2) => {
+    const admin = new Address(account).toScVal();
+    return {
+      contract: registry,
+      function: "deploy",
+      args: [
+        xdr_exports.ScVal.scvString(name),
+        xdr_exports.ScVal.scvString(version2),
+        xdr_exports.ScVal.scvString(name),
+        admin,
+        xdr_exports.ScVal.scvVec([admin]),
+        xdr_exports.ScVal.scvVoid()
+      ]
+    };
+  }
 };
 
 // ../sdk/src/digest.ts
@@ -55019,6 +55039,21 @@ var orTokenUnavailable = (getToken) => (audience) => repeat(
   }
 );
 
+// ../sdk/src/setup.ts
+function contractAddress(passphrase, deployer, salt) {
+  const address = new Address(deployer).toScAddress();
+  const from = new xdr_exports.ContractIdPreimageFromAddress({ address, salt });
+  const preimage = new xdr_exports.HashIdPreimageContractId({
+    networkId: hash(passphrase),
+    contractIdPreimage: xdr_exports.ContractIdPreimage.contractIdPreimageFromAddress(from)
+  });
+  return StrKey.encodeContract(hash(xdr_exports.HashIdPreimage.envelopeTypeContractId(preimage).toXdr()));
+}
+var registryContract = (passphrase, registry, name) => (
+  // To the Registry, `My_Contract` is `my-contract`.
+  contractAddress(passphrase, registry, hash(name.toLowerCase().replaceAll("_", "-")))
+);
+
 // ../sdk/src/wasm.ts
 async function installedWasm(node, contract) {
   const key = new Contract(contract).getFootprint();
@@ -55039,6 +55074,14 @@ async function publishedWasm(input) {
     if (error.contractError === NO_SUCH_WASM_PUBLISHED) return void 0;
     throw error;
   }
+}
+async function newestVersion(input) {
+  const { registry, name, ...network } = input;
+  const args = [xdr_exports.ScVal.scvString(name), xdr_exports.ScVal.scvVoid()];
+  const call = { contract: registry, function: "xcc_hash_and_version", args };
+  const { value } = await readContract({ ...network, call });
+  const [version2, wasmHash] = value;
+  return { version: version2, wasmHash };
 }
 async function uploadWasm(input) {
   const { rpc: node, passphrase, wasm, feePayer } = input;
@@ -55063,6 +55106,7 @@ function evidenceOf(inputs, { release: release2, error }) {
     call: inputs?.call,
     registry_name: inputs?.publication?.name,
     registry_version: inputs?.publication?.version,
+    new_contract: inputs?.newContract,
     wasm_hash: hex(inputs?.wasmHash),
     tx_hash: release2?.txHash ?? txHash,
     ledger: release2?.ledger,
@@ -55072,15 +55116,26 @@ function evidenceOf(inputs, { release: release2, error }) {
     digest: hex(digest),
     identity: hex(identity),
     token: token && { header, payload, signature },
-    error: failure && describe(failure)
+    error: failure && describe(failure, Boolean(inputs?.publication))
   };
 }
-var describe = (error) => ({
-  code: error.code ?? "unexpected",
-  stage: "stage" in error ? error.stage : void 0,
-  contract_error: "contractError" in error ? error.contractError : void 0,
-  message: describeError(error)
-});
+var REGISTRY_ERRORS = {
+  1: "Nobody has published under this name.",
+  3: "Somebody else has this name. Choose another one.",
+  5: "It has a contract with this name already. Choose another one.",
+  8: "The version has to be higher than the newest one.",
+  11: "It has this wasm already, maybe under another name. Release another commit."
+};
+function describe(error, inRegistry) {
+  const contract_error = "contractError" in error ? error.contractError : void 0;
+  const reason = inRegistry && REGISTRY_ERRORS[contract_error ?? 0];
+  return {
+    code: error.code ?? "unexpected",
+    stage: "stage" in error ? error.stage : void 0,
+    contract_error,
+    message: reason ? `Refused by the Registry with its error ${contract_error}. ${reason}` : describeError(error)
+  };
+}
 var hex = (bytes) => bytes && Buffer.from(bytes).toString("hex");
 var SIGNERS_MISSING = 4105;
 function howToApprove(evidence, payload = "") {
@@ -55099,6 +55154,7 @@ npm run approve -- --account ${account} --rule ${rule_id} --repository ${reposit
 function summaryOf(evidence) {
   const { network, account, rule_id, contract, wasm_hash, tx_hash, ledger, fee, error } = evidence;
   const { registry_name: name, registry_version: version2, approved_by, token } = evidence;
+  const { new_contract } = evidence;
   if (error) {
     const isUnapproved = error.contract_error === SIGNERS_MISSING && token && !name;
     const help = isUnapproved ? howToApprove(evidence, token.payload) : "";
@@ -55108,7 +55164,8 @@ ${error.message}
 ${help}`;
   }
   const explorer = `https://stellar.expert/explorer/${network === "mainnet" ? "public" : network}`;
-  const target = `[\`${contract}\`](${explorer}/contract/${contract})`;
+  const id = new_contract ?? contract;
+  const target = `[\`${id}\`](${explorer}/contract/${id})`;
   const signers = approved_by ? `this run and \`${approved_by}\`` : "this run";
   if (!tx_hash) {
     const state = name ? `The newest version of \`${name}\` is already` : `${target} already runs`;
@@ -55117,12 +55174,13 @@ ${help}`;
 ${state} \`${wasm_hash}\`.
 `;
   }
-  return `### ${name ? "Published" : "Released"}
+  const title = new_contract ? "Deployed" : name ? "Published" : "Released";
+  return `### ${title}
 
 | | |
 | --- | --- |
 ${name ? `| Name | \`${name}\` ${version2} |
-| Registry` : "| Contract"} | ${target} |
+` : ""}| ${title === "Published" ? "Registry" : "Contract"} | ${target} |
 | Wasm | \`${wasm_hash}\` |
 | Transaction | [\`${tx_hash}\`](${explorer}/tx/${tx_hash}) in ledger ${ledger} |
 | Signed by | ${signers}, for rule ${rule_id} of [\`${account}\`](${explorer}/contract/${account}) |
@@ -55138,7 +55196,7 @@ var NETWORKS = {
   /** Nobody runs a public node for mainnet that this could count on. */
   mainnet: { passphrase: Networks.PUBLIC, rpcUrl: "" }
 };
-var CALLS = ["upgrade", "upgrade-hash-only", "registry-publish"];
+var CALLS = ["upgrade", "upgrade-hash-only", "registry-publish", "registry-deploy"];
 var ActionError = class extends Error {
   code;
   constructor(code, message) {
@@ -55183,6 +55241,11 @@ function readInputs(env) {
     CALLS.join(" or "),
     (text) => CALLS.find((call2) => call2 === text) ?? false
   );
+  const contract = input("contract", "the address of a contract (C\u2026)", contractId);
+  const publication = call.startsWith("registry-") ? {
+    name: input("registry-name", "the name of the wasm in the Registry", anyText),
+    version: call === "registry-publish" ? input("registry-version", "the new version, such as 1.2.0", anyText) : void 0
+  } : void 0;
   return {
     network,
     passphrase,
@@ -55194,12 +55257,10 @@ function readInputs(env) {
       "the number of a release rule, such as 1",
       (text) => /^[1-9]\d{0,8}$/.test(text) && Number(text)
     ),
-    contract: input("contract", "the address of a contract (C\u2026)", contractId),
+    contract,
     call,
-    publication: call === "registry-publish" ? {
-      name: input("registry-name", "the name of the wasm in the Registry", anyText),
-      version: input("registry-version", "the new version, such as 1.2.0", anyText)
-    } : void 0,
+    publication,
+    newContract: publication && call === "registry-deploy" ? registryContract(passphrase, contract, publication.name) : void 0,
     approval: input(
       "approval",
       "what `npm run approve` printed",
@@ -55255,6 +55316,8 @@ async function run(env) {
   let outcome;
   try {
     inputs = readInputs(env);
+    const { newContract, publication } = inputs;
+    if (newContract && publication) inputs = await withVersion(inputs, publication.name);
     outcome = await releaseWasm(inputs, tokenSource(env));
   } catch (error) {
     outcome = { error };
@@ -55275,20 +55338,33 @@ async function run(env) {
   else console.log(summary);
   return !evidence.error;
 }
+async function withVersion(inputs, name) {
+  const { node, passphrase, contract, wasmHash } = inputs;
+  const newest = await newestVersion({ rpc: node, passphrase, registry: contract, name });
+  if (Buffer.compare(newest.wasmHash, wasmHash) !== 0) {
+    const message = `The newest version of ${name} in the Registry is not the wasm of this run. Publish it first, or choose another name if somebody else has this one`;
+    throw new ActionError("invalid_input", message);
+  }
+  return { ...inputs, publication: { name, version: newest.version } };
+}
 function callOf({ call, contract, wasmHash, account, publication }) {
   if (publication) {
-    const { name, version: version2 } = publication;
-    return calls.registryPublish(contract, name, account, wasmHash, version2);
+    const { name, version: version2 = "" } = publication;
+    return call === "registry-deploy" ? calls.registryDeploy(contract, name, account, version2) : calls.registryPublish(contract, name, account, wasmHash, version2);
   }
   return call === "upgrade" ? calls.upgrade(contract, wasmHash, account) : calls.upgradeHashOnly(contract, wasmHash);
 }
 async function releaseWasm(inputs, getToken) {
   const { network, node, passphrase, account, ruleId, contract, wasm, wasmHash } = inputs;
-  const { publication, approval } = inputs;
-  const releasedWasm = () => publication ? publishedWasm({ rpc: node, passphrase, registry: contract, name: publication.name }) : installedWasm(node, contract);
+  const { publication, newContract, approval } = inputs;
+  const releasedWasm = () => publication && !newContract ? publishedWasm({ rpc: node, passphrase, registry: contract, name: publication.name }) : installedWasm(node, newContract ?? contract);
   const released = await releasedWasm();
   if (!released && !publication) {
     const message = `${network} has no contract ${contract} that can be upgraded`;
+    throw new ActionError("invalid_input", message);
+  }
+  if (released && newContract) {
+    const message = `${network} has a contract ${publication?.name} already: ${newContract}. If your own run deployed it, delete \`first-version: true\` from the workflow, so that the next run upgrades it. If not, somebody else controls it, so choose another name`;
     throw new ActionError("invalid_input", message);
   }
   const isReleased = (hash2) => hash2 && Buffer.compare(hash2, wasmHash) === 0;
@@ -55302,7 +55378,7 @@ async function releaseWasm(inputs, getToken) {
     receipt = await release({ ...target, feePayer, getToken, approval });
     error = new ActionError("state_mismatch", `${contract} took the call, but nothing changed`);
   } catch (cause) {
-    if (!(cause instanceof NilkeyError) || cause.stage !== "submit") throw cause;
+    if (!(cause instanceof NilkeyError) || cause.stage !== "submit" || newContract) throw cause;
     receipt = cause.attempt;
     error = cause;
   }

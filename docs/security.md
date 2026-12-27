@@ -34,6 +34,7 @@ gh attestation verify contract.wasm --repo lidxgoesgiri/nilkey-example \
   Neither of these two can release alone when the rule also names [a person](install.md#let-a-person-approve-each-release). The contract then wants a signature that GitHub cannot make. A rule for something else, such as the one that publishes in the Registry, does not ask that person.
 - **The owner of the release account**, who can change every rule.
 - **Perch**, when a [Perch account](install.md#use-a-perch-account) is the admin of your contract. Its code checks the rules there, and ours checks only the token.
+- **The Stellar Registry**, when it [deploys the first version](install.md#from-a-workflow-run) of your contract. Its admin can change its code. The run checks which wasm your contract got. Read the admin of the contract yourself after that run.
 - **Everything that runs in the job that signs.** Our workflows run only pinned actions there and install nothing. Your rule pins the commit of the shared workflow, so we cannot change it for you.
 - **The code of `rotate-keys.yml` at one commit**, for new signing keys. Nobody can change that commit, us included.
 
@@ -58,6 +59,7 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 | Use one token for two calls | A workflow signs for one call at a time | `lets_a_workflow_sign_for_one_call_at_a_time` |
 | Use a rule without its signer | The policy counts the signers | `needs_every_signer_of_the_rule` |
 | Release without the person whom a rule names, or claim that they approved | The policy counts the signers, and the account asks the person | `releases_only_with_the_workflow_and_the_person_that_a_rule_names` |
+| Take the name of a new contract before its first run | That run deploys only the wasm that it built, stops when the address has a contract, and counts only its own transaction | `deploys a contract` in [`run.test.ts`](../action/src/run.test.ts) |
 | Let a workflow change its own account | The account, its owner, its verifier and its policy cannot be targets | `gives_a_workflow_no_power_over_the_account`, `deploys_only_with_valid_rules` |
 | Lock the owner out | Rule 0 changes only when the old and the new owner sign | `keeps_the_rule_of_the_owner_unchanged`, `changes_the_owner_when_the_old_and_the_new_one_sign` |
 | Install a false signing key | Only a token of the pinned workflow can propose keys, and they wait in public | `gives_every_proposal_its_code`, `a_set_does_not_become_active_before_its_wait_is_over` |
@@ -72,6 +74,8 @@ Each test below is in the `test` files of [`contracts/`](../contracts). The name
 **Runs that wait for approval.** A run that waits stays a first attempt. Cancel the ones you do not want.
 
 **Workflows that react to strangers.** A workflow with `actions: write` can start your release workflow, and the contract cannot see who was behind that. It still releases only what is on your branch. We allow it on purpose for our demo contract: [`visitor-release.yml`](../.github/workflows/visitor-release.yml) starts a release when anyone opens an issue. For a real contract, give this right to no workflow that a stranger can trigger, and require a review for the environment.
+
+**The name of a new contract.** Everybody can publish and deploy under a free name in the Registry on testnet. When somebody takes yours before your [first run](install.md#from-a-workflow-run), they control the contract at that address. Your run stops and says so, as long as your workflow has the line `first-version: true`. Without that line it cannot know who deployed the contract, so delete the line only after your own run has done it. If somebody only published your exact wasm under your name, your run still deploys your contract. The name stays theirs, and the Registry refuses your later publications with code 3.
 
 **The build job.** It runs the code of your dependencies, so it can produce a bad wasm together with the matching hash. Compare the hash with a build of your own before you approve. Bad code in a dependency changes that build too, so lock your dependencies and read their updates.
 

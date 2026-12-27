@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { registryContract } from '@nilkey/sdk';
 import { hash, Keypair, Networks, rpc, StrKey, xdr } from '@stellar/stellar-sdk';
 
 const NETWORKS = {
@@ -7,7 +8,7 @@ const NETWORKS = {
   /** Nobody runs a public node for mainnet that this could count on. */
   mainnet: { passphrase: Networks.PUBLIC, rpcUrl: '' },
 };
-const CALLS = ['upgrade', 'upgrade-hash-only', 'registry-publish'] as const;
+const CALLS = ['upgrade', 'upgrade-hash-only', 'registry-publish', 'registry-deploy'] as const;
 
 export interface Inputs {
   network: keyof typeof NETWORKS;
@@ -17,8 +18,10 @@ export interface Inputs {
   ruleId: number;
   contract: string;
   call: (typeof CALLS)[number];
-  /** What to publish the wasm as. Only a call of the Stellar Registry has it. */
-  publication: { name: string; version: string } | undefined;
+  /** What the wasm is in the Stellar Registry, which itself tells the version of a deployment. */
+  publication: { name: string; version?: string | undefined } | undefined;
+  /** Where the Registry will deploy the contract. */
+  newContract: string | undefined;
   wasm: Uint8Array;
   wasmHash: Uint8Array;
   /** Of a person, when the rule names one besides the workflow. */
@@ -73,6 +76,16 @@ export function readInputs(env: NodeJS.ProcessEnv): Inputs {
     CALLS.join(' or '),
     (text) => CALLS.find((call) => call === text) ?? false,
   );
+  const contract = input('contract', 'the address of a contract (C…)', contractId);
+  const publication = call.startsWith('registry-')
+    ? {
+        name: input('registry-name', 'the name of the wasm in the Registry', anyText),
+        version:
+          call === 'registry-publish'
+            ? input('registry-version', 'the new version, such as 1.2.0', anyText)
+            : undefined,
+      }
+    : undefined;
   return {
     network,
     passphrase,
@@ -84,14 +97,12 @@ export function readInputs(env: NodeJS.ProcessEnv): Inputs {
       'the number of a release rule, such as 1',
       (text) => /^[1-9]\d{0,8}$/.test(text) && Number(text),
     ),
-    contract: input('contract', 'the address of a contract (C…)', contractId),
+    contract,
     call,
-    publication:
-      call === 'registry-publish'
-        ? {
-            name: input('registry-name', 'the name of the wasm in the Registry', anyText),
-            version: input('registry-version', 'the new version, such as 1.2.0', anyText),
-          }
+    publication,
+    newContract:
+      publication && call === 'registry-deploy'
+        ? registryContract(passphrase, contract, publication.name)
         : undefined,
     approval: input('approval', 'what `npm run approve` printed', (text) =>
       text ? xdr.SorobanAuthorizationEntry.fromXdr(text, 'base64') : undefined,

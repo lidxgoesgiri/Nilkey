@@ -31,8 +31,15 @@ export { type ReleaseInput, type ReleaseReceipt, release } from './release.ts';
 export {
   buildSetupPlan,
   contractAddress,
+  registryContract,
   type SetupInput,
   type SetupPlan,
   SHARED_WORKFLOW,
 } from './setup.ts';
-export { installedWasm, publishedWasm, type UploadInput, uploadWasm } from './wasm.ts';
+export {
+  installedWasm,
+  newestVersion,
+  publishedWasm,
+  type UploadInput,
+  uploadWasm,
+} from './wasm.ts';

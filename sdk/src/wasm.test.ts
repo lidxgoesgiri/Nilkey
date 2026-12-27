@@ -1,5 +1,14 @@
-import { FeeBumpTransaction, hash, Networks, xdr } from '@stellar/stellar-sdk';
-import { expect, test } from 'vitest';
+import {
+  Address,
+  FeeBumpTransaction,
+  hash,
+  Networks,
+  type Operation,
+  scValToNative,
+  TransactionBuilder,
+  xdr,
+} from '@stellar/stellar-sdk';
+import { expect, test, vi } from 'vitest';
 import {
   against,
   code,
@@ -13,7 +22,7 @@ import {
   sentTransactions,
   simulated,
 } from './fake-node.ts';
-import { installedWasm, publishedWasm, uploadWasm } from './wasm.ts';
+import { installedWasm, newestVersion, publishedWasm, uploadWasm } from './wasm.ts';
 
 const contract = 'CBKYA6QL7S3MO2QD77JQKOGRT5BIWE3FL3GPUYTGQU6TRFRUTATT5QNU';
 const wasm = Buffer.from('0061736d01000000', 'hex');
@@ -42,6 +51,30 @@ test('reads which wasm the Registry has under a name', async () => {
   const { error } = await newest(() => refused(xdr.ScError.sceContract(9)));
   expect(error).toMatchObject({ code: 'refused', contractError: 9 });
 });
+
+test('reads the newest version of a name together with its hash', async () => {
+  const { scvVec, scvString, scvBytes } = xdr.ScVal;
+  const newest = (answer?: () => unknown) =>
+    against(answer ? { newest: answer } : {}, Networks.TESTNET, (rpc) =>
+      newestVersion({ rpc, passphrase: Networks.TESTNET, registry: contract, name: 'my-contract' }),
+    );
+  const answer = scvVec([scvString('0.1.7'), scvBytes(hash(wasm))]);
+  const { receipt } = await newest(() => simulated(answer));
+  expect(receipt).toEqual({ version: '0.1.7', wasmHash: new Uint8Array(hash(wasm)) });
+  expect(lastQuestion()).toEqual([contract, 'xcc_hash_and_version', ['my-contract', null]]);
+  expect((await newest()).error).toMatchObject({ code: 'refused', contractError: 1 });
+});
+
+/** The contract, the function and the arguments that somebody asked the node about. */
+function lastQuestion() {
+  const [, init] = vi.mocked(fetch).mock.lastCall ?? [];
+  const { transaction } = JSON.parse(`${init?.body}`).params;
+  const [operation] = TransactionBuilder.fromXdr(transaction, Networks.TESTNET).operations;
+  const { func } = operation as Operation.InvokeHostFunction;
+  const { contractAddress, functionName, args } = func.value as xdr.InvokeContractArgs;
+  const given = args.map((arg) => scValToNative(arg));
+  return [`${Address.fromScAddress(contractAddress)}`, `${functionName}`, given];
+}
 
 test('uploads a wasm that the network does not have', async () => {
   const { receipt } = await upload(nothing);

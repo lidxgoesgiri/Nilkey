@@ -79,4 +79,29 @@ export const calls = {
       xdr.ScVal.scvString(version),
     ],
   }),
+  /**
+   * `deploy(wasm_name, version, contract_name, admin, init, deployer)` of the Stellar Registry. The
+   * contract gets the name of its wasm, and its constructor gets the admin. There is no deployer,
+   * because that one would have to approve a second call, and a workflow can approve only one.
+   */
+  registryDeploy: (
+    registry: string,
+    name: string,
+    account: string,
+    version: string,
+  ): ContractCall => {
+    const admin = new Address(account).toScVal();
+    return {
+      contract: registry,
+      function: 'deploy',
+      args: [
+        xdr.ScVal.scvString(name),
+        xdr.ScVal.scvString(version),
+        xdr.ScVal.scvString(name),
+        admin,
+        xdr.ScVal.scvVec([admin]),
+        xdr.ScVal.scvVoid(),
+      ],
+    };
+  },
 };

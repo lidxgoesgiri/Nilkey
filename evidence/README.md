@@ -1,6 +1,6 @@
 # Evidence from testnet
 
-All of this happened in December 2026, with the [contracts on testnet](../contracts/deployments/testnet.json): version 7 of the contracts of the other repository on the 25th and 26th (UTC), everything else on the 23rd. Each file is what a workflow run on GitHub wrote down, unchanged.
+All of this happened in December 2026, with the [contracts on testnet](../contracts/deployments/testnet.json): version 7 of the contracts of the other repository on the 25th and 26th (UTC), its [new contract](#a-contract-that-a-run-deployed) on the 27th, everything else on the 23rd. Each file is what a workflow run on GitHub wrote down, unchanged.
 
 ## Releases
 
@@ -27,6 +27,10 @@ Each row is one call, signed with a token of its own. Neither repository stores 
 | The contract of the other repository, a sixth time | [51867491274](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51867491274) | [`6b81b3d3…`](https://stellar.expert/explorer/testnet/tx/6b81b3d3d087c8b9c7f28ad0bf29b36b7c8e8f83f21351f22ba76c3ce4fd07ba) | [`example-release-6`](testnet/example-release-6.json) |
 | The wasm of that contract, as `nilkey-example` 0.1.12 | the same | [`dc39f807…`](https://stellar.expert/explorer/testnet/tx/dc39f807f3b640037d2c43879b590c8d65590eeceff6266ae659ecbe0031855a) | [`example-publish-5`](testnet/example-publish-5.json) |
 | A contract whose rule also wants [the approval of a person](#the-approval-of-a-person) | [51867670979](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/51867670979) | [`4e98c65d…`](https://stellar.expert/explorer/testnet/tx/4e98c65d50663c34bc4af7138245d3023b455626baa9fa68a51d9fd6f39b76fb) | [`approved-release`](testnet/approved-release.json) |
+| The wasm of [a contract that did not exist yet](#a-contract-that-a-run-deployed), as [`nilkey-example-first`](https://testnet.rgstry.xyz/wasms/unverified/nilkey-example-first) 0.1.1 | [52056835204](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/52056835204) | [`da4b07b1…`](https://stellar.expert/explorer/testnet/tx/da4b07b1b6e6d347abd87fbea7ddd5a7e319c40571da949269e4e88d40cd8665) | [`first-publish`](testnet/first-publish.json) |
+| That contract, which the Registry deployed for the run | the same | [`c17233fc…`](https://stellar.expert/explorer/testnet/tx/c17233fc4189fc96845eebfff4b6083c85f274f8660ea6761490fcfe735ad7ec) | [`first-deploy`](testnet/first-deploy.json) |
+| The same contract, with the next version | [52057479596](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/52057479596) | [`7a860e38…`](https://stellar.expert/explorer/testnet/tx/7a860e38d33c02acc0e4eacb76d5d16f73025338847145de39eb46846bf1e2e4) | [`first-release`](testnet/first-release.json) |
+| The wasm of that version, as `nilkey-example-first` 0.1.3 | the same | [`7da6230f…`](https://stellar.expert/explorer/testnet/tx/7da6230f1860d60c0e78bb18193c450b2cca217b298ee36535a3f9d710d96005) | [`first-publish-2`](testnet/first-publish-2.json) |
 
 The owner of the release account had [allowed this workflow to publish](https://stellar.expert/explorer/testnet/tx/a96e1f03f64733010ba99d37e1ea760fd264312450dfc1eda3a5dd1bd28d3a52) with a second rule, only under this name.
 
@@ -59,9 +63,21 @@ A third contract of the other repository has a release account whose rule names 
 
 [The transaction](https://stellar.expert/explorer/testnet/tx/4e98c65d50663c34bc4af7138245d3023b455626baa9fa68a51d9fd6f39b76fb) has both: the token of GitHub, and the signature of the person.
 
+## A contract that a run deployed
+
+No key was ever the admin of the fourth contract of the other repository. We created its release account from [the plan for a new contract](../docs/install.md#from-a-workflow-run), when there was no contract yet.
+
+| Step | Transaction or run |
+|---|---|
+| Create the release account. Its rules name the address that the contract will get. | [`d26bde9d…`](https://stellar.expert/explorer/testnet/tx/d26bde9dd844b14ad547ff2e9445b6ce7cc6f07dd14066f0b1362dffe840781e) |
+| Test the key of the owner | [`48ef2ec2…`](https://stellar.expert/explorer/testnet/tx/48ef2ec2010d769eaec7a16796f787b261ea4ae93e9e6221af4212d85ac071ef) |
+| A run publishes version 8, and the Registry [deploys the contract](https://stellar.expert/explorer/testnet/tx/c17233fc4189fc96845eebfff4b6083c85f274f8660ea6761490fcfe735ad7ec) with that account as its admin | [52056835204](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/52056835204) |
+| The next run still has the line `first-version: true`. It finds the contract and stops before it signs. | [52057104906](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/52057104906) |
+| Without that line, a run upgrades the contract to version 9 | [52057479596](https://github.com/lidxgoesgiri/nilkey-example/actions/runs/52057479596) |
+
 ## A second build
 
-The first three runs got one input, the transaction of a release above, and checked GitHub's signature first. The last one got a commit that had no release yet. Each run built the commit on a machine of its own and compared the two files. The hashes are the same.
+Each run built a commit on a machine of its own and compared the two files. The hashes are the same. The run for version 7 got a commit that had no release yet. The others got one input, the transaction of a release above, and checked GitHub's signature first.
 
 | Released | Built again | Hash of both files |
 |---|---|---|
@@ -69,6 +85,7 @@ The first three runs got one input, the transaction of a release above, and chec
 | Version 6 of the contract with the Perch account | [51432747089](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51432747089) | `ef903ee9ce3ab3ebecb7691f9b17b0eee1025d29e303a50819fc765c9c95b98b` |
 | Version 6 of the contract of the other repository | [51434050864](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51434050864) | `3203fac9807fdd1775a5580d7d6cbe769283c1ca65586b3c5668448d3442d881` |
 | Version 7 of the contract of the other repository, and of the one with an approver | [51867488192](https://github.com/lidxgoesgiri/Nilkey/actions/runs/51867488192) | `91ed194d0ef557f891995b57b2a37d76e6e8148bb04589cef3938e1a5fe244ee` |
+| Version 8, the first one of [the contract that a run deployed](#a-contract-that-a-run-deployed) | [52057084467](https://github.com/lidxgoesgiri/Nilkey/actions/runs/52057084467) | `70c532a7808d2c7082f1e335610c093fce3b0551b6bae4f9b192c7526cad1aa8` |
 
 The releases before these do not [record how they were built](../docs/architecture.md#the-shared-workflow), so `npm run rebuild` refuses them.
 

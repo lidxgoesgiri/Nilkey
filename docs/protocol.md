@@ -129,7 +129,10 @@ A rule of a release account names one contract, one identity and a list of calls
 | 4204 `SingleCallOnly` | Account | A workflow signs for one call at a time |
 | 4205 `PolicyRequired` | Account | A rule without a policy would allow every function |
 
-A list fixes an argument by the SHA-256 of its XDR. For `upgrade(new_wasm_hash, operator)` the operator is fixed to the account.
+A list fixes an argument by the SHA-256 of its XDR. For `upgrade(new_wasm_hash, operator)` the operator is fixed to the account. Two functions of the Stellar Registry have fixed arguments too:
+
+- `publish_hash(wasm_name, author, wasm_hash, version)`: the name, and the account as the author
+- `deploy(wasm_name, version, contract_name, admin, init, deployer)`: everything but the version. Both names are the same, the account is the admin and the only argument of the constructor, and there is no deployer.
 
 `explainError()` in the SDK turns a code into a sentence that says what to do.
 
