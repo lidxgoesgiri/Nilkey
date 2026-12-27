@@ -76,7 +76,7 @@ jobs:
         with: { name: "wasm-${{ inputs.contract }}" }
       # Another job of the run could replace the artifact, but not this hash.
       - if: ${{ !inputs.first-version }}
-        uses: lidxgoesgiri/Nilkey/action@06c341e9db84a4a5ed1093ba2f4f7b3bb346013e
+        uses: lidxgoesgiri/Nilkey/action@3c2d7e24195f2f8b258db9d160b77f53422c2347
         with:
           network: testnet
           account: ${{ inputs.account }}
@@ -88,7 +88,7 @@ jobs:
           approval: ${{ inputs.approval }}
       # In the registry `unverified` of testnet, where everybody can publish.
       - if: inputs.registry-name
-        uses: lidxgoesgiri/Nilkey/action@06c341e9db84a4a5ed1093ba2f4f7b3bb346013e
+        uses: lidxgoesgiri/Nilkey/action@3c2d7e24195f2f8b258db9d160b77f53422c2347
         with:
           network: testnet
           account: ${{ inputs.account }}
@@ -102,7 +102,7 @@ jobs:
       # The Registry deploys what the step above has published. The name decides the address, so
       # `contract` is right before there is one. Its admin is the account, and never was a key.
       - if: inputs.first-version
-        uses: lidxgoesgiri/Nilkey/action@06c341e9db84a4a5ed1093ba2f4f7b3bb346013e
+        uses: lidxgoesgiri/Nilkey/action@3c2d7e24195f2f8b258db9d160b77f53422c2347
         with:
           network: testnet
           account: ${{ inputs.account }}
