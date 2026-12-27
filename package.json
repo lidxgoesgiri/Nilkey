@@ -22,7 +22,8 @@
     "verify:deployment": "node scripts/verify-deployment.ts",
     "count:keys": "node scripts/count-keys.ts",
     "owner": "node --env-file-if-exists=.env scripts/owner.ts",
-    "approve": "node --env-file-if-exists=.env scripts/approve.ts"
+    "approve": "node --env-file-if-exists=.env scripts/approve.ts",
+    "first-version": "node --env-file-if-exists=.env scripts/first-version.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
