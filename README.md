@@ -172,6 +172,8 @@ jobs:
 
 [Install Nilkey](docs/install.md) has the steps, and [nilkey-example](https://github.com/lidxgoesgiri/nilkey-example) is a repository that took them.
 
+Nilkey does not deploy new contracts. You [deploy the first version](docs/install.md#deploy-the-first-version) once from your own computer, with a key that GitHub never gets. That key has no rights anymore after you hand the contract over.
+
 If GitHub alone should not be able to release, let the rule [name a person too](docs/install.md#let-a-person-approve-each-release). One command builds the commit again on their computer and signs only when that gives the same wasm. The contract refuses a release that has only one of the two signatures.
 
 The same run can [publish the wasm in the Stellar Registry](docs/install.md#publish-in-the-stellar-registry), with a second rule and still without a key. When a [Perch account](docs/install.md#use-a-perch-account) is the admin of your contract, it can stay: one grant of its owner lets the workflow in.
