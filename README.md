@@ -37,7 +37,7 @@ GitHub signs a token for each workflow run that asks for one. The admin of your 
 | You have | Do this | You see |
 |---|---|---|
 | 10 seconds | [⚔️ Send a token from the wrong environment](https://nilkey.vercel.app/lab?attack=other-environment) | The contract refuses it |
-| 30 seconds | [🔍 Check your repository](https://nilkey.vercel.app/check) or [one that uses Nilkey](https://nilkey.vercel.app/check?repo=lidxgoesgiri/nilkey-example) | Which workflows store a key |
+| 30 seconds | [🔍 Check your repository](https://nilkey.vercel.app/check) or [one that uses Nilkey](https://nilkey.vercel.app/check?repo=lidxgoesgiri/nilkey-example) | The keys it stores |
 | 1 minute | [💻 Clone it and run the demo](#how-to-run) | 12 attacks fail, a release passes |
 | 1.5 minutes | [▶️ Watch the video](https://youtu.be/VVg_hVg7NYE) | An attack and a release |
 | 2 minutes | [🚀 Start a release](https://nilkey.vercel.app/demo) with only a GitHub account | Your upgrade on testnet |
@@ -130,7 +130,7 @@ npm run demo
 ```
 
 > [!TIP]
-> You need no account, no key and no `.env` file. The demo takes 5 to 20 seconds.
+> You need no account, no key and no `.env` file. The demo takes 4 to 20 seconds.
 
 <details>
 <summary>Output of 29 December 2026</summary>
