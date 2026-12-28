@@ -28,30 +28,30 @@
 
 ## 😱 The problem
 
-To release a Stellar smart contract from GitHub Actions, you store a secret key in GitHub. Whoever gets that key can replace the contract. On 22 December 2026, at least 88 public repositories stored one.[^count]
+To release a Stellar smart contract from GitHub Actions, you store a secret key in GitHub. Whoever gets that key can replace the contract. On 22 December 2026, at least 88 public repositories deployed with one.[^count]
 
 ## 💡 The idea
 
-A workflow run can ask GitHub for a signed [OIDC token](https://docs.github.com/en/actions/concepts/security/openid-connect). A second contract, the release account, becomes the admin of yours. It accepts that token as the signature for one exact call, once 21 checks on Stellar pass.
+A workflow run can ask GitHub for a signed [OIDC token](https://docs.github.com/en/actions/concepts/security/openid-connect). A second contract, the release account, becomes the admin of yours. It accepts that token as the signature for one exact call, if 21 checks on Stellar pass.
 
 ## ⏱️ Pick your time
 
 | You have | Do this | You see |
 |---|---|---|
-| 10 seconds | [⚔️ Attack our contract from the wrong environment](https://nilkey.vercel.app/lab?attack=other-environment) | The contract refuses it |
-| 30 seconds | [🔍 Check your repository](https://nilkey.vercel.app/check) or [one that uses Nilkey](https://nilkey.vercel.app/check?repo=lidxgoesgiri/nilkey-example) | Which keys it stores |
+| 10 seconds | [⚔️ Attack our contract from the wrong GitHub environment](https://nilkey.vercel.app/lab?attack=other-environment) | The contract refuses it |
+| 30 seconds | [🔍 Check your repository](https://nilkey.vercel.app/check) or [one that uses Nilkey](https://nilkey.vercel.app/check?repo=lidxgoesgiri/nilkey-example) | Names of its stored keys |
 | 1 minute | [💻 Clone it and run the demo](#how-to-run) | 12 attacks fail, the newest release passes |
 | 1.5 minutes | [▶️ Watch the video](https://youtu.be/VVg_hVg7NYE) | A real release, then 12 attacks |
 | 2 minutes | [🚀 Start a release](https://nilkey.vercel.app/demo) | An upgrade of our demo contract |
 
-You need no wallet. Only the last one needs a GitHub account.
+You need no wallet. The demo needs Node.js, the release a GitHub account.
 
 <details>
 <summary>How a release starts</summary>
 
 The button on the demo page opens [an issue](https://github.com/lidxgoesgiri/Nilkey/issues/new?template=release.md) that is filled in. Submit it, and [a workflow](.github/workflows/visitor-release.yml) starts a real upgrade of our demo contract.
 
-The page shows the run until it is in a ledger. The workflow then answers in the issue with the transaction. Visitors who come within five minutes of each other share one release.
+The page shows the run until it is in a ledger. The workflow then answers in the issue with the transaction. Visitors who come within five minutes of each other share one release. The issue stays public under your name. The token names GitHub's bot as the one who started the run.
 
 </details>
 
@@ -61,7 +61,7 @@ The page shows the run until it is in a ledger. The workflow then answers in the
 
 Each dot is one check. The red one failed.
 
-GitHub signed these three tokens. What stops each one?
+GitHub signed the three tokens below. What stops each one?
 
 **Right repository, wrong environment?**
 
@@ -276,7 +276,7 @@ The verifier makes them in this order and stops at the first one that fails. [Pr
 Your contract needs `upgrade(new_wasm_hash)` or `upgrade(new_wasm_hash, operator)`.
 
 1. [Get the commands and the workflow](https://nilkey.vercel.app/install) for your contract.
-2. Run the commands. A release account becomes the admin. You own it and can [take your contract back](docs/install.md#later).
+2. Run the commands. A release account becomes the admin, and your own key can [take the contract back](docs/install.md#later).
 3. Commit the workflow and start it. An example:
 
 ```yaml
@@ -342,7 +342,7 @@ When a Perch account is the admin of your contract, it can stay. [One grant of i
 | Attack sent for real, refused | [`4ae1db29…`](https://stellar.expert/explorer/testnet/tx/4ae1db297994793253e8e6fe5ff658da8edb6e0aa76bbe1c3894e3872eae4367) |
 | Run that deployed a contract | [`c17233fc…`](https://stellar.expert/explorer/testnet/tx/c17233fc4189fc96845eebfff4b6083c85f274f8660ea6761490fcfe735ad7ec) |
 
-[All releases](https://nilkey.vercel.app/releases) · [Fourteen releases saved as files](evidence/README.md)
+[All releases](https://nilkey.vercel.app/releases) · [14 releases as files](evidence/README.md)
 
 ## ✅ What is real
 
@@ -377,8 +377,8 @@ Only the example on the page Check and the tests use made-up data.
 
 ## ⚠️ Limits
 
-- **Whoever can upgrade controls the contract,** so review your code as before.
-- **You [trust GitHub](docs/security.md#who-you-trust)** and the admins of your repository, unless [a person](docs/install.md#let-a-person-approve-each-release) approves too.
+- **An upgrade can change everything,** so review your code as before.
+- **You [trust GitHub](docs/security.md#who-you-trust),** the admins of your repository and our pinned workflow, unless [a person](docs/install.md#let-a-person-approve-each-release) approves too.
 - **A release proves which run made it,** not whether the code is good.
 - **The used token stays public,** with the GitHub name of whoever started the run.
 
@@ -439,11 +439,11 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 
 - [OpenZeppelin](https://github.com/OpenZeppelin/stellar-contracts): rules, signers and policies
 - [Wycheproof](https://github.com/C2SP/wycheproof): RSA test vectors
-- [Demo of the Stellar Registry](https://github.com/stellar-registry/actions-demo): model for our publishing limits
+- [Stellar Registry demo](https://github.com/stellar-registry/actions-demo): model for our publishing limits
 - [Perch](https://github.com/stellar-registry/perch): smart account that can use our verifier
 - [Knos](https://github.com/drexthealpha/Knos): idea for updating GitHub's public keys
 - [FreeCodeFund](https://docs.freecodefund.xyz/concepts/oidc): GitHub tokens on EVM chains
-- [8B](https://8b.com): design templates of the website
+- [8B](https://8b.com): website design templates
 
 <details>
 <summary>How they relate</summary>
@@ -466,4 +466,4 @@ OpenZeppelin, Knos and 8B have the MIT license. Wycheproof, Perch and FreeCodeFu
 
 [MIT](LICENSE)
 
-[^count]: A script read all 210 workflow files that GitHub's code search found for `stellar contract deploy` and similar commands. In 88 repositories, a workflow deploys and takes a Stellar key from its secrets. We checked 22 of these 88 by hand, and `npm run count:keys` repeats the count.
+[^count]: A script read the 210 workflow files GitHub's code search found for `stellar contract deploy` and similar commands. In 88 repositories, a workflow deploys and takes a Stellar key from its secrets. We checked 22 of these by hand, and `npm run count:keys` repeats the count.
