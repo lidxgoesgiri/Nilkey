@@ -28,23 +28,23 @@
 
 ## 😱 The problem
 
-Nilkey is for you if you release Stellar smart contracts from GitHub Actions with a stored secret key. Whoever gets that key can replace the contract. On 22 December 2026, at least 88 public repositories deployed with one.[^count]
+Nilkey is for you if you release Stellar contracts from GitHub Actions with a stored secret key. Whoever gets that key can replace the contract. On 22 December 2026 we counted at least 88 public repositories that deploy with one.[^count]
 
 ## 💡 The idea
 
-A workflow run can ask GitHub for a signed [OIDC token](https://docs.github.com/en/actions/concepts/security/openid-connect). A second contract, the release account, becomes the admin of yours. It accepts that token as the signature for one exact call, if 21 checks on Stellar pass.
+npm accepts a token that GitHub signs for each workflow run, and [Stellar's JavaScript SDK](https://github.com/stellar/js-stellar-sdk/blob/f17ef09e75575dd78f6eff08d6f58093e3bded75/.github/workflows/npm_publish.yml) is published that way. Nilkey brings this to contracts: a second contract, the release account, becomes the admin of yours. It accepts GitHub's [OIDC token](https://docs.github.com/en/actions/concepts/security/openid-connect) as the signature for one exact call, if 21 checks on Stellar pass.
 
 ## ⏱️ Pick your time
 
 | You have | Do this | You see |
 |---|---|---|
-| 10 seconds | [⚔️ Attack our contract from the wrong GitHub environment](https://nilkey.vercel.app/lab?attack=other-environment) | The contract refuses it |
+| 10 seconds | [⚔️ Attack our contract from the wrong environment](https://nilkey.vercel.app/lab?attack=other-environment) | The contract refuses it |
 | 30 seconds | [🔍 Check your repository](https://nilkey.vercel.app/check) or [one that uses Nilkey](https://nilkey.vercel.app/check?repo=lidxgoesgiri/nilkey-example) | Names of its stored keys |
-| 1 minute | [💻 Clone it and run the demo](#how-to-run) | 12 attacks fail, the newest release passes |
+| 1 minute | [💻 Clone and run the demo](#how-to-run) | 12 attacks fail, the newest release passes |
 | 1.5 minutes | [▶️ Watch the video](https://youtu.be/VVg_hVg7NYE) | A real release, then 12 attacks |
-| 2 minutes | [🚀 Start a release](https://nilkey.vercel.app/demo) | An upgrade of our demo contract |
+| 2 minutes | [🚀 Start a release](https://nilkey.vercel.app/demo) | A real upgrade on testnet |
 
-You need no wallet. The demo needs Node.js, the release a GitHub account.
+You need no wallet. The release needs a GitHub account.
 
 <details>
 <summary>How a release starts</summary>
@@ -61,7 +61,7 @@ The page shows the run until it is in a ledger. The workflow then answers in the
 
 Each dot is one check. The red one failed.
 
-GitHub signed the three tokens below. What stops each one?
+GitHub signed these three tokens. What stops them?
 
 **Right repository, wrong environment?**
 
@@ -138,7 +138,7 @@ npm run demo
 ```
 
 > [!TIP]
-> You need no key and no `.env` file. The demo takes 4 to 20 seconds.
+> No key, no `.env` file, 4 to 20 seconds.
 
 <details>
 <summary>What the demo prints</summary>
@@ -389,7 +389,7 @@ Only the example on the page Check and the tests use made-up data.
 <details>
 <summary>💸 Costs</summary>
 
-An account without rights over your contract sends the transaction and pays the fee. On testnet, the action creates one for each run.
+An account without rights over your contract sends the transaction and pays the fee. On testnet, the action creates one for each run. On mainnet you would store the key of such an account.
 
 The [third release](evidence/README.md#releases) used 36 million instructions, 9% of what a transaction may use. It cost 0.0026 XLM without rent, and the ledger closed three seconds after GitHub issued the token. The upload of the new code cost another 0.30 XLM, which an upgrade with a key has to pay too.
 
@@ -426,7 +426,7 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 | `npm run approve -- --account C… …` | Approves a release as [the person](docs/install.md#let-a-person-approve-each-release) whom the rule names. Builds the commit again with git and Docker, signs only the same wasm, and prints the approval. |
 | `npm run deploy -- <folder> <commit>` | Deploys the contracts to testnet from a folder with the wasm files, and writes their addresses to [`testnet.json`](contracts/deployments/testnet.json). The keys that it makes stay in your `.env`. |
 | `npm run verify:deployment` | Compares testnet with that file |
-| `npm run count:keys` | Repeats the [count of repositories](#why) that store a key. On 29 December 2026 it read 215 files and counted 90 repositories. In 81 of them the file shows the command that gets the key. Needs a GitHub token in `GITHUB_TOKEN`, because GitHub's code search wants an account. |
+| `npm run count:keys` | Repeats the [count of repositories](#why) that store a key. On 29 December 2026 it read 215 files and counted 90 repositories. In 81 of them the file shows the command that gets the key. We also looked for mainnet in these files: 39 of the 90 have a job or an option for it. Needs a GitHub token in `GITHUB_TOKEN`, because GitHub's code search wants an account. |
 | `npm run lint` | Checks the format and the style of the code |
 | `npm run typecheck` | Checks the types |
 | `npm test` | Tests the SDK, the action, the API and the workflows |
@@ -450,11 +450,11 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 
 The release account gets its rules, signers and policies from OpenZeppelin Stellar Contracts 0.8.0. We copied no code from Knos, FreeCodeFund or Perch.
 
-Knos checks GitHub's signature on Solana and NEAR to pay for work. It [takes new keys of GitHub](https://github.com/drexthealpha/Knos/blob/6a6ad218086a3109e412e9ed416e3dee64d14238/docs/reference/OIDC.md#the-trust-root-of-the-second-deployment) only with a token of one pinned workflow, and our key rotation follows the same idea. FreeCodeFund links a repository to its maintainer. In both, a token proves a fact to a contract. In Nilkey the token is the signature of a Stellar account and approves one exact call.
+Knos checks GitHub's signature on Solana and NEAR to pay for work. It [takes new keys of GitHub](https://github.com/drexthealpha/Knos/blob/6a6ad218086a3109e412e9ed416e3dee64d14238/docs/reference/OIDC.md#the-trust-root-of-the-second-deployment) only with a token of one pinned workflow, and our key rotation follows the same idea. FreeCodeFund links a repository to its maintainer. In both, a token proves a fact to a contract. [zkLogin](https://docs.sui.io/sui-stack/zklogin-integration/zklogin) on Sui and [Keyless](https://aptos.dev/build/guides/aptos-keyless/how-keyless-works) on Aptos use the token that a person gets when they sign in. It vouches for a temporary key, and that key signs. In Nilkey the token is the signature of a Stellar account and approves one exact call.
 
 The demo of the Stellar Registry stores a key in GitHub that can only publish, under listed names and for one author. Our second rule sets the same limits for a workflow without a key.
 
-Perch comes from the same project. Its developers [look for a way](https://github.com/stellar-registry/perch/issues/20) to publish from CI without a stored key. With our verifier, a Perch account can do that.
+Perch comes from the same project. It has [an open issue](https://github.com/stellar-registry/perch/issues/20) for publishing from CI without a stored key, which names an on-chain verifier as a possible later step. With ours, a Perch account can do that.
 
 [`THIRD_PARTY.md`](frontend/THIRD_PARTY.md) also names the icons and the fonts of the website.
 
@@ -466,4 +466,4 @@ OpenZeppelin, Knos and 8B have the MIT license. Wycheproof, Perch and FreeCodeFu
 
 [MIT](LICENSE)
 
-[^count]: A script read the 210 workflow files GitHub's code search found for `stellar contract deploy` and similar commands. In 88 repositories, a workflow deploys and takes a Stellar key from its secrets. We checked 22 by hand, and `npm run count:keys` repeats the count.
+[^count]: A script read the 210 workflow files GitHub's code search found for `stellar contract deploy` and similar commands. In 88 repositories, a workflow deploys and takes a Stellar key from its secrets. We checked 22 by hand. `npm run count:keys` repeats it.
