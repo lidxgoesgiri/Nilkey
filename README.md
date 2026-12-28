@@ -28,7 +28,7 @@
 
 ## 😱 The problem
 
-To release a Stellar smart contract from GitHub Actions, you store a secret key in GitHub. Whoever gets that key can replace the contract. On 22 December 2026, at least 88 public repositories deployed with one.[^count]
+Nilkey is for you if you release Stellar smart contracts from GitHub Actions with a stored secret key. Whoever gets that key can replace the contract. On 22 December 2026, at least 88 public repositories deployed with one.[^count]
 
 ## 💡 The idea
 
@@ -466,4 +466,4 @@ OpenZeppelin, Knos and 8B have the MIT license. Wycheproof, Perch and FreeCodeFu
 
 [MIT](LICENSE)
 
-[^count]: A script read the 210 workflow files GitHub's code search found for `stellar contract deploy` and similar commands. In 88 repositories, a workflow deploys and takes a Stellar key from its secrets. We checked 22 of these by hand, and `npm run count:keys` repeats the count.
+[^count]: A script read the 210 workflow files GitHub's code search found for `stellar contract deploy` and similar commands. In 88 repositories, a workflow deploys and takes a Stellar key from its secrets. We checked 22 by hand, and `npm run count:keys` repeats the count.
