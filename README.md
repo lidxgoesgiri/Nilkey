@@ -28,7 +28,7 @@
 
 ## 😱 The problem
 
-Nilkey is for you if you release Stellar contracts from GitHub Actions with a stored secret key. Whoever gets that key can replace the contract. On 22 December 2026, at least 88 public repositories deployed with one.[^count]
+Nilkey is for you if you release Stellar contracts from GitHub Actions with a stored secret key. Whoever gets that key can replace the contract. On 22 December 2026 we counted at least 88 public repositories that deploy with one.[^count]
 
 ## 💡 The idea
 
@@ -42,7 +42,7 @@ npm accepts a token that GitHub signs for each workflow run, and [Stellar's Java
 | 30 seconds | [🔍 Check your repository](https://nilkey.vercel.app/check) or [one that uses Nilkey](https://nilkey.vercel.app/check?repo=lidxgoesgiri/nilkey-example) | Names of its stored keys |
 | 1 minute | [💻 Clone and run the demo](#how-to-run) | 12 attacks fail, the newest release passes |
 | 1.5 minutes | [▶️ Watch the video](https://youtu.be/VVg_hVg7NYE) | A real release, then 12 attacks |
-| 2 minutes | [🚀 Start a release](https://nilkey.vercel.app/demo) | An upgrade of our demo contract |
+| 2 minutes | [🚀 Start a release](https://nilkey.vercel.app/demo) | A real upgrade on testnet |
 
 You need no wallet. The release needs a GitHub account.
 
@@ -138,7 +138,7 @@ npm run demo
 ```
 
 > [!TIP]
-> No key, no `.env` file. It takes 4 to 20 seconds.
+> No key, no `.env` file, 4 to 20 seconds.
 
 <details>
 <summary>What the demo prints</summary>
@@ -450,11 +450,11 @@ All of them are optional. [`.env.example`](.env.example) has the same list. The 
 
 The release account gets its rules, signers and policies from OpenZeppelin Stellar Contracts 0.8.0. We copied no code from Knos, FreeCodeFund or Perch.
 
-Knos checks GitHub's signature on Solana and NEAR to pay for work. It [takes new keys of GitHub](https://github.com/drexthealpha/Knos/blob/6a6ad218086a3109e412e9ed416e3dee64d14238/docs/reference/OIDC.md#the-trust-root-of-the-second-deployment) only with a token of one pinned workflow, and our key rotation follows the same idea. FreeCodeFund links a repository to its maintainer. In both, a token proves a fact to a contract. In Nilkey the token is the signature of a Stellar account and approves one exact call.
+Knos checks GitHub's signature on Solana and NEAR to pay for work. It [takes new keys of GitHub](https://github.com/drexthealpha/Knos/blob/6a6ad218086a3109e412e9ed416e3dee64d14238/docs/reference/OIDC.md#the-trust-root-of-the-second-deployment) only with a token of one pinned workflow, and our key rotation follows the same idea. FreeCodeFund links a repository to its maintainer. In both, a token proves a fact to a contract. [zkLogin](https://docs.sui.io/sui-stack/zklogin-integration/zklogin) on Sui and [Keyless](https://aptos.dev/build/guides/aptos-keyless/how-keyless-works) on Aptos use the token that a person gets when they sign in. It vouches for a temporary key, and that key signs. In Nilkey the token is the signature of a Stellar account and approves one exact call.
 
 The demo of the Stellar Registry stores a key in GitHub that can only publish, under listed names and for one author. Our second rule sets the same limits for a workflow without a key.
 
-Perch comes from the same project. Its developers [want to publish](https://github.com/stellar-registry/perch/issues/20) from CI without a stored key, and name an on-chain verifier as a possible later step. With ours, a Perch account can do that.
+Perch comes from the same project. It has [an open issue](https://github.com/stellar-registry/perch/issues/20) for publishing from CI without a stored key, which names an on-chain verifier as a possible later step. With ours, a Perch account can do that.
 
 [`THIRD_PARTY.md`](frontend/THIRD_PARTY.md) also names the icons and the fonts of the website.
 
