@@ -138,7 +138,7 @@ npm run demo
 ```
 
 > [!TIP]
-> No key, no `.env` file, 4 to 20 seconds.
+> No key, no `.env` file, 5 to 25 seconds.
 
 <details>
 <summary>What the demo prints</summary>
