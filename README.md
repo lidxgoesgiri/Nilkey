@@ -32,7 +32,7 @@ Nilkey is for you if you release Stellar contracts from GitHub Actions with a st
 
 ## 💡 The idea
 
-npm accepts a token that GitHub signs for each workflow run, and [the Stellar SDK](https://github.com/stellar/js-stellar-sdk/blob/f17ef09e75575dd78f6eff08d6f58093e3bded75/.github/workflows/npm_publish.yml) is published that way. Nilkey brings this to contracts: a second contract, the release account, becomes the admin of yours. It accepts GitHub's [OIDC token](https://docs.github.com/en/actions/concepts/security/openid-connect) as the signature for one exact call, if 21 checks on Stellar pass.
+npm accepts a token that GitHub signs for each workflow run, and [Stellar's JavaScript SDK](https://github.com/stellar/js-stellar-sdk/blob/f17ef09e75575dd78f6eff08d6f58093e3bded75/.github/workflows/npm_publish.yml) is published that way. Nilkey brings this to contracts: a second contract, the release account, becomes the admin of yours. It accepts GitHub's [OIDC token](https://docs.github.com/en/actions/concepts/security/openid-connect) as the signature for one exact call, if 21 checks on Stellar pass.
 
 ## ⏱️ Pick your time
 
