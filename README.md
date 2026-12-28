@@ -42,7 +42,7 @@ A workflow run can ask GitHub for a signed [OIDC token](https://docs.github.com/
 | 30 seconds | [🔍 Check your repository](https://nilkey.vercel.app/check) or [one that uses Nilkey](https://nilkey.vercel.app/check?repo=lidxgoesgiri/nilkey-example) | Which keys it stores |
 | 1 minute | [💻 Clone it and run the demo](#how-to-run) | 12 attacks fail, the newest release passes |
 | 1.5 minutes | [▶️ Watch the video](https://youtu.be/VVg_hVg7NYE) | A real release, then 12 attacks |
-| 2 minutes | [🚀 Start a release](https://nilkey.vercel.app/demo) | Our demo contract, upgraded |
+| 2 minutes | [🚀 Start a release](https://nilkey.vercel.app/demo) | An upgrade of our demo contract |
 
 You need no wallet. Only the last one needs a GitHub account.
 
@@ -59,7 +59,7 @@ The page shows the run until it is in a ledger. The workflow then answers in the
 
 [![Twelve attacks in the lab of the website, simulated without a transaction: the contract refuses each one](docs/images/attacks.gif)](https://nilkey.vercel.app/lab)
 
-Each dot is one check, and the red one failed.
+Each dot is one check. The red one failed.
 
 GitHub signed these three tokens. What stops each one?
 
