@@ -807,6 +807,28 @@ test.describe('motion', () => {
     await expect(old(page)).toBeHidden();
   });
 
+  test('one title is left, for any number of files', async ({ page }) => {
+    // The page deals away five files at most, so after six the wait stays the same
+    const numbers = [2, 3, 4, 5, 6];
+    const files = (n: number) =>
+      Object.fromEntries([
+        [`deploy-${n}.yml`, deploy()],
+        ...Array.from({ length: n - 1 }, (_, i) => [`${i}.yml`, PLAIN]),
+      ]);
+    await fakeRepos(
+      page,
+      Object.fromEntries(numbers.map((n) => [`octo/has-${n}`, { files: files(n) }])),
+    );
+    await page.goto('/check');
+    for (const n of numbers) {
+      await ask(page, `octo/has-${n}`);
+      await expect(
+        page.locator('.say .nk-heading').filter({ visible: true }),
+        `${n} files`,
+      ).toHaveText([`deploy-${n}.yml stores a key.`]);
+    }
+  });
+
   test('the key turns into the holes of the ticket', async ({ page }) => {
     await page.goto('/check');
     await without(page).click();
