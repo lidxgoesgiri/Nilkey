@@ -349,7 +349,8 @@
     }
     .say .while {
       visibility: visible;
-      animation: nk-end 1ms linear var(--wait) forwards;
+      /* Not linear: Chrome can end a hair before 100%, and then this text stays */
+      animation: nk-end 1ms step-start var(--wait) forwards;
     }
     /* Then a light reads the file that is left. A line with a key lights up when the light is there. */
     .is-first .beam {
